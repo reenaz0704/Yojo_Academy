@@ -50,6 +50,33 @@ jobs:
           - name: yojo-mission-api
             context: mission-api
             file: mission-api/Dockerfile
+          - name: yojo-mission1-lab
+            context: mission-api/lab
+            file: mission-api/lab/Dockerfile
+          - name: yojo-mission2-lab
+            context: mission-api/lab2
+            file: mission-api/lab2/Dockerfile
+          - name: yojo-mission3-lab
+            context: mission-api/lab3
+            file: mission-api/lab3/Dockerfile
+          - name: yojo-mission4-lab
+            context: mission-api/lab4
+            file: mission-api/lab4/Dockerfile
+          - name: yojo-mission5-lab
+            context: mission-api/lab5
+            file: mission-api/lab5/Dockerfile
+          - name: yojo-mission6-lab
+            context: mission-api/lab6
+            file: mission-api/lab6/Dockerfile
+          - name: yojo-mission7-lab
+            context: mission-api/lab7
+            file: mission-api/lab7/Dockerfile
+          - name: yojo-mission8-lab
+            context: mission-api/lab8
+            file: mission-api/lab8/Dockerfile
+          - name: yojo-mission9-lab
+            context: mission-api/lab9
+            file: mission-api/lab9/Dockerfile
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3

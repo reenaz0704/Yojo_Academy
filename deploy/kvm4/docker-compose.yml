@@ -65,6 +65,22 @@ services:
     volumes: ["/var/run/docker.sock:/var/run/docker.sock:ro"]
     networks: [dockerapi]
 
+  routes-init:
+    # The lab route folder on the host must be writable by mission-api (uid 10001).
+    image: busybox:1.37
+    restart: "no"
+    command: ["sh", "-c", "mkdir -p /srv/yojo/lab-routes && chown 10001:10001 /srv/yojo/lab-routes && chmod 755 /srv/yojo/lab-routes"]
+    volumes: ["/srv/yojo:/srv/yojo"]
+    network_mode: none
+
+  lab-images:
+    # Pre-pulls the lab images (built by CI) and the lab proxy image, so mission-api never needs pull rights.
+    image: docker:27-cli
+    restart: "no"
+    environment: { REGISTRY: "${REGISTRY:?}" }
+    volumes: ["/var/run/docker.sock:/var/run/docker.sock"]
+    command: ["sh", "-c", "docker pull traefik:v3.6 && for n in 1 2 3 4 5 6 7 8 9; do docker pull $$REGISTRY/yojo-mission$${n}-lab:latest || exit 1; done"]
+
   mission-api:
     image: ${REGISTRY:?}/yojo-mission-api:${TAG:-latest}
     restart: unless-stopped
@@ -87,6 +103,7 @@ services:
       # Host path, mounted at the SAME path here, because the lab proxy container mounts it from the host.
       LAB_ROUTES_DIR: /srv/yojo/lab-routes
       LAB_PROXY_IMAGE: traefik:v3.6
+      LAB_IMAGE_PREFIX: ${REGISTRY:?}
     volumes:
       - missiondata:/data
       - /srv/yojo/lab-routes:/srv/yojo/lab-routes
@@ -97,6 +114,9 @@ services:
     mem_limit: 512m
     pids_limit: 256
     networks: [edge, dockerapi]
+    depends_on:
+      routes-init: { condition: service_completed_successfully }
+      lab-images: { condition: service_completed_successfully }
     labels:
       - traefik.enable=true
       - traefik.http.routers.labapi.rule=Host(`labs.yojoacademy.com`)

@@ -13,6 +13,10 @@ from docker.errors import NotFound, DockerException
 
 log = logging.getLogger("mission1.docker")
 IMAGES = {"INT-01": "yojo-academy/mission1-lab:1", "REC-01": "yojo-academy/mission2-lab:1", "WEB-01": "yojo-academy/mission3-lab:1", "INFO-01": "yojo-academy/mission4-lab:1", "DOM-01": "yojo-academy/mission5-lab:1", "SUB-01": "yojo-academy/mission6-lab:1", "END-01": "yojo-academy/mission7-lab:1", "DIR-01": "yojo-academy/mission8-lab:1", "IMG-01": "yojo-academy/mission9-lab:1"}  # fixed allow-list; never taken from the client
+# Production: images come from the registry (built by CI): LAB_IMAGE_PREFIX=ghcr.io/owner -> ghcr.io/owner/yojo-mission4-lab:latest
+_PFX = os.environ.get("LAB_IMAGE_PREFIX", "").strip().rstrip("/")
+if _PFX and re.fullmatch(r"[a-z0-9][a-z0-9._/-]{0,120}", _PFX):
+    IMAGES = {k: f"{_PFX}/yojo-{v.split('/')[1].split(':')[0]}:latest" for k, v in IMAGES.items()}
 LABEL = "yojo.mission1"
 PROXY_LABEL = "yojo.labproxy"
 PROXY_NAME = "yojo-lab-proxy"
