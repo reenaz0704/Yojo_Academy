@@ -121,6 +121,19 @@ services:
       - traefik.http.routers.api-ready.middlewares=deny-all
       - traefik.http.middlewares.deny-all.ipallowlist.sourcerange=127.0.0.1/32
 
+  bootstrap-admin:
+    # One-off: creates the first Platform Admin invite and prints the link in this container's log.
+    # Only runs when BOOTSTRAP_ADMIN_EMAIL is set; refuses if an admin already exists.
+    image: ${REGISTRY:?}/yojo-api:${TAG:-latest}
+    restart: "no"
+    environment:
+      <<: *backend-env
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
+    command: ["sh", "-c", "if [ -n \"$$BOOTSTRAP_ADMIN_EMAIL\" ]; then node dist-ops/scripts/bootstrap-admin.js \"$$BOOTSTRAP_ADMIN_EMAIL\" || true; fi"]
+    networks: [data]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
   worker:
     image: ${REGISTRY:?}/yojo-api:${TAG:-latest}
     restart: unless-stopped

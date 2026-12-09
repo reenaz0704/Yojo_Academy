@@ -38,16 +38,16 @@ export const configSchema = z
     DEV_MAIL_DIR: z.string().default('.dev-mail'),
     // Job Hunter (website Placements page): Adzuna jobs API. Both unset = demo roles only. The call budget caps live
     // calls (the owner's test key allows 25); once it is used up the Job Hunter answers with demo roles.
-    ADZUNA_APP_ID: z.string().optional(),
-    ADZUNA_APP_KEY: z.string().optional(),
+    ADZUNA_APP_ID: optional(z.string()),
+    ADZUNA_APP_KEY: optional(z.string()),
     ADZUNA_COUNTRY: z
       .string()
       .regex(/^[a-z]{2}$/)
       .default('in'),
     JOB_API_CALL_LIMIT: z.coerce.number().int().min(0).default(25),
-    GOOGLE_CLIENT_ID: z.string().optional(),
+    GOOGLE_CLIENT_ID: optional(z.string()),
     // Team inbox that gets a short alert (reference and form only) for each new website enquiry. Unset = no alert.
-    ENQUIRY_NOTIFY_EMAIL: z.string().email().optional(),
+    ENQUIRY_NOTIFY_EMAIL: optional(z.string().email()),
     // Lab provider for missions that run in the Python mission service. Unset = those missions report the service
     // as unavailable (no fake labs). Requests are signed with MISSION_SERVICE_SECRET (same value in mission-api).
     LAB_PROVIDER_URL: z.preprocess((v) => (v === '' ? undefined : v), z.string().url().optional()),

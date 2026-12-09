@@ -24,7 +24,9 @@ services:
       - --certificatesresolvers.le.acme.storage=/letsencrypt/acme.json
       - --certificatesresolvers.le.acme.dnschallenge.provider=${LAB_DNS_PROVIDER:?}
       - --certificatesresolvers.le.acme.dnschallenge.resolvers=1.1.1.1:53,8.8.8.8:53
-      - --certificatesresolvers.le.acme.dnschallenge.delaybeforecheck=30
+      # Hostinger's nameservers are slow to show new TXT records: wait 3 min, then let Let's Encrypt check directly.
+      - --certificatesresolvers.le.acme.dnschallenge.propagation.delayBeforeChecks=180s
+      - --certificatesresolvers.le.acme.dnschallenge.propagation.disableChecks=true
       - --api.dashboard=false
       - --log.level=WARN
     environment:
