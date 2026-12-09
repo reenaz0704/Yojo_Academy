@@ -87,7 +87,8 @@ services:
   migrate:
     image: ${REGISTRY:?}/yojo-api:${TAG:-latest}
     restart: "no"
-    command: ["npx", "prisma", "migrate", "deploy"]
+    # Schema migrations, then the idempotent seed (role permissions, settings, missions, cities; no users).
+    command: ["sh", "-c", "npx prisma migrate deploy && node dist-ops/prisma/seed.js"]
     environment:
       DATABASE_URL: postgresql://yojo_owner:${YOJO_OWNER_PASSWORD:?}@postgres:5432/yojo?schema=public
     networks: [data]
