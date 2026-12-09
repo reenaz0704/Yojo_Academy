@@ -148,7 +148,15 @@
   api.available().then(function (ok) {
     if (!ok) return boot();
     return api.init().then(function () { return api.me(); }).then(function (me) {
-      if (me.role === 'admin' && me.sessionScope === 'full') installLive(me);
+      if (me.role === 'admin' && me.sessionScope === 'full') {
+        installLive(me);
+        // Step-up prompts: a real admin types the code from their own authenticator app. Only the local demo admin
+        // (dev directory, 404 outside local development) gets its real demo key, so the hint shows the right code.
+        return api.get('/dev/demo').then(function (d) {
+          var acc = (d.accounts || []).filter(function (a) { return a.email === me.email && a.totpSecret; })[0];
+          if (acc) { window.YojoLiveAdmin.user.mfaSecret = acc.totpSecret; window.YojoLiveAdmin.user.mfaDemo = true; }
+        }, function () {});
+      }
       else window.YojoLiveAdmin = { user: null, logout: function () { return api.logout().catch(function () {}); } };
     }, function () { window.YojoLiveAdmin = { user: null, logout: function () { return Promise.resolve(); } }; }).then(boot);
   });

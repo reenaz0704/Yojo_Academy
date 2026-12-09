@@ -63,5 +63,5 @@ export function matrixRows(): { adminRole: AdminRole; permission: Permission; le
 
 /** Settings sections each role may change. */
 export const SETTINGS_SECTIONS_BY_ROLE: Partial<Record<AdminRole, string[]>> = {
-  platform: ['plans', 'xp', 'ai', 'promos', 'maintenance', 'policy', 'auth', 'gamification', 'placement'],
+  platform: ['plans', 'xp', 'ai', 'promos', 'billing', 'maintenance', 'policy', 'auth', 'gamification', 'placement'],
 };

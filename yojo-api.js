@@ -96,6 +96,7 @@
     upload: upload,
     get: get,
     post: post,
+    csrf: token, // multipart uploads send it themselves (owner, 20 Nov)
     patch: patch,
     student: {
       // gate 'yojo' = "Are you a Yojo student?" YES (identifier = Yojo email or student ID)

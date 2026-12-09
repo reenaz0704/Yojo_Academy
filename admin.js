@@ -46,7 +46,7 @@
     return new Promise(res => {
       const m = modal(title, `<form class="form" id="askF">${text ? `<p class="note">${text}</p>` : ''}
         <label>${mfa ? 'Authenticator code (6 digits)' : esc(label)}${mfa ? '<input id="askV" inputmode="numeric" maxlength="6" autocomplete="one-time-code">' : `<textarea id="askV" placeholder="${esc(placeholder)}"></textarea>`}</label>
-        ${mfa ? `<p class="mfa-demo">Demo authenticator code right now: <b id="mfaNow" class="mono">${window.AdminMFA.code()}</b></p>` : ''}<p class="err" id="askE" role="alert"></p></form>`,
+        ${mfa ? (!LIVE || (LIVE.user && LIVE.user.mfaDemo) ? `<p class="mfa-demo">${LIVE ? 'Local demo admin: current code from the demo authenticator' : 'Demo authenticator code right now'}: <b id="mfaNow" class="mono">${window.AdminMFA.code()}</b>${LIVE ? ' (if it is refused, wait for the next code: a code used once cannot be used again)' : ''}</p>` : '<p class="note">Enter the 6-digit code shown in your authenticator app (the one you set up for this admin account).</p>') : ''}<p class="err" id="askE" role="alert"></p></form>`,
         { foot: `<button class="btn" data-x>Cancel</button><button class="btn ${danger ? 'btn-danger' : 'btn-primary'}" form="askF" type="submit">${esc(ok)}</button>` });
       let done = false; const fin = v => { if (!done) { done = true; res(v); } };
       const iv = mfa && setInterval(() => { const n = $('#mfaNow', m); if (n) n.textContent = window.AdminMFA.code(); else clearInterval(iv); }, 1000);
@@ -83,6 +83,8 @@
       ['labs', 'Labs', 'labs', 'M9 3h6M10 3v6L5 19a1.5 1.5 0 0 0 1.3 2h11.4a1.5 1.5 0 0 0 1.3-2l-5-10V3'],
       ['assessments', 'Assessments', 'assessments', 'M9 4h6v3H9zM6 6h12v15H6zM9 12l2 2 4-4'],
       ['blogs', 'Intel Review', 'blogs', 'M5 4h11l3 3v13H5zM8 9h8M8 13h8M8 17h5M15 4v4h4'],
+      ['people', 'Students & Trainers', 'students', 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M3 20v-1a6 6 0 0 1 12 0v1M17 8v6M14 11h6'],
+      ['colleges', 'Colleges', 'students', 'M3 10l9-5 9 5-9 5zM6 12v5c3 2 9 2 12 0v-5'],
     ] : []),
     ['finance', 'Finance + Dues', 'finance', 'M3 6h18v12H3zM3 10h18M7 15h3'],
     ['analytics', 'Analytics', 'analytics', 'M5 20V10M12 20V4M19 20v-7'],
@@ -135,9 +137,15 @@
     $$('#nav a').forEach(a => a.dataset.mod === mod ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
     $('#side').classList.remove('open');
     (P[mod] || P.notfound)(arg, arg2, new URLSearchParams(qs || ''));
+    // seen-tracking for the sidebar badges: a section list marks all its waiting items seen; one record marks only it
+    if (navIds[mod]) { const s = seenGet(); s[mod] = arg ? Array.from(new Set((s[mod] || []).concat(arg))) : navIds[mod].slice(); seenSet(s); }
     window.scrollTo(0, 0); refreshBell(); view.focus({ preventScroll: true });
   }
   addEventListener('hashchange', route);
+  let navIds = {};
+  const SEEN_KEY = () => 'yojo_admin_seen_' + ((LIVE && LIVE.user && (LIVE.user.id || LIVE.user.email)) || 'me');
+  function seenGet() { try { return JSON.parse(localStorage.getItem(SEEN_KEY())) || {}; } catch { return {}; } }
+  function seenSet(s) { try { Object.keys(s).forEach(k => { s[k] = s[k].slice(-500); }); localStorage.setItem(SEEN_KEY(), JSON.stringify(s)); } catch {} }
 
   /* ---------------- header: bell, search, profile ---------------- */
   async function refreshBell() {
@@ -146,9 +154,19 @@
         (n.length ? n.map(x => `<a class="notif ${x.read ? 'read' : ''}" href="${x.href}"><i class="${x.kind}"></i><span>${esc(x.text)}<br><small class="note">${{ red: 'Below required level', amber: 'Due or waiting for you', blue: 'Approval' }[x.kind] || ''}</small></span></a>`).join('') : '<p class="note" style="padding:.5rem">Nothing needs you right now.</p>') + '</div>';
       $('#markRead')?.addEventListener('click', async e => { e.stopPropagation(); await API.readAlerts(); refreshBell(); });
       const cnt = { dashboard: n.filter(x => x.id.startsWith('ap-') && !x.read).length, finance: n.filter(x => /^(due|off)-/.test(x.id) && !x.read).length, notifications: n.filter(x => x.id.startsWith('bc-') && !x.read).length, insights: n.filter(x => x.id.startsWith('ins-') && !x.read).length };
-      $$('#nav a .cnt').forEach(c => { const v = cnt[c.closest('a').dataset.mod]; c.hidden = !v; c.textContent = v || ''; });
+      // Owner, 19–20 Nov: live badges per section, like an unread count. The server lists the items waiting in each
+      // section; opening a section marks its items seen (opening one record marks just that one), so the number drops
+      // as items are seen and disappears when none are left. Seen state is kept per admin in this browser.
+      if (LIVE && LIVE.user && window.YojoAPI) { try {
+        const nc = await window.YojoAPI.get('/admin/nav-counts'); navIds = nc.ids || {};
+        const seen = seenGet();
+        Object.keys(navIds).forEach(k => { cnt[k] = navIds[k].filter(id => !(seen[k] || []).includes(id)).length; });
+        Object.keys(nc.unread || {}).forEach(k => { cnt[k] = nc.unread[k]; });
+      } catch {} }
+      $$('#nav a .cnt').forEach(c => { const v = cnt[c.closest('a').dataset.mod]; c.hidden = !v; c.textContent = v > 99 ? '99+' : (v || ''); });
     } catch {}
   }
+  setInterval(() => { if (!document.hidden) refreshBell(); }, 60000);
   const togglePop = (btn, pop) => { btn.addEventListener('click', e => { e.stopPropagation(); const open = pop.hidden; $$('.pop').forEach(p => p.hidden = true); pop.hidden = !open; btn.setAttribute('aria-expanded', open); }); };
   togglePop($('#bellBtn'), $('#bellPop')); togglePop($('#avBtn'), $('#avPop'));
   document.addEventListener('click', e => { if (!e.target.closest('.pop') && !e.target.closest('.gsearch') && !e.target.closest('.bigsearch')) $$('.pop').forEach(p => p.hidden = true); });
@@ -772,8 +790,8 @@
     });
     // System Settings from the server (audit 29 Oct): each section is versioned (If-Match); policy, plans and auth
     // also ask for a fresh authenticator code. Numbers, switches and text are edited as fields; lists as JSON.
-    const SDESC = { plans: 'Plan names and prices shown at checkout (prices stay 0 until the owner sets them).', xp: 'XP a student earns for each verified activity.', ai: 'Daily message caps for the Orbi assistant.', promos: 'Promo codes.', maintenance: 'Maintenance banner for the whole platform.', policy: 'Attendance minimum, Performance Index weights and approval targets.', auth: 'One-time codes, staff lockout and step-up timing.', gamification: 'Daily patches, weekly ops, streak rules, hint costs and ranks.' };
-    const STEP = ['policy', 'plans', 'auth'];
+    const SDESC = { plans: 'Plan names and prices shown at checkout (prices stay 0 until the owner sets them).', xp: 'XP a student earns for each verified activity.', ai: 'Daily message caps for the Orbi assistant.', promos: 'Promo codes students can enter at checkout (percent off).', billing: 'Checkout tax rule and receipt header. Leave the tax rate empty (not set) until the GST decision (OD-07): no tax is then added.', maintenance: 'Maintenance banner for the whole platform.', policy: 'Attendance minimum, Performance Index weights and approval targets.', auth: 'One-time codes, staff lockout and step-up timing.', gamification: 'Daily patches, weekly ops, streak rules, hint costs and ranks.' };
+    const STEP = ['policy', 'plans', 'auth', 'billing'];
     const flat = (o, pre = '') => Object.entries(o).flatMap(([k, v]) => v && typeof v === 'object' && !Array.isArray(v) ? flat(v, pre + k + '.') : [[pre + k, v]]);
     const setPath = (o, path, v) => { const ks = path.split('.'); let t = o; ks.slice(0, -1).forEach(k => { t = t[k]; }); t[ks[ks.length - 1]] = v; };
     P.settings = () => page([['System Settings']], async () => {
@@ -847,6 +865,112 @@
     });
   }
 
+  /* Finance + Dues with the Yojo API: course purchases (spec chapter 13). Every order with its payments, refunds,
+     webhook events and audit trail. Approving a verified payment grants that one course; batch assignment stays
+     here too. Nothing marks a payment paid except the provider's record, or an override that a second admin confirms. */
+  if (LIVE && LIVE.user) {
+    const api = window.YojoAPI;
+    const rp = p => p == null ? '–' : 'Rs ' + (p / 100).toLocaleString('en-IN', { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 });
+    const OS = { created: ['Not started', ''], pending: ['Waiting for payment', 'b'], processing: ['Verifying', 'a'], paid: ['Paid', 'g'], failed: ['Failed', 'r'], cancelled: ['Cancelled', ''], expired: ['Expired', ''], refund_pending: ['Refund pending', 'a'], refunded: ['Refunded', ''], partially_refunded: ['Partly refunded', 'b'] };
+    const OA = { not_required: ['–', ''], awaiting_approval: ['Awaiting approval', 'a'], approved: ['Approved', 'g'], rejected: ['Rejected', 'r'] };
+    const PS = { created: '', authorized: 'a', captured: 'g', failed: 'r', amount_mismatch: 'r', refunded: '', partially_refunded: 'b' };
+    const och = s => chip((OS[s] || [s])[0], (OS[s] || [s, ''])[1]);
+    const ach = s => s === 'not_required' ? '' : chip(OA[s][0], OA[s][1]);
+    // Step-up: try with the session's recent MFA; if the API asks (428), take a code and send it once.
+    const stepped = async (fn, fresh) => {
+      const code = async () => { const c = await ask('Confirm with your authenticator', { mfa: true, label: 'Authenticator code', ok: 'Confirm' }); return c ? { 'X-Step-Up-Code': c } : null; };
+      if (fresh) { const h = await code(); return h ? fn(h) : null; }
+      try { return await fn({}); } catch (e) { if (e.status !== 428) throw e; const h = await code(); return h ? fn(h) : null; }
+    };
+    const f = { q: '', status: '', approval: '', from: '', to: '' }; let cursors = [null], pg = 0, tm;
+    const qs = extra => new URLSearchParams(Object.fromEntries(Object.entries({ ...f, ...extra }).filter(([, v]) => v))).toString();
+    P.finance = () => page([['Finance + Dues']], async () => {
+      const s = await api.get('/admin/finance/summary');
+      const cfg = await api.get('/checkout/config').catch(() => ({ enabled: false }));
+      view.innerHTML = `<div class="card-h"><h1>Finance + Dues</h1><div class="r">${chip('Live', 'g')}${cfg.enabled ? chip(cfg.testMode ? 'Test gateway: no real money' : 'Gateway: ' + cfg.provider, cfg.testMode ? 'r' : 'g') : chip('Online payment off', 'a')}</div></div>
+        ${cfg.enabled ? '' : '<p class="warn">PAYMENT_PROVIDER is not set on the server, so students see "Talk to a counsellor" instead of Buy Now. The checklist is in docs/PAYMENTS.md.</p>'}
+        <div class="grid g4"><div class="stat green"><b>${rp(s.collectedPaise)}</b><span>Collected, net of refunds</span></div><div class="stat amber"><b>${s.awaitingApproval}</b><span>Verified, awaiting approval</span></div>
+          <div class="stat"><b>${s.processing + s.pending}</b><span>Waiting or verifying</span></div><div class="stat red"><b>${s.failedLast7Days + s.mismatches}</b><span>Failed (7 days) and mismatches</span></div></div>
+        ${s.overridesWaiting || s.refundPending || s.mismatches ? `<p class="note" style="margin-top:.6rem">${s.overridesWaiting ? `<b>${s.overridesWaiting}</b> override(s) wait for a second admin. ` : ''}${s.refundPending ? `<b>${s.refundPending}</b> refund(s) in progress. ` : ''}${s.mismatches ? `<b>${s.mismatches}</b> payment(s) with an amount mismatch need a refund.` : ''}</p>` : ''}
+        <section class="card" style="margin-top:1rem"><div class="card-h"><h2>Course orders</h2><div class="r toolbar">
+          <label class="sr" for="fnq">Search</label><input id="fnq" data-inp="fq" placeholder="Order, receipt, transaction ID, student, course" value="${esc(f.q)}" style="min-width:260px">
+          <label class="sr" for="fns">Status</label><select id="fns" data-chg="fs"><option value="">All statuses</option>${Object.entries(OS).map(([k, v]) => `<option value="${k}" ${f.status === k ? 'selected' : ''}>${v[0]}</option>`).join('')}</select>
+          <label class="sr" for="fna">Approval</label><select id="fna" data-chg="fa"><option value="">Any approval</option>${['awaiting_approval', 'approved', 'rejected'].map(k => `<option value="${k}" ${f.approval === k ? 'selected' : ''}>${OA[k][0]}</option>`).join('')}</select>
+          <label class="note">From <input type="date" data-chg="ff" value="${esc(f.from)}"></label><label class="note">To <input type="date" data-chg="ft" value="${esc(f.to)}"></label></div></div><div id="fnRows"><div class="skel"></div></div></section>
+        <p class="note" style="margin-top:.8rem">Card numbers, CVV, UPI PIN and bank details are never collected or stored: students pay on the provider's page. A payment is verified only from the provider's own record (signed webhook or a server-side check), with the amount and order matching.</p>`;
+      const rows = async () => {
+        const r = await api.get('/admin/finance/orders?' + qs({ limit: 25, cursor: cursors[pg] || '' }));
+        cursors[pg + 1] = r.nextCursor;
+        $('#fnRows').innerHTML = r.items.length ? tbl(['Created', 'Order', 'Student', 'Course', 'Amount', 'Status', 'Transaction', ''], r.items.map(o => [fDT(o.createdAt), `<span class="mono">${esc(o.code)}</span>`, `<b>${esc(o.student.name || o.student.email)}</b><br><span class="note">${esc(o.student.email)} · ${esc(o.student.code)}</span>`,
+          esc(o.course.title), rp(o.totalPaise), och(o.status) + (o.approval !== 'not_required' ? '<br>' + ach(o.approval) : '') + (o.failureCode ? `<br><small class="note">${esc(o.failureCode)}</small>` : ''),
+          o.payment ? `<span class="mono note">${esc(o.payment.providerPaymentId)}</span><br>${chip(o.payment.status.replace('_', ' '), PS[o.payment.status])}` : '–', `<button class="btn btn-xs" data-act="fo" data-id="${o.id}">Open</button>`]))
+          + `<div class="pager">Page ${pg + 1} · ${r.total} order${r.total === 1 ? '' : 's'}<button class="btn btn-xs" data-act="fp" data-d="-1" ${pg ? '' : 'disabled'}>Previous</button><button class="btn btn-xs" data-act="fp" data-d="1" ${r.nextCursor ? '' : 'disabled'}>Next</button></div>`
+          : empty('No orders match', f.q || f.status || f.approval || f.from ? 'Change the filters.' : 'Orders appear here when students start a checkout.');
+      };
+      const reset = () => { cursors = [null]; pg = 0; rows().catch(fail); };
+      H.fq = el => { clearTimeout(tm); tm = setTimeout(() => { f.q = el.value.trim(); reset(); }, 300); };
+      H.fs = el => { f.status = el.value; reset(); }; H.fa = el => { f.approval = el.value; reset(); };
+      H.ff = el => { f.from = el.value; reset(); }; H.ft = el => { f.to = el.value; reset(); };
+      H.fp = b => { pg = Math.max(0, pg + Number(b.dataset.d)); rows().catch(fail); };
+      H.fo = b => openOrder(b.dataset.id);
+      await rows();
+      const m = /[?&]order=([0-9a-f-]{36})/.exec(location.hash); if (m) openOrder(m[1]);
+    });
+    async function openOrder(id) {
+      let d; try { d = await api.get('/admin/finance/orders/' + id); } catch (e) { return fail(e); }
+      const a = d.amounts;
+      const waiting = d.overrides.filter(x => x.status === 'awaiting_second_admin');
+      const enrolled = d.enrolments.some(e => e.status === 'active');
+      const acts = [
+        d.providerOrderId ? '<button class="btn btn-sm" data-o="rec">Reconcile with provider</button>' : '',
+        d.status === 'paid' && d.approval === 'awaiting_approval' ? '<button class="btn btn-sm btn-primary" data-o="apr">Approve access</button><button class="btn btn-sm btn-danger" data-o="rej">Reject and refund</button>' : '',
+        ['paid', 'partially_refunded', 'refund_pending', 'processing'].includes(d.status) && d.payments.some(p => ['captured', 'partially_refunded', 'amount_mismatch'].includes(p.status)) ? '<button class="btn btn-sm" data-o="rfd">Refund</button>' : '',
+        !['paid', 'partially_refunded', 'refund_pending', 'refunded'].includes(d.status) && d.providerOrderId && !waiting.length ? '<button class="btn btn-sm" data-o="ovr">Request manual override</button>' : '',
+      ].join('');
+      const body = `<div class="grid g2"><dl class="kv2"><dt>Status</dt><dd>${och(d.status)} ${ach(d.approval)}</dd><dt>Student</dt><dd><b>${esc(d.student.name || '')}</b> ${esc(d.student.email)} <span class="mono note">${esc(d.student.code)}</span></dd><dt>Course</dt><dd>${esc(d.course.title)} <span class="mono note">${esc(d.course.code)}</span></dd>
+          <dt>Created</dt><dd>${fDT(d.createdAt)} · from ${esc(d.source)}</dd>${d.paidAt ? `<dt>Paid</dt><dd>${fDT(d.paidAt)}</dd>` : ''}<dt>Provider</dt><dd>${esc(d.provider)} <span class="mono note">${esc(d.providerOrderId || 'no provider order yet')}</span></dd>${d.receiptNumber ? `<dt>Receipt</dt><dd class="mono">${esc(d.receiptNumber)} · email ${d.receiptEmailAt ? 'handed to the mail driver ' + fDT(d.receiptEmailAt) : 'not sent yet'}</dd>` : ''}${d.failureReason ? `<dt>Problem</dt><dd>${esc(d.failureReason)}</dd>` : ''}${d.decisionNote ? `<dt>Decision note</dt><dd>${esc(d.decisionNote)}</dd>` : ''}</dl>
+          <dl class="kv2"><dt>Course price</dt><dd>${rp(a.listPricePaise)}</dd>${a.discountPaise ? `<dt>Discount</dt><dd>${rp(a.discountPaise)} (${esc(a.promoCode)})</dd>` : ''}${a.taxRateBp ? `<dt>Tax ${a.taxRateBp / 100}%</dt><dd>${rp(a.taxPaise)}${a.taxInclusive ? ' (included)' : ''}</dd>` : ''}<dt>Total</dt><dd><b>${rp(a.totalPaise)}</b> ${esc(a.currency)}</dd>
+          <dt>Access</dt><dd>${d.access.state === 'enrolled' ? chip('Course open', 'g') : chip(d.access.pendingReason ? 'Locked: ' + d.access.pendingReason.replace('_', ' ') : d.access.state, 'a')}</dd><dt>Batches</dt><dd>${d.enrolments.length ? d.enrolments.map(e => esc(e.batch.name) + ' (' + esc(e.status) + ')').join(', ') : '<span class="note">Not in a batch for this course</span>'}</dd></dl></div>
+        ${d.approval === 'approved' && !enrolled ? (d.batches.length ? `<form class="form row2" id="enF" style="margin-top:.8rem;align-items:end"><label>Assign to batch<select id="enB">${d.batches.map(b => `<option value="${b.id}">${esc(b.name)} (${esc(b.code)}${b.startDate ? ', starts ' + fD(b.startDate) : ''})</option>`).join('')}</select></label><button class="btn btn-primary" type="submit">Add to batch</button></form>` : '<p class="warn" style="margin-top:.8rem">Approved, but no planned or active batch runs this course. Create one in Student Management, then assign the student.</p>') : ''}
+        <div class="toolbar" style="margin:1rem 0">${acts}</div><p class="err" id="foE" role="alert"></p>
+        ${waiting.length ? `<section class="card" style="margin-bottom:1rem"><h3>Waiting for a second admin</h3>${waiting.map(x => `<p>${esc(x.code)}: ${esc(x.reason)} <span class="note">(expires ${fDT(x.expiresAt)})</span></p>${`<div class="toolbar"><button class="btn btn-xs btn-primary" data-o="ok2" data-id="${x.id}">Confirm payment</button><button class="btn btn-xs btn-danger" data-o="no2" data-id="${x.id}">Reject</button></div><p class="note">The admin who requested it cannot confirm it.</p>`}`).join('')}</section>` : ''}
+        <h3>Payments</h3>${d.payments.length ? tbl(['When', 'ID', 'Provider ID', 'Amount', 'Method', 'Status', 'Source'], d.payments.map(p => [fDT(p.createdAt), `<span class="mono">${esc(p.code)}</span>`, `<span class="mono note">${esc(p.providerPaymentId)}</span>`, rp(p.amountPaise) + (p.refundedPaise ? `<br><small class="note">refunded ${rp(p.refundedPaise)}</small>` : ''), esc(p.method || '–'), chip(p.status.replace('_', ' '), PS[p.status]) + (p.failureReason ? `<br><small class="note">${esc(p.failureReason)}</small>` : ''), esc(p.source)])) : '<p class="note">No payment attempt reported by the provider.</p>'}
+        <h3 style="margin-top:1rem">Refunds</h3>${d.refunds.length ? tbl(['When', 'ID', 'Amount', 'Status', 'Reason'], d.refunds.map(r => [fDT(r.createdAt), `<span class="mono">${esc(r.code)}</span>`, rp(r.amountPaise), chip(r.status, r.status === 'processed' ? 'g' : r.status === 'failed' ? 'r' : 'a') + (r.failureReason ? `<br><small class="note">${esc(r.failureReason)} (${r.attempts} tries)</small>` : ''), esc(r.reason)])) : '<p class="note">None.</p>'}
+        <h3 style="margin-top:1rem">Webhook events</h3>${d.events.length ? tbl(['Received', 'Type', 'Signature', 'Outcome'], d.events.map(e => [fDT(e.receivedAt), esc(e.type), e.signatureOk ? chip('valid', 'g') : chip('invalid', 'r'), esc(e.outcome || 'not processed') + (e.error ? `<br><small class="note">${esc(e.error)}</small>` : '')])) : '<p class="note">No webhook received for this order.</p>'}
+        <h3 style="margin-top:1rem">Audit trail</h3>${tbl(['When', 'Action', 'By', 'Reason'], d.audit.map(x => [fDT(x.at), esc(x.action) + (x.outcome === 'failed' ? ' ' + chip('failed', 'r') : ''), esc(x.actorRole || ''), esc(x.reason || '')]))}`;
+      const m = modal(`Order ${d.code}`, body, { wide: true });
+      const err = t => { $('#foE', m).textContent = t; };
+      const again = () => { m.close(); openOrder(id); P.finance && rowsRefresh(); };
+      const rowsRefresh = () => { const el = $('#fns'); if (el) H.fs(el); };
+      const run = async (fn, okMsg) => { try { const r = await fn(); if (r === null) return; toast(okMsg); again(); } catch (e) { err(e.message); } };
+      m.addEventListener('click', async e => {
+        const b = e.target.closest('[data-o]'); if (!b) return;
+        const o = b.dataset.o;
+        if (o === 'rec') return run(() => api.post(`/admin/finance/orders/${id}/reconcile`), 'Checked with the provider.');
+        if (o === 'apr') return run(() => stepped(h => api.post(`/admin/finance/orders/${id}/approve`, {}, h)), 'Approved. The student has course access; assign a batch to open the lessons.');
+        if (o === 'rej') { const r = await ask('Reject this payment', { placeholder: 'Reason the student will see (5 to 500 characters)', text: 'A full refund starts automatically and the student is told the reason.', ok: 'Reject and refund', danger: true }); if (!r) return; return run(() => stepped(h => api.post(`/admin/finance/orders/${id}/reject`, { reason: r }, h)), 'Rejected. The refund has been started.'); }
+        if (o === 'rfd') {
+          const left = d.payments.reduce((s, p) => ['captured', 'partially_refunded', 'amount_mismatch'].includes(p.status) ? s + p.amountPaise - p.refundedPaise : s, 0);
+          const amt = prompt(`Refund amount in rupees (leave empty for everything still refundable: ${rp(left)})`, '');
+          if (amt === null) return;
+          const paise = amt.trim() ? Math.round(Number(amt) * 100) : null;
+          if (amt.trim() && !(paise > 0)) return err('Enter an amount in rupees, for example 499.');
+          const r = await ask('Refund', { placeholder: 'Reason (kept in the audit log)', ok: 'Continue' }); if (!r) return;
+          return run(() => stepped(h => api.post(`/admin/finance/orders/${id}/refunds`, paise ? { reason: r, amountPaise: paise } : { reason: r }, h), true), 'Refund sent to the provider.');
+        }
+        if (o === 'ovr') {
+          const r = await ask('Manual payment override', { placeholder: 'Evidence that the provider holds this payment (e.g. support ticket, settlement report)', text: 'First the order is checked with the provider again. If it still is not verified, a second admin must confirm. Use this only when the provider confirms out of band.', ok: 'Request override' }); if (!r) return;
+          const pid = prompt('Provider payment ID from the evidence (optional)', '') || undefined;
+          return run(async () => { const x = await stepped(h => api.post(`/admin/finance/orders/${id}/override`, pid ? { reason: r, providerPaymentId: pid.trim() } : { reason: r }, h)); if (x && x.resolved) toast(x.message); return x; }, 'Done.');
+        }
+        if (o === 'ok2') { if (!await confirmBox('Confirm as second admin', 'You confirm you checked the evidence. The order becomes paid (awaiting approval) and this is audited under your name.', 'Confirm')) return; return run(() => stepped(h => api.post(`/admin/finance/overrides/${b.dataset.id}/decide`, { decision: 'confirm', note: 'Evidence checked' }, h)), 'Confirmed.'); }
+        if (o === 'no2') { const r = await ask('Reject override', { ok: 'Reject', danger: true }); if (!r) return; return run(() => stepped(h => api.post(`/admin/finance/overrides/${b.dataset.id}/decide`, { decision: 'reject', note: r }, h)), 'Rejected.'); }
+      });
+      const en = $('#enF', m);
+      if (en) en.addEventListener('submit', async e => { e.preventDefault(); try { await api.admin.enrol(d.student.id, $('#enB', m).value); toast('Added to the batch. The course is open for the student.'); again(); } catch (x) { err(x.message); } });
+    }
+  }
+
   /* Courses, Labs and Assessments with the Yojo API: admin management through the same endpoints the trainer console
      uses for content (validation and audit on the server). Missions keep their answer as a salted hash; it is set,
      never shown. */
@@ -870,129 +994,88 @@
       return `<section class="card" style="margin-bottom:1rem"><div class="card-h"><h2>Change requests</h2><div class="r">${chip(it.length + ' waiting', it.length ? 'a' : 'g')}</div></div>
         ${it.length ? tbl(['Request', 'Course', 'Change', 'Reason', 'Trainer', 'Sent', ''], it.map(x => [`<b class="mono">${esc(x.code)}</b><br>${esc(x.kindLabel)}`, `<a href="#/admin/courses/${x.course.id}">${esc(x.course.title)}</a><br><span class="note mono">${esc(x.course.code)} · v${x.course.version}</span>`, ccWhat(x), `${esc(x.reasonLabel)}${x.reasonNote ? '<br><span class="note">' + esc(x.reasonNote) + '</span>' : ''}`, esc(x.requestedBy || ''), fDT(x.createdAt),
           `<div class="toolbar"><button class="btn btn-xs btn-primary" data-act="ccOk" data-id="${x.id}">Approve</button><button class="btn btn-xs btn-danger" data-act="ccNo" data-id="${x.id}" data-code="${esc(x.code)}">Reject</button></div>`])) : empty('Nothing waiting', 'Edits of published courses by trainers show here.')}</section>`; };
-    P.courses = (id) => id ? liveCourseAdmin(id) : page([['Course Management']], async () => {
+    /* Owner, 11 Nov: courses, labs and assessments are a trainer's job. The admin only sees them as reports: which
+       students are in each one and how they are doing, with search. Nothing here can be created or edited. The
+       change-request queue stays, because approving a trainer's change to a published course is a review, not an edit. */
+    const RO_NOTE = '<p class="note" style="margin-top:.6rem">Read-only report. Trainers create and edit courses, labs and assessments; admins can view them and the students in them.</p>';
+    const match = (q, ...xs) => !q || xs.some(x => String(x || '').toLowerCase().includes(q.toLowerCase()));
+    const searchBar = (ph, extra = '') => `<div class="card toolbar"><label style="flex:2;min-width:220px">Search<input type="search" data-inp="q" placeholder="${esc(ph)}" autocomplete="off"></label>${extra}</div>`;
+    const stuCell = s => `<a href="#/admin/users/${encodeURIComponent(s.id)}"><b>${esc(s.name || '(no name)')}</b></a><br><span class="mono note">${esc(s.code || '')}${s.email ? ' · ' + esc(s.email) : ''}</span>`;
+    const pct = n => `<div class="bar" style="min-width:80px" title="${n}%"><i style="width:${n}%"></i></div><span class="note">${n}%</span>`;
+    let tmq;
+    const debounced = fn => el => { clearTimeout(tmq); tmq = setTimeout(() => fn(el.value.trim()), 150); };
+
+    /* ---- Courses (report) ---- */
+    P.courses = (id) => id ? liveCourseAdmin(id) : page([['Courses']], async () => {
       const [cs, cr] = await Promise.all([api.get('/admin/courses'), api.get('/admin/course-changes').catch(() => ({ items: [], counts: {} }))]); const f = { q: '', status: '' };
-      const draw = () => { const rows = cs.filter(c => (!f.status || c.status === f.status) && (!f.q || (c.title + c.code).toLowerCase().includes(f.q.toLowerCase())));
-        $('#cList').innerHTML = rows.length ? tbl(['Course', 'Category', 'Access', 'Status', 'Lessons', 'Batches', 'Certificates', 'Updated', ''], rows.map(c => [`<b>${esc(c.title)}</b><br><span class="mono note">${esc(c.code)} · v${c.version}</span>`, esc(c.category), c.access === 'paid' ? chip('Paid', 'a') : chip('Free', 'g'), s2(c.status), c._count.lessons, c._count.batches, c._count.certificates, fDT(c.updatedAt), `<a class="btn btn-xs btn-primary" href="#/admin/courses/${c.id}">Open</a>`])) : empty('No courses match', cs.length ? 'Try another filter.' : 'Create the first course.'); };
-      view.innerHTML = `<div class="card-h"><h1>Course Management</h1><div class="r"><button class="btn btn-primary" data-act="new">Create course</button></div></div>
+      const draw = () => { const rows = cs.filter(c => (!f.status || c.status === f.status) && match(f.q, c.title, c.code, c.category));
+        $('#cList').innerHTML = rows.length ? tbl(['Course', 'Category', 'Status', 'Lessons', 'Batches', 'Updated', ''], rows.map(c => [`<b>${esc(c.title)}</b><br><span class="mono note">${esc(c.code)} · v${c.version}</span>`, esc(c.category), s2(c.status), c._count ? (c._count.lessons ?? '–') : '–', c._count ? (c._count.batches ?? '–') : '–', c.updatedAt ? fDT(c.updatedAt) : '–', `<a class="btn btn-xs btn-primary" href="#/admin/courses/${c.id}">View students</a>`])) : empty('No courses match', f.q ? 'Try another search.' : 'Trainers have not created a course yet.'); };
+      view.innerHTML = `<div class="card-h"><h1>Courses</h1><div class="r">${chip(cs.length + ' courses')}</div></div>
         ${changeQueue(cr)}
-        <div class="card toolbar"><label style="flex:2;min-width:200px">Search<input data-inp="q" placeholder="Title or code"></label><label>Status<select data-chg="status"><option value="">All</option>${['draft', 'published', 'unpublished', 'archived'].map(s => `<option>${s}</option>`).join('')}</select></label></div><div id="cList"></div>
-        <p class="note" style="margin-top:.6rem">Trainers create courses and publish their own (owner, 29 Oct). Once a course is published, a trainer's edit or delete waits in "Change requests" above until you approve or reject it. Price and free/paid access are set here only.</p>`;
-      H.q = el => { f.q = el.value; draw(); }; H.status = el => { f.status = el.value; draw(); }; draw();
+        ${searchBar('Course title, code or category', `<label>Status<select data-chg="status"><option value="">All</option>${['draft', 'published', 'unpublished', 'archived'].map(s => `<option>${s}</option>`).join('')}</select></label>`)}<div id="cList"></div>${RO_NOTE}`;
+      H.q = debounced(v => { f.q = v; draw(); }); H.status = el => { f.status = el.value; draw(); }; draw();
       H.ccOk = async b => { try { const r = await api.post('/admin/course-changes/' + b.dataset.id + '/decide', { approve: true }); toast(r.code + ' approved: the change is live and the course version went up.'); P.courses(); } catch (e) { fail(e); } };
       H.ccNo = async b => { const note = await ask('Reject change ' + b.dataset.code, { label: 'Note for the trainer', placeholder: 'What should change before it can go live?', ok: 'Reject', danger: true }); if (!note) return;
         try { await api.post('/admin/course-changes/' + b.dataset.id + '/decide', { approve: false, note: note }); toast(b.dataset.code + ' rejected. The trainer gets your note.'); P.courses(); } catch (e) { fail(e); } };
-      H.new = () => { const m = modal('Create course', form('ncF', `<div class="row2"><label>Code<input name="code" placeholder="SOC-101" class="mono"></label><label>Web address (slug)<input name="slug" placeholder="soc-analyst-basics" class="mono"></label></div>
-          <label>Title<input name="title" maxlength="150"></label><label>Category<select name="category">${CATS.map(c => `<option>${c}</option>`).join('')}</select></label>
-          <div class="row2"><label>Access<select name="access"><option value="free">Free</option><option value="paid">Paid</option></select></label><label>Level<select name="level"><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></label></div>
-          <label>Summary<textarea name="summary" maxlength="500"></textarea></label>`), { foot: '<button class="btn" data-x>Cancel</button><button class="btn btn-primary" form="ncF" type="submit">Create draft</button>' });
-        sub(m, 'ncF', async t => { const r = await api.post('/admin/courses', { code: t.code.value.trim().toUpperCase(), slug: t.slug.value.trim().toLowerCase(), title: t.title.value.trim(), category: t.category.value, access: t.access.value, level: t.level.value, summary: t.summary.value.trim() }); m.close(); toast('Draft course created.'); location.hash = '#/admin/courses/' + r.id; }); };
     });
-    const liveCourseAdmin = id => page([['Course Management', '#/admin/courses'], ['…']], async () => {
-      const [c, ch] = await Promise.all([api.get('/admin/courses/' + id), api.get('/admin/courses/' + id + '/changes').catch(() => ({ items: [] }))]);
-      setCrumb([['Course Management', '#/admin/courses'], [c.title]]);
-      // OI-48: trainer edits and deletes with the reason each trainer gave
-      const WHAT = { module_added: 'Added a module', module_updated: 'Edited a module', module_deleted: 'Deleted a module', lesson_added: 'Added a lesson', lesson_updated: 'Edited a lesson', lesson_deleted: 'Deleted a lesson', faq_added: 'Added an FAQ', faq_updated: 'Edited an FAQ', faq_deleted: 'Deleted an FAQ' };
-      const changes = `<section class="card"><h3>Trainer changes</h3>${ch.items.length ? `<div class="list">${ch.items.slice(0, 30).map(x => `<div class="li ${/deleted/.test(x.action) ? 'red' : ''}"><div class="grow"><b>${esc(WHAT[x.action] || x.action)}</b><span class="note">${esc(x.by || 'Trainer')} · ${fDT(x.at)}</span>${x.reasonLabel ? `<span class="note">Reason: ${esc(x.reasonLabel)}${x.reasonNote ? ' · ' + esc(x.reasonNote) : ''}</span>` : ''}</div></div>`).join('')}</div>` : '<p class="note">No trainer has changed this course yet.</p>'}</section>`;
-      const again = msg => { toast(msg); liveCourseAdmin(id); };
-      const lessons = c.modules.flatMap(m => m.lessons);
-      view.innerHTML = `<div class="card-h"><div><h1>${esc(c.title)}</h1><p class="note"><span class="mono">${esc(c.code)}</span> · v${c.version} ${s2(c.status)} · ${c.access === 'paid' ? 'Paid ' + rupees(c.pricePaise) : 'Free'}</p></div>
-          <div class="r toolbar">${c.status === 'published' ? '<button class="btn btn-danger" data-act="cst" data-s="unpublished">Unpublish</button>' : '<button class="btn btn-primary" data-act="cst" data-s="published">Publish</button>'}${c.status !== 'archived' ? '<button class="btn" data-act="cst" data-s="archived">Archive</button>' : ''}</div></div>
-        <div class="dash"><section class="card s8"><h2>Course details</h2>${form('cdF', `<label>Title<input name="title" value="${esc(c.title)}" maxlength="150"></label><label>Summary<textarea name="summary" maxlength="500">${esc(c.summary || '')}</textarea></label><label>Overview<textarea name="overview" maxlength="5000">${esc(c.overview || '')}</textarea></label>
-            <div class="row3"><label>Category<select name="category">${CATS.map(x => `<option ${x === c.category ? 'selected' : ''}>${x}</option>`).join('')}</select></label><label>Level<input name="level" value="${esc(c.level || '')}"></label><label>Duration<input name="duration" value="${esc(c.duration || '')}" placeholder="8 weeks"></label></div>
-            <div class="row3"><label>Access<select name="access"><option value="free" ${c.access === 'free' ? 'selected' : ''}>Free</option><option value="paid" ${c.access === 'paid' ? 'selected' : ''}>Paid</option></select></label><label>Price (₹, paid only)<input name="price" type="number" min="0" step="1" value="${c.pricePaise != null ? c.pricePaise / 100 : ''}"></label><label>Certificate name<input name="certificate" value="${esc(c.certificate || '')}" placeholder="Leave empty for none"></label></div>
-            <div class="toolbar"><button class="btn btn-primary" type="submit">Save details</button></div>`)}
-          <h2 style="margin-top:1.2rem">Modules and lessons</h2>${c.modules.length ? c.modules.map(m => `<div class="card" style="margin-top:.7rem"><div class="card-h"><h3>${esc(m.title)}</h3><div class="r"><button class="btn btn-xs" data-act="aLes" data-id="${m.id}">Add lesson</button><button class="btn btn-xs" data-act="rMod" data-id="${m.id}">Rename</button><button class="btn btn-xs btn-danger" data-act="dMod" data-id="${m.id}">Delete</button></div></div>
-            ${m.lessons.length ? tbl(['Lesson', 'Type', 'Status', ''], m.lessons.map(l => [esc(l.title), esc(l.type), s2(l.status), `<button class="btn btn-xs" data-act="eLes" data-id="${l.id}">Edit</button> <button class="btn btn-xs btn-danger" data-act="dLes" data-id="${l.id}">Delete</button>`])) : '<p class="note">No lessons yet.</p>'}</div>`).join('') : '<p class="note">No modules yet.</p>'}
-          <button class="btn" data-act="aMod" style="margin-top:.8rem">Add module</button></section>
-          <aside class="s4" style="display:grid;gap:1rem;align-content:start"><section class="card"><h3>Batches running it</h3>${c.batches.length ? `<div class="list">${c.batches.map(b => `<div class="li"><span>${esc(b.code)} · ${esc(b.name)}</span>${s2(b.status)}</div>`).join('')}</div>` : '<p class="note">No batch runs this course yet. Link it when you create or edit a batch.</p>'}</section>
-            <section class="card"><div class="card-h"><h3>FAQs</h3><div class="r"><button class="btn btn-xs" data-act="aFaq">Add</button></div></div>${c.faqs.length ? `<div class="list">${c.faqs.map(f => `<div class="li"><div class="grow"><b>${esc(f.question)}</b><span class="note">${esc(f.answer)}</span></div>${chip(f.published ? 'Shown' : 'Hidden', f.published ? 'g' : '')}<button class="btn btn-xs" data-act="eFaq" data-id="${f.id}">Edit</button><button class="btn btn-xs btn-danger" data-act="dFaq" data-id="${f.id}">Delete</button></div>`).join('')}</div>` : '<p class="note">No FAQs yet.</p>'}</section>
-            ${changes}
-            ${gap('Lesson file uploads need object storage, which is not connected yet; lessons use text and https links.')}</aside></div>`;
-      sub(view, 'cdF', async t => { const price = t.price.value.trim(); await api.patch('/admin/courses/' + id, { title: t.title.value.trim(), summary: t.summary.value.trim(), overview: t.overview.value.trim(), category: t.category.value, level: t.level.value.trim() || undefined, duration: t.duration.value.trim() || undefined, access: t.access.value, pricePaise: t.access.value === 'paid' && price ? Math.round(+price * 100) : null, certificate: t.certificate.value.trim() || null }); again('Course saved.'); });
-      H.cst = async b => { const s = b.dataset.s; if (!await confirmBox(s === 'published' ? 'Publish course' : s === 'archived' ? 'Archive course' : 'Unpublish course', s === 'published' ? 'Students with access will see the published lessons.' : 'Students will no longer see this course.', 'Confirm', s !== 'published')) return; try { await api.post(`/admin/courses/${id}/status`, { status: s }); again('Status changed to ' + s + '.'); } catch (e) { fail(e); } };
-      const lessonForm = (l, save) => { const m = modal(l ? 'Edit lesson' : 'Add lesson', form('lF', `<label>Title<input name="title" maxlength="200" value="${esc(l ? l.title : '')}"></label>
-          <div class="row3"><label>Type<select name="type">${LT.map(x => `<option ${l && l.type === x ? 'selected' : ''}>${x}</option>`).join('')}</select></label><label>Status<select name="status"><option value="draft">draft</option><option value="published" ${l && l.status === 'published' ? 'selected' : ''}>published</option></select></label><label>Minutes<input name="dur" type="number" min="1" max="1000" value="${l && l.durationMin || ''}"></label></div>
-          <label>Content link (https)<input name="url" value="${esc(l && l.contentUrl || '')}"></label><label>Text<textarea name="body" rows="6" maxlength="20000">${esc(l && l.body || '')}</textarea></label>
-          <label class="chk"><input type="checkbox" name="preview" ${l && l.preview ? 'checked' : ''}> Free preview (visible before enrolment)</label>`), { wide: true, foot: '<button class="btn" data-x>Cancel</button><button class="btn btn-primary" form="lF" type="submit">Save</button>' });
-        sub(m, 'lF', async t => { const o = { title: t.title.value.trim(), type: t.type.value, status: t.status.value, preview: t.preview.checked }; if (+t.dur.value) o.durationMin = +t.dur.value; if (t.url.value.trim()) o.contentUrl = t.url.value.trim(); if (t.body.value.trim()) o.body = t.body.value; await save(o); m.close(); again('Lesson saved.'); }); };
-      const faqForm = (f, save) => { const m = modal(f ? 'Edit FAQ' : 'Add FAQ', form('fF', `<label>Question<input name="q" maxlength="300" value="${esc(f ? f.question : '')}"></label><label>Answer<textarea name="a" maxlength="3000">${esc(f ? f.answer : '')}</textarea></label><label class="chk"><input type="checkbox" name="p" ${f && f.published ? 'checked' : ''}> Show on the course page</label>`), { foot: '<button class="btn" data-x>Cancel</button><button class="btn btn-primary" form="fF" type="submit">Save</button>' });
-        sub(m, 'fF', async t => { await save({ question: t.q.value.trim(), answer: t.a.value.trim(), published: t.p.checked }); m.close(); again('FAQ saved.'); }); };
-      H.aMod = async () => { const t = await ask('Add module', { label: 'Module title', ok: 'Add' }); if (!t) return; try { await api.post(`/admin/courses/${id}/modules`, { title: t, sortOrder: c.modules.length + 1 }); again('Module added.'); } catch (e) { fail(e); } };
-      H.rMod = async b => { const t = await ask('Rename module', { label: 'New title', ok: 'Save' }); if (!t) return; try { await api.patch('/admin/modules/' + b.dataset.id, { title: t }); again('Module renamed.'); } catch (e) { fail(e); } };
-      H.dMod = async b => { if (!await confirmBox('Delete module', 'Delete this module and its lessons? Not possible once students have progress in it.', 'Delete', true)) return; try { await del('/admin/modules/' + b.dataset.id); again('Module deleted.'); } catch (e) { fail(e); } };
-      H.aLes = b => lessonForm(null, o => api.post(`/admin/modules/${b.dataset.id}/lessons`, o));
-      H.eLes = b => lessonForm(lessons.find(x => x.id === b.dataset.id), o => api.patch('/admin/lessons/' + b.dataset.id, o));
-      H.dLes = async b => { if (!await confirmBox('Delete lesson', 'Not possible once students have progress in it; unpublish it instead.', 'Delete', true)) return; try { await del('/admin/lessons/' + b.dataset.id); again('Lesson deleted.'); } catch (e) { fail(e); } };
-      H.aFaq = () => faqForm(null, o => api.post(`/admin/courses/${id}/faqs`, o));
-      H.eFaq = b => faqForm(c.faqs.find(x => x.id === b.dataset.id), o => api.patch('/admin/faqs/' + b.dataset.id, o));
-      H.dFaq = async b => { if (!await confirmBox('Delete FAQ', 'Remove this FAQ?', 'Delete', true)) return; try { await del('/admin/faqs/' + b.dataset.id); again('FAQ deleted.'); } catch (e) { fail(e); } };
+    const liveCourseAdmin = id => page([['Courses', '#/admin/courses'], ['…']], async () => {
+      const [c, st] = await Promise.all([api.get('/admin/courses/' + id), api.get('/admin/courses/' + id + '/students')]);
+      setCrumb([['Courses', '#/admin/courses'], [c.title]]);
+      const rows = st.rows, f = { q: '', batch: '' };
+      const avg = rows.length ? Math.round(rows.reduce((a, r) => a + r.progress, 0) / rows.length) : null;
+      const batches = [...new Set(rows.map(r => r.batch))];
+      const draw = () => { const rs = rows.filter(r => (!f.batch || r.batch === f.batch) && match(f.q, r.name, r.code, r.email, r.batch));
+        $('#sList').innerHTML = rs.length ? tbl(['Student', 'Batch', 'Status', 'Progress', 'Last active'], rs.map(r => [stuCell(r), `<span class="mono">${esc(r.batch)}</span>`, s2(r.status), pct(r.progress), r.lastActive ? fDT(r.lastActive) : '–'])) : empty('No students match', f.q ? 'Try another name, code or email.' : 'No student is enrolled in this course yet.'); };
+      view.innerHTML = `<div class="card-h"><div><h1>${esc(c.title)}</h1><p class="note"><span class="mono">${esc(c.code)}</span> · v${c.version} ${s2(c.status)} · ${esc(c.category || '')}${c.level ? ' · ' + esc(c.level) : ''}</p></div></div>
+        <div class="grid g4"><div class="stat"><b>${rows.length}</b><span>Students enrolled</span></div><div class="stat blue"><b>${avg ?? '–'}${avg == null ? '' : '%'}</b><span>Average progress</span></div><div class="stat green"><b>${rows.filter(r => r.progress >= 100).length}</b><span>Finished every lesson</span></div><div class="stat"><b>${st.publishedLessons}</b><span>Published lessons</span></div></div>
+        ${searchBar('Student name, ID, email or batch', batches.length > 1 ? `<label>Batch<select data-chg="batch"><option value="">All</option>${batches.map(b => `<option>${esc(b)}</option>`).join('')}</select></label>` : '')}
+        <section class="card" id="sList"></section>
+        <section class="card" style="margin-top:1rem"><h3>Modules and lessons</h3>${c.modules.length ? c.modules.map(m => `<p style="margin:.5rem 0 .2rem"><b>${esc(m.title)}</b> <span class="note">${m.lessons.length} lessons</span></p>`).join('') : '<p class="note">No modules yet.</p>'}</section>${RO_NOTE}`;
+      H.q = debounced(v => { f.q = v; draw(); }); H.batch = el => { f.batch = el.value; draw(); }; draw();
     });
 
-    /* ---- Labs (missions) ---- */
-    P.labs = (code) => code ? liveLab(code) : page([['Lab Management']], async () => {
-      const [ms, cities] = await Promise.all([api.get('/admin/missions'), api.get('/admin/cities')]);
-      view.innerHTML = `<div class="card-h"><h1>Lab Management</h1><div class="r"><button class="btn btn-primary" data-act="new">Create mission</button></div></div>
-        <section class="card">${ms.length ? tbl(['Mission', 'Category', 'XP', 'Runs on', 'Answer', 'Hints', 'Attempts', 'Status', ''], ms.map(m => [`<b>${esc(m.title)}</b><br><span class="mono note">${esc(m.code)}</span>`, esc(m.category), m.xpReward, m.provider === 'native' ? 'Academy server' : 'Mission service', m.provider === 'native' ? (m.hasFlag ? chip('Set (hashed)', 'g') : chip('Not set', 'r')) : '<span class="note">In mission service</span>', m._count.hints, m._count.attempts, s2(m.status), `<a class="btn btn-xs btn-primary" href="#/admin/labs/${encodeURIComponent(m.code)}">Open</a>`])) : empty('No missions yet')}</section>
-        ${gap('Missions that run in the mission service (mission-api) cannot be started from the Academy until it is linked server to server (OPEN-ITEMS OI-43). Native missions check answers on this server.')}`;
-      H.new = () => { const m = modal('Create mission', form('nmF', `<div class="row2"><label>Code<input name="code" class="mono" placeholder="DEF-06"></label><label>XP reward<input name="xp" type="number" min="0" max="10000" value="50"></label></div>
-          <label>Title<input name="title" maxlength="150"></label><label>Description<textarea name="desc" maxlength="2000"></textarea></label>
-          <div class="row3"><label>Category<select name="cat"><option>Foundations</option><option>Offensive</option><option>Defensive</option><option>GRC</option></select></label><label>Difficulty<input name="diff" placeholder="Easy"></label><label>Minutes<input name="mins" placeholder="20-30"></label></div>
-          <div class="row2"><label>City on the map<select name="city"><option value="">None</option>${cities.map(c => `<option value="${esc(c.code)}">${esc(c.name)}</option>`).join('')}</select></label><label>Runs on<select name="prov"><option value="native">Academy server (answer checked here)</option><option value="mission-api">Mission service</option></select></label></div>
-          <label class="chk"><input type="checkbox" name="prem"> Paid plan only</label>`), { wide: true, foot: '<button class="btn" data-x>Cancel</button><button class="btn btn-primary" form="nmF" type="submit">Create draft</button>' });
-        sub(m, 'nmF', async t => { const b = { code: t.code.value.trim().toUpperCase(), title: t.title.value.trim(), description: t.desc.value.trim(), category: t.cat.value, xpReward: +t.xp.value, premium: t.prem.checked, provider: t.prov.value, status: 'draft' }; if (t.diff.value.trim()) b.difficulty = t.diff.value.trim(); if (t.mins.value.trim()) b.estMinutes = t.mins.value.trim(); if (t.city.value) b.cityCode = t.city.value; await api.post('/admin/missions', b); m.close(); toast('Mission created as a draft.'); location.hash = '#/admin/labs/' + encodeURIComponent(b.code); }); };
+    /* ---- Labs (report) ---- */
+    P.labs = (code) => code ? liveLab(code) : page([['Labs']], async () => {
+      const ms = await api.get('/admin/missions'); const f = { q: '' };
+      const draw = () => { const rows = ms.filter(m => match(f.q, m.title, m.code, m.category));
+        $('#lList').innerHTML = rows.length ? tbl(['Lab', 'Category', 'XP', 'Attempts', 'Status', ''], rows.map(m => [`<b>${esc(m.title)}</b><br><span class="mono note">${esc(m.code)}</span>`, esc(m.category), m.xpReward, m._count.attempts, s2(m.status), `<a class="btn btn-xs btn-primary" href="#/admin/labs/${encodeURIComponent(m.code)}">View students</a>`])) : empty('No labs match', f.q ? 'Try another search.' : 'No labs yet.'); };
+      view.innerHTML = `<div class="card-h"><h1>Labs</h1><div class="r">${chip(ms.length + ' labs')}</div></div>${searchBar('Lab title, code or category')}<section class="card" id="lList"></section>${RO_NOTE}`;
+      H.q = debounced(v => { f.q = v; draw(); }); draw();
     });
-    const liveLab = code => page([['Lab Management', '#/admin/labs'], [code]], async () => {
-      const [m, done] = await Promise.all([api.get('/admin/missions/' + encodeURIComponent(code)), api.get(`/admin/missions/${encodeURIComponent(code)}/completions`)]);
-      const again = msg => { toast(msg); liveLab(code); };
-      const hint = n => (m.hints.find(h => h.n === n) || {}).text || '';
-      view.innerHTML = `<div class="card-h"><div><h1>${esc(m.title)}</h1><p class="note"><span class="mono">${esc(m.code)}</span> ${s2(m.status)} · ${m.provider === 'native' ? 'Academy server' : 'Mission service'}</p></div>
-          <div class="r toolbar">${m.status === 'published' ? '<button class="btn btn-danger" data-act="mst" data-s="retired">Retire</button>' : '<button class="btn btn-primary" data-act="mst" data-s="published">Publish</button>'}</div></div>
-        <div class="dash"><section class="card s8"><h2>Mission</h2>${form('mF', `<label>Title<input name="title" value="${esc(m.title)}" maxlength="150"></label><label>Description<textarea name="desc" maxlength="2000">${esc(m.description || '')}</textarea></label>
-            <div class="row3"><label>XP reward<input name="xp" type="number" min="0" max="10000" value="${m.xpReward}"></label><label>Difficulty<input name="diff" value="${esc(m.difficulty || '')}"></label><label>Max wrong answers per attempt<input name="maxs" type="number" min="1" max="200" value="${m.maxSubmissions}"></label></div>
-            <label class="chk"><input type="checkbox" name="prem" ${m.premium ? 'checked' : ''}> Paid plan only</label><div class="toolbar"><button class="btn btn-primary" type="submit">Save</button></div>`)}
-          <h2 style="margin-top:1.2rem">Hints (up to 3)</h2><p class="note">Students pay 5%, 10% and 15% of the reward for hints 1, 2 and 3 (setting gamification.hintPcts).</p>
-          ${[1, 2, 3].map(n => `<form class="form" data-sub="hint${n}" style="margin-top:.5rem"><label>Hint ${n}<textarea name="t" maxlength="1000">${esc(hint(n))}</textarea></label><div class="toolbar"><button class="btn btn-sm">Save hint ${n}</button></div></form>`).join('')}</section>
-          <aside class="s4" style="display:grid;gap:1rem;align-content:start"><section class="card"><h3>Answer</h3>${m.provider === 'native' ? `<p class="note">Stored as a salted hash. It cannot be shown again, only replaced.</p><p>${m.hasFlag ? chip('Answer set', 'g') : chip('No answer yet', 'r')}</p><button class="btn btn-sm" data-act="flag">${m.hasFlag ? 'Replace answer' : 'Set answer'}</button>` : '<p class="note">Answers for this mission are checked by the mission service.</p>'}</section>
-            <section class="card"><h3>Completions (${done.length})</h3>${done.length ? `<div class="list">${done.slice(0, 15).map(d => `<div class="li"><span class="mono">${esc(d.userId.slice(0, 8))}…</span><span class="note">${fDT(d.completedAt)} · +${d.xpAwarded ?? 0} XP</span></div>`).join('')}</div>` : '<p class="note">Nobody has cleared it yet.</p>'}</section></aside></div>`;
-      sub(view, 'mF', async t => { const b = { title: t.title.value.trim(), description: t.desc.value.trim(), xpReward: +t.xp.value, premium: t.prem.checked, maxSubmissions: +t.maxs.value }; if (t.diff.value.trim()) b.difficulty = t.diff.value.trim(); await api.patch('/admin/missions/' + encodeURIComponent(code), b); again('Mission saved.'); });
-      [1, 2, 3].forEach(n => { H['hint' + n] = async f => { try { await put(`/admin/missions/${encodeURIComponent(code)}/hints`, { n, text: f.t.value.trim() }); again(`Hint ${n} saved.`); } catch (e) { fail(e); } }; });
-      H.mst = async b => { const s = b.dataset.s; if (s === 'published' && m.provider === 'native' && !m.hasFlag) return toast('Set the answer before publishing.', true); if (!await confirmBox(s === 'published' ? 'Publish mission' : 'Retire mission', s === 'published' ? 'Students will see it in Incident Response.' : 'Students will no longer see it; completions and XP stay.', 'Confirm', s !== 'published')) return; try { await api.patch('/admin/missions/' + encodeURIComponent(code), { status: s }); again('Mission ' + s + '.'); } catch (e) { fail(e); } };
-      H.flag = async () => { const v = await ask('Set the answer', { label: 'Exact answer or flag (stored as a salted hash; it cannot be shown again)', ok: 'Save answer' }); if (!v) return; try { await put(`/admin/missions/${encodeURIComponent(code)}/flag`, { flag: v }); again('Answer saved (hashed).'); } catch (e) { fail(e); } };
+    const liveLab = code => page([['Labs', '#/admin/labs'], [code]], async () => {
+      const [m, rows] = await Promise.all([api.get('/admin/missions/' + encodeURIComponent(code)), api.get(`/admin/missions/${encodeURIComponent(code)}/students`)]);
+      const f = { q: '', st: '' }, done = rows.filter(r => r.status === 'completed').length;
+      const draw = () => { const rs = rows.filter(r => (!f.st || (f.st === 'completed' ? r.status === 'completed' : r.status !== 'completed')) && match(f.q, r.name, r.code, r.email));
+        $('#sList').innerHTML = rs.length ? tbl(['Student', 'Result', 'Attempts', 'Wrong answers', 'XP', 'Cleared', 'Last started'], rs.map(r => [stuCell(r), r.status === 'completed' ? chip('Cleared', 'g') : chip('Not cleared', 'a'), r.attempts, r.submissions, r.xp, r.completedAt ? fDT(r.completedAt) : '–', fDT(r.lastStartedAt)])) : empty('No students match', f.q ? 'Try another name, code or email.' : 'No student has started this lab yet.'); };
+      view.innerHTML = `<div class="card-h"><div><h1>${esc(m.title)}</h1><p class="note"><span class="mono">${esc(m.code)}</span> ${s2(m.status)} · ${esc(m.category || '')}${m.difficulty ? ' · ' + esc(m.difficulty) : ''} · ${m.xpReward} XP</p></div></div>
+        <div class="grid g4"><div class="stat"><b>${rows.length}</b><span>Students started</span></div><div class="stat green"><b>${done}</b><span>Cleared</span></div><div class="stat blue"><b>${rows.length ? Math.round(100 * done / rows.length) + '%' : '–'}</b><span>Clear rate</span></div><div class="stat"><b>${(m.hints || []).length}</b><span>Hints available</span></div></div>
+        ${searchBar('Student name, ID or email', '<label>Result<select data-chg="st"><option value="">All</option><option value="completed">Cleared</option><option value="open">Not cleared</option></select></label>')}
+        <section class="card" id="sList"></section>${m.description ? `<section class="card" style="margin-top:1rem"><h3>About this lab</h3><p class="note">${esc(m.description)}</p></section>` : ''}${RO_NOTE}`;
+      H.q = debounced(v => { f.q = v; draw(); }); H.st = el => { f.st = el.value; draw(); }; draw();
     });
 
-    /* ---- Assessments ---- */
+    /* ---- Assessments (report) ---- */
     P.assessments = (aid) => aid ? liveAssessment(aid) : page([['Assessments']], async () => {
-      const [as, cs, bs] = await Promise.all([api.get('/admin/assessments'), api.get('/admin/courses'), api.admin.batches().then(r => r.items)]);
-      const cname = new Map(cs.map(c => [c.id, c.title]));
-      view.innerHTML = `<div class="card-h"><h1>Assessments</h1><div class="r"><button class="btn btn-primary" data-act="new" ${cs.length ? '' : 'disabled title="Create a course first"'}>Create assessment</button></div></div>
-        <section class="card">${as.length ? tbl(['Assessment', 'Course', 'Kind', 'Due', 'Status', 'Questions', 'Attempts', ''], as.map(a => [`<b>${esc(a.title)}</b><br><span class="mono note">${esc(a.code)} · pass ${a.passMarks}/${a.maxMarks}</span>`, esc(cname.get(a.courseId) || ''), esc(a.kind), a.dueAt ? fDT(a.dueAt) : '–', s2(a.status), a._count.questions, a._count.attempts, `<a class="btn btn-xs btn-primary" href="#/admin/assessments/${a.id}">Open</a>`])) : empty('No assessments yet')}</section>`;
-      H.new = () => { const m = modal('Create assessment', form('naF', `<div class="row2"><label>Course<select name="course">${cs.map(c => `<option value="${c.id}">${esc(c.title)}</option>`).join('')}</select></label><label>Batch (optional)<select name="batch"><option value="">Every batch running the course</option>${bs.map(b => `<option value="${b.id}">${esc(b.code)}</option>`).join('')}</select></label></div>
-          <div class="row2"><label>Code<input name="code" class="mono" placeholder="Q-SOC-1"></label><label>Title<input name="title" maxlength="150"></label></div>
-          <div class="row3"><label>Kind<select name="kind">${['quiz', 'assignment', 'lab_challenge', 'practical', 'exam'].map(k => `<option>${k}</option>`).join('')}</select></label><label>Answer format<select name="format"><option value="questions">Questions (auto-graded)</option><option value="text">Written answer</option><option value="lab_result">Lab result</option><option value="file">File</option></select></label><label>Results<select name="rel"><option value="manual">Released by staff</option><option value="immediate">Immediately</option><option value="after_due">After the deadline</option></select></label></div>
-          <div class="row3"><label>Max marks<input name="max" type="number" min="1" max="1000" value="10"></label><label>Pass marks<input name="pass" type="number" min="0" max="1000" value="6"></label><label>Due<input name="due" type="datetime-local"></label></div>`), { wide: true, foot: '<button class="btn" data-x>Cancel</button><button class="btn btn-primary" form="naF" type="submit">Create draft</button>' });
-        sub(m, 'naF', async t => { const b = { courseId: t.course.value, code: t.code.value.trim().toUpperCase(), title: t.title.value.trim(), kind: t.kind.value, format: t.format.value, resultsRelease: t.rel.value, maxMarks: +t.max.value, passMarks: +t.pass.value }; if (t.batch.value) b.batchId = t.batch.value; if (t.due.value) b.dueAt = new Date(t.due.value).toISOString(); const r = await api.post('/admin/assessments', b); m.close(); toast('Draft created.'); location.hash = '#/admin/assessments/' + r.id; }); };
+      const [as, cs] = await Promise.all([api.get('/admin/assessments'), api.get('/admin/courses')]);
+      const cname = new Map(cs.map(c => [c.id, c.title])); const f = { q: '', kind: '' };
+      const draw = () => { const rows = as.filter(a => (!f.kind || a.kind === f.kind) && match(f.q, a.title, a.code, cname.get(a.courseId)));
+        $('#aList').innerHTML = rows.length ? tbl(['Assessment', 'Course', 'Kind', 'Due', 'Status', 'Attempts', ''], rows.map(a => [`<b>${esc(a.title)}</b><br><span class="mono note">${esc(a.code)} · pass ${a.passMarks}/${a.maxMarks}</span>`, esc(cname.get(a.courseId) || ''), esc(a.kind), a.dueAt ? fDT(a.dueAt) : '–', s2(a.status), a._count.attempts, `<a class="btn btn-xs btn-primary" href="#/admin/assessments/${a.id}">View students</a>`])) : empty('No assessments match', f.q ? 'Try another search.' : 'No assessments yet.'); };
+      view.innerHTML = `<div class="card-h"><h1>Assessments</h1><div class="r">${chip(as.length + ' assessments')}</div></div>
+        ${searchBar('Assessment title, code or course', `<label>Kind<select data-chg="kind"><option value="">All</option>${['quiz', 'assignment', 'lab_challenge', 'practical', 'exam'].map(k => `<option>${k}</option>`).join('')}</select></label>`)}<section class="card" id="aList"></section>${RO_NOTE}`;
+      H.q = debounced(v => { f.q = v; draw(); }); H.kind = el => { f.kind = el.value; draw(); }; draw();
     });
     const liveAssessment = aid => page([['Assessments', '#/admin/assessments'], ['…']], async () => {
       const [a, subs, rep] = await Promise.all([api.get('/admin/assessments/' + aid), api.get(`/admin/assessments/${aid}/submissions`), api.get(`/admin/assessments/${aid}/report`)]);
       setCrumb([['Assessments', '#/admin/assessments'], [a.title]]);
-      const again = msg => { toast(msg); liveAssessment(aid); };
-      const key = q => q.kind === 'short_text' ? (q.answerKey || []).join(' / ') : [].concat(q.answerKey).map(i => (q.options || [])[i]).join(', ');
-      view.innerHTML = `<div class="card-h"><div><h1>${esc(a.title)}</h1><p class="note"><span class="mono">${esc(a.code)}</span> ${s2(a.status)} · ${esc(a.kind)} · ${esc(a.format)} · pass ${a.passMarks}/${a.maxMarks}${a.dueAt ? ' · due ' + fDT(a.dueAt) : ''}</p></div>
-          <div class="r toolbar">${a.status === 'draft' ? '<button class="btn btn-primary" data-act="ast" data-s="published">Publish</button>' : a.status === 'published' ? '<button class="btn" data-act="ast" data-s="closed">Close</button>' : ''}${a.resultsRelease === 'manual' && !a.releasedAt ? '<button class="btn" data-act="rel">Release results</button>' : ''}</div></div>
-        <div class="grid g4"><div class="stat"><b>${rep.submitted}</b><span>Waiting to grade</span></div><div class="stat green"><b>${rep.graded}</b><span>Graded</span></div><div class="stat blue"><b>${rep.average ?? '–'}</b><span>Average score</span></div><div class="stat ${rep.passRatePct != null && rep.passRatePct < 50 ? 'red' : ''}"><b>${rep.passRatePct == null ? '–' : rep.passRatePct + '%'}</b><span>Pass rate</span></div></div>
-        <p class="note">${esc(rep.rule)}</p>
-        ${a.format === 'questions' ? `<section class="card" style="margin-top:1rem"><div class="card-h"><h2>Questions (${a.questions.length})</h2><div class="r">${a.status === 'draft' ? '<button class="btn btn-sm" data-act="addQ">Add question</button>' : ''}</div></div>${a.questions.length ? tbl(['#', 'Question', 'Kind', 'Answer key', 'Marks'], a.questions.map((q, i) => [i + 1, esc(q.prompt) + (q.options && q.options.length ? `<br><small class="note">${q.options.map(esc).join(' · ')}</small>` : ''), esc(q.kind), `<span class="mono">${esc(key(q))}</span>`, q.marks])) : '<p class="note">No questions yet.</p>'}<p class="note">Answer keys are shown to staff only; students never receive them.</p></section>` : ''}
-        <section class="card" style="margin-top:1rem"><h2>Submissions</h2>${subs.length ? tbl(['Student', 'Submitted', 'State', 'Score', ''], subs.map(s => [`<b>${esc((s.student && s.student.name) || '')}</b><br><span class="mono note">${esc((s.student && s.student.code) || '')}</span>`, s.submittedAt ? fDT(s.submittedAt) : '–', s2(s.status), s.score == null ? '–' : `${s.score}/${a.maxMarks}`, `<button class="btn btn-xs" data-act="grade" data-id="${s.id}">${s.score == null ? 'Grade' : 'Change'}</button>`])) : empty('No submissions yet')}</section>`;
-      H.ast = async b => { try { await api.post(`/admin/assessments/${aid}/status`, { status: b.dataset.s }); again('Status changed.'); } catch (e) { fail(e); } };
-      H.rel = async () => { if (!await confirmBox('Release results', 'Students see their scores and feedback, and graded students are notified.', 'Release')) return; try { await api.post(`/admin/assessments/${aid}/release`); again('Results released.'); } catch (e) { fail(e); } };
-      H.addQ = () => { const m = modal('Add question', form('qF', `<label>Question<textarea name="p" maxlength="2000"></textarea></label><label>Kind<select name="k"><option value="single">One correct option</option><option value="multi">Several correct options</option><option value="short_text">Short text answer</option></select></label>
-          <label>Options (one per line; for choice questions)<textarea name="o" rows="4"></textarea></label><label>Answer key<input name="key" placeholder="Choice: option numbers from 1, e.g. 2 or 1,3. Text: accepted answers separated by |"></label><label>Marks<input name="marks" type="number" min="0" max="100" value="1"></label>`), { wide: true, foot: '<button class="btn" data-x>Cancel</button><button class="btn btn-primary" form="qF" type="submit">Add</button>' });
-        sub(m, 'qF', async t => { const k = t.k.value, opts = t.o.value.split('\n').map(x => x.trim()).filter(Boolean), raw = t.key.value.trim();
-          const answerKey = k === 'short_text' ? raw.split('|').map(x => x.trim()).filter(Boolean) : k === 'single' ? (+raw - 1) : raw.split(',').map(x => +x.trim() - 1);
-          await api.post(`/admin/assessments/${aid}/questions`, { kind: k, prompt: t.p.value.trim(), ...(k === 'short_text' ? {} : { options: opts }), answerKey, marks: +t.marks.value, sortOrder: a.questions.length + 1 }); m.close(); again('Question added.'); }); };
-      H.grade = b => { const s = subs.find(x => x.id === b.dataset.id); const m = modal('Grade submission', form('gF', `${s.textResponse ? `<div class="card"><p>${esc(s.textResponse)}</p></div>` : s.labRef ? `<p>Lab: <b class="mono">${esc(s.labRef)}</b></p>` : ''}<label>Score (0 to ${a.maxMarks})<input name="sc" type="number" min="0" max="${a.maxMarks}" value="${s.score ?? ''}"></label><label>Feedback<textarea name="fb" maxlength="4000">${esc(s.feedback || '')}</textarea></label><label class="chk"><input type="checkbox" name="ret"> Return for revision</label>${s.score != null ? '<label>Reason for changing the grade<input name="why" maxlength="300"></label>' : ''}`), { wide: true, foot: '<button class="btn" data-x>Cancel</button><button class="btn btn-primary" form="gF" type="submit">Save grade</button>' });
-        sub(m, 'gF', async t => { const body = { score: +t.sc.value, returnForRevision: t.ret.checked }; if (t.fb.value.trim()) body.feedback = t.fb.value.trim(); if (t.why && t.why.value.trim()) body.reason = t.why.value.trim(); await api.post(`/admin/attempts/${s.id}/grade`, body); m.close(); again('Grade saved.'); }); };
+      const f = { q: '', st: '' }, states = [...new Set(subs.map(s => s.status))];
+      const draw = () => { const rs = subs.filter(s => (!f.st || s.status === f.st) && match(f.q, s.student && s.student.name, s.student && s.student.code));
+        $('#sList').innerHTML = rs.length ? tbl(['Student', 'Submitted', 'State', 'Score', 'Result'], rs.map(s => [s.student ? `<a href="#/admin/users/${encodeURIComponent(s.student.id || s.studentId || '')}"><b>${esc(s.student.name || '')}</b></a><br><span class="mono note">${esc(s.student.code || '')}</span>` : '–', s.submittedAt ? fDT(s.submittedAt) : '–', s2(s.status), s.score == null ? '–' : `${s.score}/${a.maxMarks}`, s.score == null ? '<span class="note">Not graded</span>' : s.score >= a.passMarks ? chip('Pass', 'g') : chip('Below pass', 'r')])) : empty('No students match', f.q ? 'Try another name or ID.' : 'No submissions yet.'); };
+      view.innerHTML = `<div class="card-h"><div><h1>${esc(a.title)}</h1><p class="note"><span class="mono">${esc(a.code)}</span> ${s2(a.status)} · ${esc(a.kind)} · pass ${a.passMarks}/${a.maxMarks}${a.dueAt ? ' · due ' + fDT(a.dueAt) : ''}</p></div></div>
+        <div class="grid g4"><div class="stat"><b>${subs.length}</b><span>Students submitted</span></div><div class="stat green"><b>${rep.graded}</b><span>Graded</span></div><div class="stat blue"><b>${rep.average ?? '–'}</b><span>Average score</span></div><div class="stat ${rep.passRatePct != null && rep.passRatePct < 50 ? 'red' : ''}"><b>${rep.passRatePct == null ? '–' : rep.passRatePct + '%'}</b><span>Pass rate</span></div></div>
+        <p class="note">${esc(rep.rule || '')}</p>
+        ${searchBar('Student name or ID', states.length > 1 ? `<label>State<select data-chg="st"><option value="">All</option>${states.map(s => `<option>${esc(s)}</option>`).join('')}</select></label>` : '')}
+        <section class="card" id="sList"></section>${RO_NOTE}`;
+      H.q = debounced(v => { f.q = v; draw(); }); H.st = el => { f.st = el.value; draw(); }; draw();
     });
   }
 
@@ -1083,7 +1166,7 @@
           <section class="card s6"><h2>Trainer remarks</h2>${r.remarks.length ? `<div class="list">${r.remarks.map(m => `<div class="li ${m.kind === 'remark' ? 'green' : 'blue'}"><div class="grow"><b>${esc(m.text)}</b><span class="note">${m.kind === 'remark' ? 'Remark' : 'Private note'} · ${esc(m.author)} · ${fDT(m.createdAt)}${m.history.length ? ' · edited ' + m.history.length + '×' : ''}</span></div></div>`).join('')}</div>` : '<p class="note">No remarks yet.</p>'}</section>
           <section class="card s6"><h2>Placement</h2><dl class="kv2"><dt>Resume</dt><dd>${pl.parts.resume.pct}% (${esc(pl.parts.resume.status)})</dd><dt>Mock interviews</dt><dd>${pl.parts.mock.done} of ${pl.parts.mock.target} (${pl.parts.mock.pct}%)</dd><dt>Communication skill</dt><dd>${pl.parts.mock.communicationAvg == null ? 'No interview yet' : pl.parts.mock.communicationAvg + ' / 5 (' + pl.parts.mock.communicationPct + '%)'}</dd><dt>Portfolio</dt><dd>${pl.parts.portfolio.approved} of ${pl.parts.portfolio.target} approved</dd><dt>Internship</dt><dd>${pl.parts.internship.pct}%</dd></dl></section>
         </div>`;
-      H.print = () => window.print();
+      H.print = () => (window.YojoPrint ? window.YojoPrint.report(r) : window.print()); // owner, 20 Nov: professional A4 report
       H.rqRes = async b => { const t2 = await ask('Resolve request', { label: 'What did you do? (the trainer sees this)', ok: 'Resolve' }); if (!t2) return; try { await api.post(`/admin/student-requests/${b.dataset.id}/resolve`, { resolution: t2 }); toast('Resolved. The trainer is notified.'); liveReport(id); } catch (e) { fail(e); } };
     });
 
@@ -1136,17 +1219,119 @@
     });
 
     /* ---- Certificates ---- */
+    /* ---- Students & Trainers (owner, 20 Nov): admin creates, edits, archives (reason + required document), restores
+       and permanently erases student and trainer records. Offline joiners sign in later with the same email. ---- */
+    let pplTab = 'student', pplState = 'active';
+    P.people = () => page([['Students & Trainers']], async () => {
+      const ffm = (id, fields) => `<form class="form" id="${id}">${fields}<p class="err" id="${id}E"></p></form>`;
+      // Sensitive changes need a fresh authenticator code (step-up): ask once, then retry the action.
+      const needsStepUp = x => x && (x.needs === 'step_up' || x.needs === 'stepUp' || (x.problem && /step/i.test(x.problem.needs || '')) || /authenticator code/i.test(x.message || ''));
+      let SU = null; const apost = (p, b) => api.post(p, b, SU || undefined); const apatch = (p, b) => api.patch(p, b, SU || undefined);
+      const withStepUp = async fn => { try { return await fn(); } catch (x) { if (!needsStepUp(x)) throw x; const code = await ask('Confirm with your authenticator', { label: '6-digit code from your authenticator app', mfa: true, ok: 'Confirm' }); if (!code) throw new Error('Cancelled.'); SU = { 'X-Step-Up-Code': String(code).trim() }; try { return await fn(); } finally { SU = null; } } };
+      const ssb = (m, id, fn) => $('#' + id, m).addEventListener('submit', async e => { e.preventDefault(); const b = e.target.querySelector('[type=submit]') || $('[form="' + id + '"]', m); try { if (b) b.disabled = true; await withStepUp(() => fn(e.target)); } catch (x) { $('#' + id + 'E', m).textContent = x.message; } finally { if (b) b.disabled = false; } });
+      const [rows, cols, bs] = await Promise.all([api.get(`/admin/people?role=${pplTab}&state=${pplState}`), api.get('/public/institutions').catch(() => []), api.admin.batches().then(r => r.items).catch(() => [])]);
+      const RS = pplTab === 'trainer'
+        ? [['resigned', 'Resigned (resignation letter)'], ['contract_ended', 'Contract ended'], ['terminated', 'Terminated'], ['transferred', 'Transferred'], ['duplicate', 'Duplicate record'], ['other', 'Other']]
+        : [['withdrew', 'Left / withdrew from the course'], ['course_completed', 'Course completed'], ['fees_unpaid', 'Fees not paid'], ['misconduct', 'Misconduct'], ['transferred', 'Transferred'], ['duplicate', 'Duplicate record'], ['other', 'Other']];
+      const rsOpts = RS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+      const tab = (k, l, cur, act) => `<button class="btn btn-sm ${cur === k ? 'btn-primary' : ''}" data-act="${act}" data-k="${k}">${l}</button>`;
+      const isT = pplTab === 'trainer';
+      view.innerHTML = `<div class="card-h"><h1>Students & Trainers</h1><div class="r toolbar">${pplState === 'active' ? `<button class="btn btn-primary" data-act="pAdd">${isT ? 'Add trainer' : 'Add student'}</button>` : ''}</div></div>
+        <div class="card toolbar">${tab('student', 'Students', pplTab, 'pTab')}${tab('trainer', 'Trainers', pplTab, 'pTab')}<span style="width:1rem"></span>${tab('active', 'Active', pplState, 'pState')}${tab('archived', 'Archived', pplState, 'pState')}
+          <label style="flex:1;min-width:200px;margin-left:auto">Search<input data-inp="pq" placeholder="Name, email or ID"></label></div>
+        <section class="card" id="pList"></section>
+        <p class="note" style="margin-top:.6rem">${isT ? 'Trainers can use any email (no company email needed). They get an invitation, set a password and authenticator, and see their batches.' : 'Students added here sign in later with the same email and land in a ready portal (college, plan and batch already set).'} Delete archives the record: sign-in stops, history is kept, and it can be restored. Permanent erase removes personal data and cannot be undone.</p>`;
+      const draw = q => {
+        const r = rows.filter(x => !q || [x.name, x.email, x.code].join(' ').toLowerCase().includes(q.toLowerCase()));
+        $('#pList').innerHTML = r.length ? tbl([isT ? 'Trainer' : 'Student', isT ? 'Designation' : 'College', 'Phone', 'Batches', pplState === 'archived' ? 'Archived' : 'Status', ''], r.map(x => [
+          `<b>${esc(x.name || '–')}</b><br><span class="mono note">${esc(x.code || 'Invited')} · ${esc(x.email)}</span>`,
+          esc(isT ? [x.designation, x.speciality].filter(Boolean).join(' · ') || '–' : x.college || '–'), esc(x.phone || '–'), esc(x.batches.join(', ') || '–'),
+          pplState === 'archived' && x.archived ? `${fDT(x.archived.at)}<br><span class="note">${esc(x.archived.reasonCode)} · ${esc(x.archived.note)}</span>` : x.invite ? chip('Invitation sent', 'a') : chip(x.status === 'active' ? 'Active' : x.status === 'pending_verification' || x.status === 'invited' ? 'Not signed in yet' : x.status, x.status === 'active' ? 'g' : 'a'),
+          x.invite ? '<span class="note">Waiting for them to accept the emailed invitation</span>' : pplState === 'archived'
+            ? `<button class="btn btn-xs btn-primary" data-act="pRestore" data-id="${x.id}" data-n="${esc(x.name || x.email)}">Restore</button> <button class="btn btn-xs" data-act="pHist" data-id="${x.id}" data-n="${esc(x.name || x.email)}">History</button> <button class="btn btn-xs btn-danger" data-act="pErase" data-id="${x.id}" data-n="${esc(x.name || x.email)}">Erase</button>`
+            : `<button class="btn btn-xs" data-act="pEdit" data-id="${x.id}">Edit</button> <button class="btn btn-xs" data-act="pHist" data-id="${x.id}" data-n="${esc(x.name || x.email)}">History</button> <button class="btn btn-xs btn-danger" data-act="pDel" data-id="${x.id}" data-n="${esc(x.name || x.email)}">Delete</button>`])) : empty(pplState === 'archived' ? 'Nothing archived' : 'No records yet', pplState === 'archived' ? '' : (isT ? ' Add a trainer to get started.' : ' Add a student to get started.'));
+      };
+      draw(''); H.pq = el => draw(el.value.trim());
+      H.pTab = b => { pplTab = b.dataset.k; P.people(); }; H.pState = b => { pplState = b.dataset.k; P.people(); };
+      const colOpts = sel => '<option value="">Not linked to a college</option>' + cols.map(c => `<option value="${c.id}" ${sel === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
+      const batchOpts = '<option value="">No batch yet</option>' + bs.map(b => `<option value="${b.id}">${esc(b.code)} · ${esc(b.name || '')}</option>`).join('');
+      H.pAdd = () => {
+        if (isT) {
+          const m = modal('Add trainer', ffm('ptF', `<div class="row2"><label>Full name<input name="n" required maxlength="100"></label><label>Phone<input name="ph" maxlength="16" placeholder="98xxxxxx10"></label></div>
+            <label>Email (any email, personal is fine)<input name="e" type="email" required maxlength="254"></label>
+            <div class="row2"><label>Designation<input name="d" maxlength="80" placeholder="Senior SOC Trainer"></label><label>Speciality<input name="sp" maxlength="120" placeholder="SOC, SIEM, Incident response"></label></div>
+            <div class="row2"><label>Role<select name="cap"><option value="trainer">Trainer</option><option value="trainer_mentor">Trainer + Mentor</option></select></label><label>Assign batch<select name="b">${batchOpts}</select></label></div>`), { wide: true, foot: '<button class="btn" data-x>Cancel</button><button class="btn btn-primary" form="ptF" type="submit">Create and send invitation</button>' });
+          ssb(m, 'ptF', async t => { const body = { email: t.e.value.trim(), role: 'trainer', capability: t.cap.value, name: t.n.value.trim() }; if (t.ph.value.trim()) body.phone = t.ph.value.trim(); if (t.d.value.trim()) body.designation = t.d.value.trim(); if (t.sp.value.trim()) body.speciality = t.sp.value.trim(); if (t.b.value) body.batchIds = [t.b.value];
+            await apost('/admin/staff/invites', body); m.close(); toast('Trainer created. The invitation was emailed to ' + body.email + '; they appear here after accepting it.'); P.people(); });
+        } else {
+          const m = modal('Add student (offline joiner)', ffm('psF', `<div class="row2"><label>Full name<input name="n" required maxlength="100"></label><label>Phone<input name="ph" maxlength="16" placeholder="98xxxxxx10"></label></div>
+            <label>Email (the student signs in with this email)<input name="e" type="email" required maxlength="254"></label>
+            <div class="row2"><label>College<select name="c">${colOpts('')}</select></label><label>City<input name="ci" maxlength="80"></label></div>
+            <div class="row2"><label>Plan<select name="pl"><option value="free">Free plan</option><option value="paid">Paid plan</option></select></label><label>Batch / course<select name="b">${batchOpts}</select></label></div>
+            <label>Student ID (optional)<input name="sid" maxlength="30" placeholder="YS-24-0193" class="mono"></label>
+            <label>Note for the record<input name="r" required minlength="5" maxlength="500" value="Offline joiner registered by admin"></label>`), { wide: true, foot: '<button class="btn" data-x>Cancel</button><button class="btn btn-primary" form="psF" type="submit">Add student</button>' });
+          ssb(m, 'psF', async t => { const body = { email: t.e.value.trim(), name: t.n.value.trim(), reason: t.r.value.trim() }; if (t.ph.value.trim()) body.phone = t.ph.value.trim(); if (t.ci.value.trim()) body.city = t.ci.value.trim(); if (t.c.value) body.institutionId = t.c.value; if (t.sid.value.trim()) body.studentNumber = t.sid.value.trim();
+            const s = await withStepUp(() => apost('/admin/students', body));
+            if (t.pl.value === 'paid') await withStepUp(() => apost(`/admin/students/${s.id}/entitlements`, { key: 'plan:paid', reason: 'Paid plan set at registration by admin' }));
+            if (t.b.value) await withStepUp(() => apost(`/admin/students/${s.id}/enrolments`, { batchId: t.b.value }));
+            m.close(); toast('Student added. They can sign in with ' + body.email + ' and will find everything ready.'); P.people(); });
+        }
+      };
+      H.pEdit = b => { const x = rows.find(r => r.id === b.dataset.id);
+        const m = modal('Edit ' + (x.name || x.email), ffm('peF', `<div class="row2"><label>Full name<input name="n" maxlength="100" value="${esc(x.name || '')}"></label><label>Phone<input name="ph" maxlength="16" value="${esc(x.phone || '')}"></label></div>
+          ${isT ? `<div class="row2"><label>Designation<input name="d" maxlength="80" value="${esc(x.designation || '')}"></label><label>Speciality<input name="sp" maxlength="120" value="${esc(x.speciality || '')}"></label></div>` : `<div class="row2"><label>College<select name="c">${colOpts(x.institutionId)}</select></label><label>City<input name="ci" maxlength="80" value="${esc(x.city || '')}"></label></div>`}
+          <p class="note">Email: ${esc(x.email)} (sign-in email, not editable here).</p>`), { wide: true, foot: '<button class="btn" data-x>Cancel</button><button class="btn btn-primary" form="peF" type="submit">Save</button>' });
+        ssb(m, 'peF', async t => { const body = {}; if (t.n.value.trim()) body.name = t.n.value.trim(); if (t.ph.value.trim()) body.phone = t.ph.value.trim();
+          if (isT) { body.designation = t.d.value.trim(); body.speciality = t.sp.value.trim(); } else { if (t.c.value) body.institutionId = t.c.value; if (t.ci.value.trim()) body.city = t.ci.value.trim(); }
+          await apatch('/admin/people/' + x.id, body); m.close(); toast('Saved.'); P.people(); }); };
+      const sendForm = async (path, f) => { const fd = new FormData(f); const res = await fetch(window.YojoAPI.base + path, { method: 'POST', body: fd, credentials: 'include', headers: { ...(SU || {}), 'X-CSRF-Token': (window.YojoAPI.csrf && window.YojoAPI.csrf()) || (document.cookie.match(/(?:^|; )(?:__Host-)?yc=([^;]+)/) || [])[1] || '' } });
+        const j = await res.json().catch(() => ({})); if (!res.ok) { const er = new Error(j.message || 'Could not save.'); er.needs = j.needs; throw er; } return j; };
+      const removal = (b, erase) => {
+        const m = modal((erase ? 'Permanently erase ' : 'Delete (archive) ') + b.dataset.n, ffm('prF', `${erase ? '<div class="card" style="border-color:#c0392b"><b style="color:#ff8a80">This permanently removes the name, email, phone and profile. It cannot be undone.</b></div>' : '<p class="note">Sign-in stops at once and the record moves to Archived. History is kept and it can be restored.</p>'}
+          <label>Reason<select name="reasonCode" required>${erase ? '<option value="data_erasure_request">Person asked for their data to be erased</option>' : ''}${rsOpts}</select></label>
+          <label>Details<textarea name="note" required minlength="5" maxlength="1000" placeholder="${isT ? 'e.g. Resigned on 15 Nov 2026, last working day 30 Nov' : 'e.g. Student withdrew on 15 Nov 2026 by email'}"></textarea></label>
+          <label>Supporting document (required: PDF, image or Word, up to 10 MB)<input name="document" type="file" required accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx"></label>
+          ${erase ? '<label>Type ERASE to confirm<input name="confirm" required autocomplete="off"></label>' : ''}`), { wide: true, foot: `<button class="btn" data-x>Cancel</button><button class="btn btn-danger" form="prF" type="submit">${erase ? 'Erase permanently' : 'Delete'}</button>` });
+        ssb(m, 'prF', async f => { if (!f.document.files.length) throw new Error('Upload the supporting document.'); await sendForm(`/admin/people/${b.dataset.id}/${erase ? 'erase' : 'archive'}`, f); m.close(); toast(erase ? 'Personal data erased.' : 'Archived. Sign-in stopped; restore it from Archived if needed.'); P.people(); });
+      };
+      H.pDel = b => removal(b, false); H.pErase = b => removal(b, true);
+      H.pRestore = b => { const m = modal('Restore ' + b.dataset.n, ffm('prsF', `<p class="note">Sign-in is switched back on with everything as it was.</p><label>Reason<textarea name="note" required minlength="5" maxlength="1000" placeholder="e.g. Student re-joined the course on 1 Dec 2026"></textarea></label>`), { foot: '<button class="btn" data-x>Cancel</button><button class="btn btn-primary" form="prsF" type="submit">Restore</button>' });
+        ssb(m, 'prsF', async f => { await apost(`/admin/people/${b.dataset.id}/restore`, { note: f.note.value.trim() }); m.close(); toast('Restored.'); P.people(); }); };
+      H.pHist = async b => { const h = await api.get(`/admin/people/${b.dataset.id}/history`);
+        modal('History · ' + b.dataset.n, h.length ? tbl(['When', 'Action', 'Reason', 'By', 'Document'], h.map(x => [fDT(x.at), esc(x.action), `${esc(x.reasonCode)}<br><span class="note">${esc(x.note)}</span>`, esc(x.by || '–'), x.docName ? `<a class="btn btn-xs" href="${window.YojoAPI.base}/admin/people/documents/${x.id}" target="_blank" rel="noopener">${esc(x.docName)}</a>` : '–'])) : '<p class="note">No archive or restore actions yet.</p>', { wide: true }); };
+    });
+
+    /* ---- Colleges (owner, 20 Nov): partner institutions, their management logins, and every login / view / download ---- */
+    P.colleges = () => page([['Colleges']], async () => {
+      const [list, act] = await Promise.all([api.get('/admin/institutions'), api.get('/admin/institutions/activity')]);
+      const ffm = (id, fields) => `<form class="form" id="${id}">${fields}<p class="err" id="${id}E"></p></form>`;
+      const ssb = (m, id, fn) => $('#' + id, m).addEventListener('submit', async e => { e.preventDefault(); try { await fn(e.target); } catch (x) { $('#' + id + 'E', m).textContent = x.message; } });
+      const ACT = { 'institution.login': 'Signed in', 'institution.login_failed': 'Failed sign-in', 'institution.view': 'Viewed', 'institution.view_student': 'Opened a student', 'institution.download': 'Downloaded', 'institution.created': 'College added', 'institution.account_created': 'Login created' };
+      view.innerHTML = `<div class="card-h"><h1>Colleges</h1><div class="r toolbar"><button class="btn btn-primary" data-act="addCol">Add college</button></div></div>
+        <p class="note" style="margin:-.3rem 0 1rem">College management heads sign in at Login → Employee → Institution and see, read-only, only students who picked their college at sign-up. Every sign-in, view and download is listed below.</p>
+        <section class="card">${list.length ? tbl(['College', 'Students', 'Management logins', ''], list.map(i => [`<b>${esc(i.name)}</b><br><span class="note">${esc(i.city || '')}${i.contactName ? ' · ' + esc(i.contactName) : ''}</span>`, i.students,
+          i.accounts.length ? i.accounts.map(a => `${esc(a.displayName || a.email)} <span class="note">${esc(a.email)} · ${a.lastLoginAt ? 'last sign-in ' + fDT(a.lastLoginAt) : 'never signed in'}</span>`).join('<br>') : '<span class="note">No login yet</span>',
+          `<button class="btn btn-xs" data-act="addLogin" data-id="${i.id}" data-n="${esc(i.name)}">Add login</button>`])) : empty('No colleges yet', 'Add a college; students can then pick it at sign-up.')}</section>
+        <section class="card" style="margin-top:1rem"><div class="card-h"><h2>College activity</h2><div class="r">${chip(act.length + ' events')}</div></div>
+          ${act.length ? tbl(['When', 'College', 'Who', 'Activity', 'Details'], act.slice(0, 200).map(x => [fDT(x.at), esc((x.actor && x.actor.institution && x.actor.institution.name) || ''), esc((x.actor && (x.actor.displayName || x.actor.email)) || '–'), esc(ACT[x.action] || x.action), `<span class="note">${esc(Object.entries(x.detail || {}).filter(([k]) => k !== 'institutionId').map(([k, v]) => k + ': ' + v).join(' · '))}</span>`])) : '<p class="note">No college activity yet.</p>'}</section>`;
+      H.addCol = () => { const m = modal('Add college', ffm('acF', `<label>College name<input name="n" required maxlength="160" placeholder="e.g. Andhra University College of Engineering"></label><div class="row2"><label>City<input name="c" maxlength="80"></label><label>Management contact<input name="p" maxlength="120" placeholder="Principal / HoD name"></label></div>`), { foot: '<button class="btn" data-x>Cancel</button><button class="btn btn-primary" form="acF" type="submit">Add college</button>' });
+        ssb(m, 'acF', async t => { await api.post('/admin/institutions', { name: t.n.value.trim(), city: t.c.value.trim() || undefined, contactName: t.p.value.trim() || undefined }); m.close(); toast('College added. Students can now pick it at sign-up.'); P.colleges(); }); };
+      H.addLogin = b => { const m = modal('Add management login · ' + b.dataset.n, ffm('alF', `<label>Name<input name="n" required maxlength="120" placeholder="Dr. A. Kumar (Principal)"></label><label>College email<input name="e" type="email" required maxlength="254"></label><label>Password (share it with the college securely)<input name="p" type="text" required minlength="10" maxlength="200" value="${'Yojo-' + Math.random().toString(36).slice(2, 8) + '-' + Math.random().toString(36).slice(2, 6).toUpperCase()}"></label><p class="note">They sign in at Login → Employee → Institution with this email and password.</p>`), { foot: '<button class="btn" data-x>Cancel</button><button class="btn btn-primary" form="alF" type="submit">Create login</button>' });
+        ssb(m, 'alF', async t => { await api.post(`/admin/institutions/${b.dataset.id}/accounts`, { name: t.n.value.trim(), email: t.e.value.trim(), password: t.p.value }); m.close(); toast('Login created for ' + t.e.value.trim() + '.'); P.colleges(); }); };
+    });
+
     P.certificates = () => page([['Certificates']], async () => {
       const cs = await api.get('/admin/courses'); const f = { q: '', status: '', courseId: '' }; let tm;
       const render = async () => {
         const rows = await api.get('/admin/certificates?' + new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString());
-        $('#ctList').innerHTML = rows.length ? tbl(['Code', 'Student', 'Course', 'Issued', 'Status', ''], rows.map(c => [`<span class="mono">${esc(c.code)}</span>`, `<b>${esc(c.student.name || '')}</b><br><span class="note">${esc(c.student.email || '')}</span>`, esc(c.course), `${fD(c.issuedAt)}<br><span class="note">by ${esc(c.issuedBy || '–')}</span>`, c.revokedAt ? chip('Revoked', 'r') + `<br><span class="note">${esc(c.revokeReason || '')}</span>` : chip('Valid', 'g'), c.revokedAt ? '' : `<button class="btn btn-xs btn-danger" data-act="rev" data-c="${esc(c.code)}">Revoke</button>`])) : empty('No certificates match');
+        $('#ctList').innerHTML = rows.length ? tbl(['Code', 'Student', 'Course', 'Issued', 'Status', ''], rows.map(c => [`<span class="mono">${esc(c.code)}</span>`, `<b>${esc(c.student.name || '')}</b><br><span class="note">${esc(c.student.email || '')}</span>`, esc(c.course), `${fD(c.issuedAt)}<br><span class="note">by ${esc(c.issuedBy || '–')}</span>`, c.revokedAt ? chip('Revoked', 'r') + `<br><span class="note">${esc(c.revokeReason || '')}</span>` : chip('Valid', 'g'), `<button class="btn btn-xs btn-primary" data-act="pcert" data-c="${esc(c.code)}">View / print</button>` + (c.revokedAt ? '' : ` <button class="btn btn-xs btn-danger" data-act="rev" data-c="${esc(c.code)}">Revoke</button>`)])) : empty('No certificates match');
+        H.pcert = b => { const c = rows.find(x => x.code === b.dataset.c); if (c && window.YojoPrint) window.YojoPrint.certificate(c); }; // owner, 20 Nov
       };
       view.innerHTML = `<div class="card-h"><h1>Certificates</h1><div class="r toolbar"><button class="btn" data-act="ver">Verify a code</button><button class="btn btn-primary" data-act="issue">Issue certificate</button></div></div>
         <div class="card toolbar"><label style="flex:2;min-width:200px">Search<input data-inp="q" placeholder="Code, student name or email"></label><label>Status<select data-chg="status"><option value="">All</option><option value="valid">Valid</option><option value="revoked">Revoked</option></select></label>
           <label>Course<select data-chg="courseId"><option value="">All</option>${cs.map(c => `<option value="${c.id}">${esc(c.title)}</option>`).join('')}</select></label></div><div id="ctList"></div>
         <p class="note" style="margin-top:.6rem">A certificate can be issued only when the student has completed every required lesson of a course that offers one. Anyone can check a code at the public verify link.</p>
-        ${gap('Certificate PDFs need a PDF service, which is not connected yet.')}`;
+        <p class="note">Use <b>View / print</b> and choose "Save as PDF" to download a certificate.</p>`;
       H.q = el => { clearTimeout(tm); tm = setTimeout(() => { f.q = el.value.trim(); render(); }, 250); };
       H.status = el => { f.status = el.value; render(); }; H.courseId = el => { f.courseId = el.value; render(); };
       H.rev = async b => { const r = await ask('Revoke certificate ' + b.dataset.c, { label: 'Reason (kept with the certificate)', ok: 'Revoke', danger: true }); if (!r) return; try { await api.post(`/admin/certificates/${encodeURIComponent(b.dataset.c)}/revoke`, { reason: r }); toast('Certificate revoked.'); render(); } catch (e) { fail(e); } };

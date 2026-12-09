@@ -204,6 +204,11 @@
   const persist = () => { try { saveDb(); } catch {} };
   // intro: play the husky's tour when entering through the portal; voice: spoken lines; mascot: the husky spy
   const prefs = me.settings = Object.assign({ intro: true, voice: true, mascot: true }, me.settings || {});
+  // Owner, 13 Nov: "Stop briefing" must survive a sign-out and sign-in. The live Academy reloads the student from the
+  // server on every visit, so this one switch is also kept in this browser, per student.
+  const BRIEF_KEY = 'yojo.stopBriefing.' + String(me.email || me.id || 'me').toLowerCase();
+  try { const v = localStorage.getItem(BRIEF_KEY); if (v !== null) prefs.pauseBriefing = v === '1'; } catch {}
+  const saveBrief = () => { try { localStorage.setItem(BRIEF_KEY, prefs.pauseBriefing ? '1' : '0'); } catch {} };
   window.YojoPrefs = prefs;
 
   /* ---------------- voice + lip-sync ---------------- */
@@ -505,8 +510,18 @@
   const closeSettings = () => window.YojoSettings && window.YojoSettings.close();
   function tourLines() {
     const D = '#/academy/dashboard';
+    // Owner, 10 Nov: before the crisis, Orbi tells the agent which division they joined (game terms). The recorded voice
+    // does not say this sentence, so its word marks after "I'm Orbi. " are shifted and the sentence appears at once.
+    const DIVISION = {
+      Offensive: "You're now in the Red Team Unit, our strike force: you think like the enemy and break in first, so the real attackers can't.",
+      Defensive: "You're now in the Blue Team Shield, our guardians: you watch the walls, catch intruders and shut them out.",
+      GRC: "You're now in the GRC Compliance Corps, our strategists: you set the rules and battle plans that stop attacks before they start.",
+      Foundations: "You're now a Cyber Cadet: you train with all three divisions, Red Team, Blue Team and GRC, before you choose your own."
+    };
+    const divLine = (DIVISION[path()] || DIVISION.Foundations) + ' ';
+    const shift = (mk, at, by) => mk.map(([t, c]) => [t, c >= at ? c + by : c]);
     return [
-      { who: 'mascot', act: 'tour0', audio: IMG_DIR + 'orbi-tour0' + VOICE_EXT, marks: [[0.19,0],[0.36,2],[0.91,8],[2.59,22],[2.71,27],[2.75,29],[3.42,36],[4.47,90],[4.62,93],[5.05,98],[5.42,105],[5.72,113],[5.82,117],[6.14,123],[6.7,133],[6.99,138],[7.09,141],[7.27,146],[7.42,150],[7.74,157],[8.15,167],[8.37,173],[8.93,186],[9.01,190],[9.43,202],[9.91,209],[9.91,210]], route: D, action: closeSettings, text: "Hi Agent! I'm Orbi. We have a crisis: an unknown force is hijacking the world's data, city by city. Every mission you clear frees one. Let me show you around in twelve quick steps. Watch the highlighted blocks!" },
+      { who: 'mascot', act: 'tour0', audio: IMG_DIR + 'orbi-tour0' + VOICE_EXT, marks: shift([[0.19,0],[0.36,2],[0.91,8],[2.59,22],[2.71,27],[2.75,29],[3.42,36],[4.47,90],[4.62,93],[5.05,98],[5.42,105],[5.72,113],[5.82,117],[6.14,123],[6.7,133],[6.99,138],[7.09,141],[7.27,146],[7.42,150],[7.74,157],[8.15,167],[8.37,173],[8.93,186],[9.01,190],[9.43,202],[9.91,209],[9.91,210]], 20, divLine.length), route: D, action: closeSettings, text: "Hi Agent! I'm Orbi. " + divLine + "We have a crisis: an unknown force is hijacking the world's data, city by city. Every mission you clear frees one. Let me show you around in twelve quick steps. Watch the highlighted blocks!" },
       { who: 'mascot', act: 'tour1', audio: IMG_DIR + 'orbi-tour1' + VOICE_EXT, marks: [[0.1,0],[0.29,4],[0.41,7],[0.51,12],[0.88,20],[1.18,24],[1.56,31],[1.88,39],[1.97,42],[2.08,47],[2.49,52],[2.69,57],[3.07,66],[3.39,74],[3.52,79],[4.07,88],[4.6,96],[4.82,105],[5.2,111],[5.93,125],[6.2,131],[6.57,138],[7.3,144],[8.26,155],[8.66,163],[8.76,167],[9.23,175],[9.42,179],[9.51,182],[9.57,186],[9.91,192],[9.91,193]], route: D, target: 'header.app', text: "This is your command bar. CYBER COMMAND is your base, the TRAINING GRID is your LMS with courses, and the CYBER ARSENAL holds every course. Your XP, streak, alerts and profile sit on the right." },
       { who: 'mascot', act: 'tour2', audio: IMG_DIR + 'orbi-tour2' + VOICE_EXT, marks: [[0.05,0],[0.36,5],[0.71,13],[0.89,17],[1.25,22],[1.68,28],[2.76,41],[3.15,51],[3.72,60],[4.2,68],[4.79,77],[5.36,84],[5.95,92],[6.15,96],[6.51,103],[7.54,109],[8.74,133],[9.16,144],[9.27,149],[9.7,155],[9.7,156]], route: D, target: '#subnav', text: "Cyber Command has five rooms: SOC Console, Incident Response, Hunter Rankings, Daily Patches and Threat Intel, where agents write and share what they learn." },
       { who: 'mascot', act: 'tour3', audio: IMG_DIR + 'orbi-tour3' + VOICE_EXT, marks: [[0.03,0],[0.88,15],[1.25,19],[1.5,25],[1.6,30],[2.41,45],[2.78,50],[3.7,59],[4.09,69],[4.4,74],[4.58,79],[4.95,87],[6.5,111],[6.59,114],[6.74,118],[7.2,127],[7.49,132],[7.74,139],[8.02,145],[8.26,151],[8.35,155],[8.68,164],[8.91,169],[9.14,179],[9.46,184],[9.83,192],[9.83,193]], route: D, target: '.hero', text: "Your agent card. It shows your callsign, your unit and your clearance rank. The glowing bar is your XP. Fill it to get promoted. The button below takes you straight back into your last mission." },
@@ -522,11 +537,13 @@
   }
   async function runIntro(force) {
     // first login always; after that only when entering through the portal with the intro setting on
+    if (!force && prefs.pauseBriefing) return; // owner, 13 Nov: "Pause briefing" in Settings skips the tour on every login
     if (!force && st.introDone && !(window.__yojoPortalEntry && prefs.intro)) return;
-    await play(tourLines(), { kind: 'tour', finalLabel: 'Start my first operation ▸', skipLabel: 'Skip tour' });
+    await play(tourLines(), { kind: 'tour', finalLabel: 'Go to my dashboard ▸', skipLabel: 'Skip tour' });
     closeSettings();
     st.introDone = true; persist();
-    location.hash = '#/academy/missions';
+    // Owner, 13 Nov: the tour ends on the dashboard (opening the labs page here briefly showed a locked-city message).
+    location.hash = '#/academy/dashboard';
   }
   window.replayBriefing = () => runIntro(true);
 
@@ -559,7 +576,7 @@
     [/trainer|mentor|1.?to.?1|one.?to.?one|book/i, () => 'Open My Handler in the Training Grid. You will see your trainer, their certifications and your mentor, plus buttons to message them or book a one-to-one. This is part of the Premium plan.'],
     [/assessment|quiz|exam|assignment|deadline|due/i, () => 'Incoming Challenges in the Training Grid lists your quizzes, assignments and exams. Anything due within three days turns red, so start with those.'],
     [/placement|resume|interview|internship|portfolio|job/i, () => 'Placement Mission in the Training Grid tracks four parts: your resume, mock interviews with communication skill, internship milestones and portfolio projects. Your trainer reviews each one.'],
-    [/free|premium|paid|plan|upgrade|price|fee|cost/i, () => 'The Free plan gives you a few labs with XP, streaks, the leaderboard and a view of the LMS. Premium unlocks all labs, every course, a trainer and mentor, graded assessments and Yojo certificates. Open My Plan in the Training Grid to compare.'],
+    [/free|premium|paid|plan|upgrade|price|fee|cost/i, () => 'The Free plan gives you the labs with XP, streaks, the leaderboard and a view of the LMS. There are no free courses: Premium unlocks courses, a trainer and mentor, graded assessments and Yojo certificates. Open My Plan in the Training Grid to compare.'],
     [/lms|training grid|course|module|certificate/i, () => 'The Training Grid is your LMS. Pick a section from the sidebar: attendance, trainer, this week, your courses, assessments, pending courses, placement and the calendar.'],
     [/lab|mission|city|cities|incident/i, () => 'Labs are in Incident Response. Each one is a safe, isolated range, and clearing it secures a city on the World Breach Map.'],
     [/xp|streak|leaderboard|rank|league|quest/i, () => 'You earn XP from verified labs, quizzes, lessons and daily patches. One real activity a day keeps your streak alive. In the weekly league the top seven of your division move up.'],
@@ -590,7 +607,7 @@
     { re: /^academy\/lore-vault/, key: 'intel', title: 'Intel', examples: 'how to write a blog, what counts for the daily patch',
       quick: [['✍️ How do I write a blog?', 'say', 'Open Intel and choose Write. Your trainer reviews the post before it is published for others.'], ['📖 Does reading count?', 'say', 'Yes. Reading a blog counts toward the Read part of your daily patch.']], kb: [] },
     { re: /^academy\/career/, key: 'career', title: 'Career path', examples: 'what the quiz does, how to change my path',
-      quick: [['🧭 What is this quiz?', 'say', 'Fifteen short scenarios, five for each track: Defensive, Offensive and GRC. Your answers suggest a starting path. It is optional and there are no wrong answers.'], ['🔁 Can I change my path?', 'say', 'Yes, any time from this page. You can retake the quiz once every 30 days.']],
+      quick: [['🧭 What is this quiz?', 'say', 'Ten short scenarios: three set in Defensive, three in Offensive and three in GRC work, plus one reasoning question that settles a tie. Your answers suggest a starting path. It is optional and there are no wrong answers.'], ['🔁 Can I change my path?', 'say', 'Yes, any time from this page. You can retake the quiz once every 30 days.']],
       kb: [[/track|defensive|offensive|grc/i, () => 'Defensive is about detecting and responding to attacks, Offensive about finding weaknesses in authorised tests, and GRC about policies, risk and audits.']],
       facts: () => window.YojoAPI.get('/student/career-quiz').then(s => s.done && s.result ? `Your last result suggested ${s.result.primary}.` : '') },
     { re: /^lms\/(attendance|calendar)/, key: 'attendance', title: 'Deployment Record', examples: 'the attendance rule, missed classes, leave',
@@ -741,12 +758,18 @@
     const hero = view.querySelector('.hero');
     if (hero && !document.getElementById('villainBoard')) {
       const card = document.createElement('section'); card.className = 'card s12'; card.id = 'villainBoard';
+      if (window.YojoCities) {  // city campaign (academy-cities.js, 9 Nov): New Delhi first, sequential unlock, hover briefings
+        const tiles = view.querySelector('.tiles');
+        tiles ? tiles.after(card) : view.querySelector('.grid')?.appendChild(card);
+        window.YojoCities.mount(card);
+      } else {
       card.innerHTML = `<h3>World Breach Map <span class="note">Clear a mission to free each city from the unknown force</span></h3><div class="villains">${VILLAINS.map(v => {
         const h = villainHp(v), pct = h.total ? Math.round(100 * (h.total - h.left) / h.total) : 0, c = CAST[v];
         return `<div class="villain city ${h.left === 0 ? 'secured' : ''}" style="--pc:${c.col}">${portrait(v)}<div class="vinfo"><b>${c.name}</b><small>${h.left === 0 ? '✔ SECURED' : `⚠ Breached · ${c.title}`}</small><div class="bar ${h.left === 0 ? 'blade-green' : 'blade-red'}"><i style="width:${pct}%"></i></div></div></div>`;
       }).join('')}</div>`;
       const tiles = view.querySelector('.tiles');
       tiles ? tiles.after(card) : view.querySelector('.grid')?.appendChild(card);
+      }
     }
     view.querySelectorAll('.mission[data-mid]').forEach(el => {
       if (el.querySelector('.m-vs')) return;
@@ -778,6 +801,7 @@
       p.innerHTML = `<div class="ys-card"><div class="ys-head"><b>⚙ Settings</b><button type="button" class="btn btn-sm btn-ghost ys-x" aria-label="Close">✕</button></div>
         <div class="ys-tabs" role="tablist"><button type="button" data-ys="prefs" role="tab">Preferences</button><button type="button" data-ys="profile" role="tab">Edit profile</button><button type="button" data-ys="pw" role="tab">Password</button></div>
         <div class="ys-pane" data-pane="prefs">${row('intro', 'ys-intro', 'Intro and guided tour', 'Orbi greets you and shows you around when you enter. Turn off to see it only on your first login.')}
+        ${row('pauseBriefing', 'ys-pause', 'Stop briefing', 'Turn on to stop the Orbi tour from playing when you log in. You can still replay it from here.')}
         ${row('voice', 'ys-voice', 'Character voice', 'Characters speak their lines out loud.')}
         ${row('mascot', 'ys-mascot', 'Orbi helper button', 'Show Orbi in the corner of every page. Click Orbi to explain the page, suggest your next mission or share a cyber tip.')}
         <div class="ys-foot"><button type="button" class="btn btn-sm" id="ysReplay">▶ Replay briefing now</button></div></div>
@@ -787,7 +811,7 @@
       p.querySelector('.ys-x').onclick = settingsClose;
       p.addEventListener('click', e => { if (e.target === p) settingsClose(); const t = e.target.closest('[data-ys]'); if (t) showTab(t.dataset.ys); });
       p.querySelectorAll('[data-pref]').forEach(c => c.addEventListener('change', () => {
-        prefs[c.dataset.pref] = c.checked; persist();
+        prefs[c.dataset.pref] = c.checked; persist(); if (c.dataset.pref === 'pauseBriefing') saveBrief();
         if (c.dataset.pref === 'voice' && !c.checked) hush();
         if (c.dataset.pref === 'mascot' && window.YojoMascot) window.YojoMascot.toggle(c.checked);
         toast(`${c.closest('label').querySelector('b').textContent}: ${c.checked ? 'on' : 'off'}`);
@@ -820,10 +844,33 @@
     st_.addEventListener('click', () => { pop.hidden = true; settingsOpen(); });
     const b = document.createElement('button'); b.className = 'btn btn-sm'; b.id = 'avTour'; b.textContent = '▶ Replay briefing';
     b.addEventListener('click', () => { pop.hidden = true; runIntro(true); });
-    list.prepend(b); list.prepend(st_);
+    // Owner, 19 Nov: no Stop briefing in the header menu (it stays in Settings). Free-plan students get Upgrade Plan,
+    // which opens the paid-plan request form (academy-upgrade.js); paid students get nothing extra here.
+    const paidNow = (() => { try { return me.stats.plan === 'paid'; } catch { return false; } })();
+    let sb = null;
+    if (!paidNow) {
+      sb = document.createElement('button'); sb.className = 'btn btn-sm btn-amber'; sb.id = 'avUpgrade'; sb.textContent = '⭐ Upgrade Plan';
+      sb.addEventListener('click', () => { pop.hidden = true; window.YojoUpgrade ? window.YojoUpgrade.open('') : (location.hash = '#/courses'); });
+    }
+    if (sb) list.prepend(sb); list.prepend(b); list.prepend(st_);
   }, 0));
 
   /* ---------------- start ---------------- */
-  if (window.__yojoPortalEntry) addEventListener('yojo:portal-done', () => setTimeout(runIntro, 3000), { once: true });
-  else setTimeout(runIntro, 600);
+  // Owner, 13 Nov: when a new student came for a course, Orbi waits. The intro plays once they have paid
+  // (checkout.js sets yojo_intro_after_pay) or once they go back to the dashboard without buying.
+  const ss = { get: k => { try { return sessionStorage.getItem(k); } catch { return null; } }, del: k => { try { sessionStorage.removeItem(k); } catch {} } };
+  const onDashboard = () => /^#\/academy\/dashboard/.test(location.hash) || location.hash === '' || location.hash === '#' || location.hash === '#/academy';
+  function maybeIntro() {
+    if (ss.get('yojo_intro_deferred') === '1') {
+      if (ss.get('yojo_intro_after_pay') !== '1' && !onDashboard()) {
+        const onHash = () => { if (!onDashboard()) return; removeEventListener('hashchange', onHash); ss.del('yojo_intro_deferred'); setTimeout(runIntro, 800); };
+        addEventListener('hashchange', onHash);
+        return;
+      }
+      ss.del('yojo_intro_deferred'); ss.del('yojo_intro_after_pay');
+    }
+    runIntro();
+  }
+  if (window.__yojoPortalEntry) addEventListener('yojo:portal-done', () => setTimeout(maybeIntro, 3000), { once: true });
+  else setTimeout(maybeIntro, 600);
 })();

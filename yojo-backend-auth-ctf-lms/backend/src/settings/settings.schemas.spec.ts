@@ -25,7 +25,17 @@ describe('settings schemas', () => {
     expect(SETTINGS_SCHEMAS.policy.safeParse(bad).success).toBe(false);
   });
 
-  it('policy, plans and auth need step-up', () => {
-    expect(STEP_UP_SECTIONS.sort()).toEqual(['auth', 'plans', 'policy']);
+  it('policy, plans, auth and billing (tax rule) need step-up', () => {
+    expect(STEP_UP_SECTIONS.sort()).toEqual(['auth', 'billing', 'plans', 'policy']);
+  });
+
+  it('billing has no tax rule by default and only accepts a well-formed GSTIN', () => {
+    expect(SETTINGS_DEFAULTS.billing).toMatchObject({ taxRateBp: null, gstin: null });
+    expect(SETTINGS_SCHEMAS.billing.safeParse({ ...SETTINGS_DEFAULTS.billing, gstin: 'NOT-A-GSTIN' }).success).toBe(
+      false,
+    );
+    expect(SETTINGS_SCHEMAS.billing.safeParse({ ...SETTINGS_DEFAULTS.billing, gstin: '29ABCDE1234F1Z5' }).success).toBe(
+      true,
+    );
   });
 });

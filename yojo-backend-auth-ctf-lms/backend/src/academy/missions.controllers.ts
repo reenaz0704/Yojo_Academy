@@ -165,6 +165,12 @@ export class AdminMissionsController {
     return this.missions.setHint({ userId: s.userId, ...metaOf(req) }, code(c), dto);
   }
 
+  @Get('missions/:code/students')
+  @RequirePermission('labs')
+  labStudents(@Param('code') c: string) {
+    return this.missions.labStudents(code(c));
+  }
+
   @Get('missions/:code/completions')
   @RequirePermission('labs')
   completions(@Param('code') c: string) {

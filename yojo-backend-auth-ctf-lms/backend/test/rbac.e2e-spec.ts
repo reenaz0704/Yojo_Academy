@@ -59,6 +59,7 @@ describe('RBAC: route groups, admin matrix, no self-elevation, dual control (spe
     expect(Object.keys(p.body.sections).sort()).toEqual([
       'ai',
       'auth',
+      'billing',
       'gamification',
       'maintenance',
       'placement',

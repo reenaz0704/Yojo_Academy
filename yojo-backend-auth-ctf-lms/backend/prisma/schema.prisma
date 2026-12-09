@@ -17,6 +17,8 @@ enum UserRole {
   trainer
   admin
   participant
+  /// College management head: read-only view of their own institution's students (owner, 20 Nov 2026)
+  institution
 }
 
 enum AdminRole {
@@ -39,6 +41,8 @@ enum UserStatus {
   suspended
   deletion_requested
   deleted
+  /// Removed by an admin with a reason + document (owner, 20 Nov 2026): no sign-in, history kept, can be restored
+  archived
 }
 
 enum UserOrigin {
@@ -99,24 +103,27 @@ enum AuditOutcome {
 }
 
 model User {
-  id                String      @id @default(uuid()) @db.Uuid
-  code              String      @unique @default(dbgenerated("('U-'::text || (nextval('user_code_seq'::regclass))::text)"))
-  email             String      @unique @db.Citext
+  id                String       @id @default(uuid()) @db.Uuid
+  code              String       @unique @default(dbgenerated("('U-'::text || (nextval('user_code_seq'::regclass))::text)"))
+  email             String       @unique @db.Citext
   phone             String?
   role              UserRole
-  adminRole         AdminRole?  @map("admin_role")
+  adminRole         AdminRole?   @map("admin_role")
   capability        Capability?
   status            UserStatus
   origin            UserOrigin
-  displayName       String?     @map("display_name")
-  passwordHash      String?     @map("password_hash")
-  passwordHistory   String[]    @default([]) @map("password_history")
-  passwordChangedAt DateTime?   @map("password_changed_at") @db.Timestamptz(6)
-  failedLogins      Int         @default(0) @map("failed_logins")
-  lockedUntil       DateTime?   @map("locked_until") @db.Timestamptz(6)
-  lastLoginAt       DateTime?   @map("last_login_at") @db.Timestamptz(6)
-  createdAt         DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt         DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  displayName       String?      @map("display_name")
+  passwordHash      String?      @map("password_hash")
+  passwordHistory   String[]     @default([]) @map("password_history")
+  passwordChangedAt DateTime?    @map("password_changed_at") @db.Timestamptz(6)
+  failedLogins      Int          @default(0) @map("failed_logins")
+  lockedUntil       DateTime?    @map("locked_until") @db.Timestamptz(6)
+  lastLoginAt       DateTime?    @map("last_login_at") @db.Timestamptz(6)
+  createdAt         DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  /// Set only for role = institution: the college this login belongs to.
+  institutionId     String?      @map("institution_id") @db.Uuid
+  institution       Institution? @relation("InstitutionAccounts", fields: [institutionId], references: [id])
 
   identities       AuthIdentity[]
   mfaFactors       MfaFactor[]
@@ -134,6 +141,7 @@ model User {
   submissions      PublicSubmission[]    @relation("SubmissionUser")
   submissionsOwned PublicSubmission[]    @relation("SubmissionAssignee")
   xpEntries        XpLedger[]            @relation("XpOwner")
+  campaign         StudentCampaign?      @relation("CampaignOwner")
   activities       StudentActivity[]     @relation("ActivityOwner")
   streak           StreakState?          @relation("StreakOwner")
   remarksAbout     StudentRemark[]       @relation("RemarkStudent")
@@ -142,6 +150,7 @@ model User {
   requestsRaised   StudentStaffRequest[] @relation("RequestRaisedBy")
   feedbackGiven    TrainerFeedback[]     @relation("FeedbackStudent")
   feedbackReceived TrainerFeedback[]     @relation("FeedbackTrainer")
+  orders           Order[]
 
   @@index([role, status])
   @@map("users")
@@ -215,9 +224,12 @@ model Institution {
   name        String
   emailDomain String?          @map("email_domain") @db.Citext
   isYojo      Boolean          @default(false) @map("is_yojo")
+  city        String?
+  contactName String?          @map("contact_name")
   createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   students    StudentProfile[]
+  accounts    User[]           @relation("InstitutionAccounts")
 
   @@map("institutions")
 }
@@ -308,6 +320,11 @@ model StaffInvite {
   adminRole   AdminRole?  @map("admin_role")
   capability  Capability?
   batchIds    String[]    @default([]) @map("batch_ids")
+  /// Details the admin entered when creating the trainer (owner, 20 Nov 2026); copied to the profile on acceptance.
+  displayName String?     @map("display_name")
+  phone       String?
+  title       String?
+  speciality  String?
   tokenHash   String      @unique @map("token_hash")
   expiresAt   DateTime    @map("expires_at") @db.Timestamptz(6)
   acceptedAt  DateTime?   @map("accepted_at") @db.Timestamptz(6)
@@ -843,6 +860,22 @@ enum ActivityKind {
 
 /// Server-recorded learning events (never written from a client claim). Daily patches, weekly ops and
 /// achievements are judged from these rows.
+/// City campaign (owner, 9 Nov): only what the student has already been shown. Progress itself is computed from verified
+/// events (labs, challenges, daily patches, lessons, courses) every time, so it cannot be edited from the client.
+model StudentCampaign {
+  userId        String   @id @map("user_id") @db.Uuid
+  /// Saved cities whose travel scene was shown.
+  seenSaved     Int      @default(0) @map("seen_saved")
+  /// Clearance index whose promotion was shown (null: not shown yet).
+  seenClearance Int?     @map("seen_clearance")
+  fieldOpsWeek  String?  @map("field_ops_week")
+  fieldOpsSeen  String[] @default([]) @map("field_ops_seen")
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user          User     @relation("CampaignOwner", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("student_campaign")
+}
+
 model StudentActivity {
   id        String       @id @default(uuid()) @db.Uuid
   userId    String       @map("user_id") @db.Uuid
@@ -995,38 +1028,38 @@ enum CourseAccess {
 /// A course in the Cyber Arsenal. Paid courses open through a batch that runs them (batches.course_id) plus paid
 /// access (entitlement plan:paid or course:<code>); free courses open to every signed-in student.
 model Course {
-  id                   String         @id @default(uuid()) @db.Uuid
-  code                 String         @unique
-  slug                 String         @unique @db.Citext
+  id                   String                @id @default(uuid()) @db.Uuid
+  code                 String                @unique
+  slug                 String                @unique @db.Citext
   title                String
-  summary              String         @default("")
-  overview             String         @default("")
+  summary              String                @default("")
+  overview             String                @default("")
   category             String
-  level                String         @default("")
-  duration             String         @default("")
-  format               String[]       @default([])
-  access               CourseAccess   @default(paid)
-  featured             Boolean        @default(false)
-  outcomes             String[]       @default([])
-  prerequisites        String         @default("")
-  prerequisiteCourseId String?        @map("prerequisite_course_id") @db.Uuid
-  audience             String         @default("")
-  labs                 String[]       @default([])
+  level                String                @default("")
+  duration             String                @default("")
+  format               String[]              @default([])
+  access               CourseAccess          @default(paid)
+  featured             Boolean               @default(false)
+  outcomes             String[]              @default([])
+  prerequisites        String                @default("")
+  prerequisiteCourseId String?               @map("prerequisite_course_id") @db.Uuid
+  audience             String                @default("")
+  labs                 String[]              @default([])
   /// Certificate name when the course offers one, else null.
   certificate          String?
-  imageUrl             String?        @map("image_url")
+  imageUrl             String?               @map("image_url")
   /// Published price in paise (null = "on request"); set by an admin, never taken from a client.
-  pricePaise           Int?           @map("price_paise")
-  status               CourseStatus   @default(draft)
-  version              Int            @default(1)
-  ownerId              String?        @map("owner_id") @db.Uuid
+  pricePaise           Int?                  @map("price_paise")
+  status               CourseStatus          @default(draft)
+  version              Int                   @default(1)
+  ownerId              String?               @map("owner_id") @db.Uuid
   /// Trainers who may edit this course with its owner (owner adds them from the trainer console).
-  coEditorIds          String[]       @default([]) @map("co_editor_ids") @db.Uuid
+  coEditorIds          String[]              @default([]) @map("co_editor_ids") @db.Uuid
   /// Cover image uploaded from the trainer console (a CourseFile of kind "cover").
-  coverFileId          String?        @map("cover_file_id") @db.Uuid
-  publishedAt          DateTime?      @map("published_at") @db.Timestamptz(6)
-  createdAt            DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt            DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  coverFileId          String?               @map("cover_file_id") @db.Uuid
+  publishedAt          DateTime?             @map("published_at") @db.Timestamptz(6)
+  createdAt            DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   modules              CourseModule[]
   lessons              Lesson[]
   faqs                 CourseFaq[]
@@ -1034,6 +1067,7 @@ model Course {
   certificates         Certificate[]
   changeRequests       CourseChangeRequest[]
   files                CourseFile[]
+  orders               Order[]
 
   @@index([status, category])
   @@map("courses")
@@ -2059,4 +2093,198 @@ model TrainerAttendance {
   @@unique([trainerId, day])
   @@index([day])
   @@map("trainer_attendance")
+}
+
+// ───────────── Course purchases and payments (spec v2.0 chapter 13) ─────────────
+// One order per checkout of one course. The amount is computed on the server from courses.price_paise, an active
+// promo code (settings "promos") and the tax rule (settings "billing"); the client never sends an amount.
+// Paid access comes only from an entitlement course:<code>, granted when an admin approves a verified payment
+// (OD-12 default) or automatically when PAYMENT_AUTO_APPROVE is on. Batch assignment stays manual either way.
+
+enum OrderStatus {
+  created
+  pending
+  processing
+  paid
+  failed
+  cancelled
+  expired
+  refund_pending
+  refunded
+  partially_refunded
+}
+
+enum OrderApproval {
+  not_required
+  awaiting_approval
+  approved
+  rejected
+}
+
+enum PaymentStatus {
+  created
+  authorized
+  captured
+  failed
+  amount_mismatch
+  refunded
+  partially_refunded
+}
+
+enum PaymentSource {
+  gateway
+  override
+}
+
+enum RefundStatus {
+  pending
+  processed
+  failed
+}
+
+model Order {
+  id              String        @id @default(uuid()) @db.Uuid
+  code            String        @unique @default(dbgenerated("('ORD-'::text || (nextval('order_code_seq'::regclass))::text)"))
+  studentId       String        @map("student_id") @db.Uuid
+  courseId        String        @map("course_id") @db.Uuid
+  /// Course code and title at the time of purchase (the course can be renamed later; the receipt must not change).
+  courseCode      String        @map("course_code")
+  courseTitle     String        @map("course_title")
+  currency        String        @default("INR")
+  listPricePaise  Int           @map("list_price_paise")
+  discountPaise   Int           @default(0) @map("discount_paise")
+  promoCode       String?       @map("promo_code")
+  taxPaise        Int           @default(0) @map("tax_paise")
+  /// Tax rate in basis points when a rule is configured (null = no tax rule).
+  taxRateBp       Int?          @map("tax_rate_bp")
+  taxInclusive    Boolean       @default(false) @map("tax_inclusive")
+  totalPaise      Int           @map("total_paise")
+  status          OrderStatus   @default(created)
+  approval        OrderApproval @default(not_required)
+  provider        String
+  providerOrderId String?       @map("provider_order_id")
+  /// Where checkout started: academy or site (analytics only, never trusted for access).
+  source          String        @default("academy")
+  idempotencyKey  String?       @map("idempotency_key")
+  failureCode     String?       @map("failure_code")
+  failureReason   String?       @map("failure_reason")
+  expiresAt       DateTime      @map("expires_at") @db.Timestamptz(6)
+  paidAt          DateTime?     @map("paid_at") @db.Timestamptz(6)
+  decidedAt       DateTime?     @map("decided_at") @db.Timestamptz(6)
+  decidedById     String?       @map("decided_by") @db.Uuid
+  decisionNote    String?       @map("decision_note")
+  entitlementId   String?       @map("entitlement_id") @db.Uuid
+  receiptNumber   String?       @unique @map("receipt_number")
+  /// Set by the worker when the confirmation email was handed to the mail provider.
+  receiptEmailAt  DateTime?     @map("receipt_email_at") @db.Timestamptz(6)
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  student         User          @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  course          Course        @relation(fields: [courseId], references: [id], onDelete: Restrict)
+  payments        Payment[]
+  refunds         Refund[]
+
+  @@unique([provider, providerOrderId])
+  @@unique([studentId, idempotencyKey])
+  @@index([studentId, createdAt])
+  @@index([status, updatedAt])
+  @@index([approval, status])
+  @@index([courseId])
+  @@map("orders")
+}
+
+/// One payment attempt reported by the provider. Card, UPI and bank details are never stored.
+model Payment {
+  id                String        @id @default(uuid()) @db.Uuid
+  code              String        @unique @default(dbgenerated("('PY-'::text || (nextval('payment_code_seq'::regclass))::text)"))
+  orderId           String        @map("order_id") @db.Uuid
+  provider          String
+  providerPaymentId String        @map("provider_payment_id")
+  status            PaymentStatus @default(created)
+  source            PaymentSource @default(gateway)
+  amountPaise       Int           @map("amount_paise")
+  currency          String
+  /// Method family reported by the provider (card, upi, netbanking, wallet); no instrument details.
+  method            String?
+  refundedPaise     Int           @default(0) @map("refunded_paise")
+  failureCode       String?       @map("failure_code")
+  failureReason     String?       @map("failure_reason")
+  verifiedAt        DateTime?     @map("verified_at") @db.Timestamptz(6)
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  order             Order         @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  refunds           Refund[]
+
+  @@unique([provider, providerPaymentId])
+  @@index([orderId])
+  @@map("payments")
+}
+
+/// Every webhook delivery, valid or not (append-only). UNIQUE(provider, event_id) makes replays a no-op.
+model PaymentEvent {
+  id          String    @id @default(uuid()) @db.Uuid
+  provider    String
+  eventId     String    @map("event_id")
+  type        String
+  signatureOk Boolean   @map("signature_ok")
+  payloadHash String    @map("payload_hash")
+  /// Allow-listed fields only (IDs, status, amount, currency, method family); never instrument details.
+  summary     Json      @default("{}")
+  orderId     String?   @map("order_id") @db.Uuid
+  receivedAt  DateTime  @default(now()) @map("received_at") @db.Timestamptz(6)
+  processedAt DateTime? @map("processed_at") @db.Timestamptz(6)
+  outcome     String?
+  error       String?
+  attempts    Int       @default(0)
+
+  @@unique([provider, eventId])
+  @@index([processedAt, receivedAt])
+  @@index([orderId])
+  @@map("payment_events")
+}
+
+model Refund {
+  id               String       @id @default(uuid()) @db.Uuid
+  code             String       @unique @default(dbgenerated("('RF-'::text || (nextval('refund_code_seq'::regclass))::text)"))
+  orderId          String       @map("order_id") @db.Uuid
+  paymentId        String       @map("payment_id") @db.Uuid
+  provider         String
+  providerRefundId String?      @map("provider_refund_id")
+  amountPaise      Int          @map("amount_paise")
+  status           RefundStatus @default(pending)
+  reason           String
+  requestedById    String?      @map("requested_by") @db.Uuid
+  failureReason    String?      @map("failure_reason")
+  attempts         Int          @default(0)
+  processedAt      DateTime?    @map("processed_at") @db.Timestamptz(6)
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  order            Order        @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  payment          Payment      @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+
+  @@unique([provider, providerRefundId])
+  @@index([orderId])
+  @@index([status])
+  @@map("refunds")
+}
+
+/// Archive / restore / erase of a student or trainer by an admin (owner, 20 Nov 2026). Kept for good, even after an
+/// erase: who did it, when, the reason, and the supporting document (resignation letter, withdrawal letter, ...).
+model PersonRemoval {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  /// archived | restored | erased
+  action      String
+  /// e.g. resigned, contract_ended, withdrew, course_completed, fees_unpaid, duplicate, other
+  reasonCode  String   @map("reason_code")
+  note        String
+  docName     String?  @map("doc_name")
+  docMime     String?  @map("doc_mime")
+  docSize     Int?     @map("doc_size")
+  docKey      String?  @map("doc_key")
+  actorId     String   @map("actor_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([userId, createdAt])
+  @@map("person_removals")
 }

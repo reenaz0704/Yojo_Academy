@@ -16,6 +16,38 @@ import {
   Min,
   NotEquals,
 } from 'class-validator';
+import { QUESTION_COUNT as ONBOARDING_QUESTIONS } from './onboarding-quiz';
+
+/** City campaign: what the student has been shown (celebrations), so it is not shown again on another device. */
+export class CampaignSeenDto {
+  @ApiPropertyOptional({ description: 'Number of saved cities whose travel scene was shown' })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(15)
+  saved?: number;
+
+  @ApiPropertyOptional({ description: 'Clearance index whose promotion was shown' })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(5)
+  clearance?: number;
+
+  @ApiPropertyOptional({ description: 'Week the field-op celebrations belong to' })
+  @IsOptional()
+  @IsString()
+  @Length(1, 40)
+  fieldOpsWeek?: string;
+
+  @ApiPropertyOptional({ type: [String], description: 'Field ops (and "*all") already celebrated this week' })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(12)
+  @IsString({ each: true })
+  @MaxLength(80, { each: true })
+  fieldOps?: string[];
+}
 
 export class StreakDecisionDto {
   @ApiProperty() @IsUUID() breakId!: string;
@@ -23,10 +55,10 @@ export class StreakDecisionDto {
 }
 
 export class OnboardingDto {
-  @ApiProperty({ description: 'One entry per question: option index, 1..5 for scale items, or "skip"', type: [Object] })
+  @ApiProperty({ description: 'One entry per scenario question: option index, or "skip"', type: [Object] })
   @IsArray()
-  @ArrayMinSize(18)
-  @ArrayMaxSize(18)
+  @ArrayMinSize(ONBOARDING_QUESTIONS) // the scenario questionnaire (onboarding-quiz.ts); was 18 before 6 Nov
+  @ArrayMaxSize(ONBOARDING_QUESTIONS)
   answers!: (number | 'skip')[];
 }
 
@@ -61,10 +93,10 @@ export class CloseWeekDto {
 }
 
 export class CareerQuizDto {
-  @ApiProperty({ description: 'One option id per question, in question order (15)', type: [String] })
+  @ApiProperty({ description: 'One option id per question, in question order (10)', type: [String] })
   @IsArray()
-  @ArrayMinSize(15)
-  @ArrayMaxSize(15)
+  @ArrayMinSize(10)
+  @ArrayMaxSize(10)
   @IsString({ each: true })
   @MaxLength(4, { each: true })
   answers!: string[];

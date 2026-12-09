@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Inject, Module, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Module, Post, Query, Req, Res } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
 import { IsEmail, IsString, Length, Matches, MaxLength } from 'class-validator';
 import type { Response } from 'express';
@@ -87,6 +87,39 @@ export class DevDemoController {
       inbox: this.inbox(),
       note: 'Local development only. Codes for *.demo addresses come from the dev mail folder.',
     };
+  }
+
+  /**
+   * Owner, 13 Nov (LOCAL DEMO ONLY, remove before production): no email is really sent yet, so a new student who
+   * signs up with any address sees their one-time code on the sign-up screen. Returns the newest code mailed to
+   * that address in the last 10 minutes. 404 outside local development, like the rest of this controller.
+   */
+  @Get('demo/code')
+  @Public()
+  @RateLimit('staff_login_ip')
+  code(@Query('email') email?: string) {
+    if (!demoDirectoryAllowed(this.cfg)) throw new AppError(404, 'NOT_FOUND', 'Not found.');
+    const to = normEmail(String(email ?? ''));
+    const dir = this.cfg.DEV_MAIL_DIR;
+    if (!to || !dir) return { code: null };
+    try {
+      const hit = readdirSync(dir)
+        .filter((f) => f.endsWith('.json'))
+        .map((f) => ({ f, t: statSync(join(dir, f)).mtimeMs }))
+        .filter((x) => Date.now() - x.t < 10 * 60_000)
+        .sort((a, b) => b.t - a.t)
+        .map(({ f }) => {
+          try {
+            return JSON.parse(readFileSync(join(dir, f), 'utf8')) as { to?: string; text?: string };
+          } catch {
+            return {} as { to?: string; text?: string };
+          }
+        })
+        .find((m) => normEmail(String(m.to ?? '')) === to && /\b\d{6}\b/.test(m.text ?? ''));
+      return { code: hit ? /\b(\d{6})\b/.exec(hit.text ?? '')![1] : null };
+    } catch {
+      return { code: null };
+    }
   }
 
   private inbox() {

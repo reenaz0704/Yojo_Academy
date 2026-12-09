@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Secure checkout | Yojo Cyber Academy</title>
+<meta name="description" content="Buy a Yojo Cyber Academy course. The price is calculated on our server and the payment is verified with the payment provider.">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Theme tokens from index.html / login.html so checkout looks like the rest of the site */
+:root{
+  color-scheme: dark;
+  --bg:#0A1220; --bg-deep:#070D18; --surface:#111C30; --surface-2:#16233B; --border:#22324D;
+  --green:#39D98A; --blue:#3B82F6; --quantum:#5B8CFF; --amber:#FFB000; --red:#F87171;
+  --text:#E6EDF7; --muted:#9AA9C2; --dim:#6B7C99;
+  --grad: linear-gradient(100deg, var(--green) 0%, #22C3B5 45%, var(--blue) 100%);
+  --gold: linear-gradient(100deg, #FFD36B 0%, var(--amber) 55%, #FF8A3D 100%);
+  --glass: rgba(17,28,48,.62); --glass-line: rgba(120,160,220,.16);
+  --f-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --f-body: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --r: 14px; --r-sm: 9px; --ease: cubic-bezier(.2,.8,.2,1);
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font:400 16px/1.6 var(--f-body);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;
+  background:radial-gradient(900px 520px at 85% -10%, rgba(255,176,0,.10), transparent 60%),radial-gradient(800px 600px at -10% 30%, rgba(57,217,138,.08), transparent 60%),linear-gradient(180deg,var(--bg) 0%,var(--bg-deep) 100%)}
+a{color:var(--green)}
+h1,h2,h3{font-family:var(--f-display);line-height:1.15;margin:0;letter-spacing:-.01em}
+p{margin:0}
+.mono{font-family:var(--f-mono)}
+.note{color:var(--muted);font-size:.86rem}
+.eyebrow{font:600 .72rem/1 var(--f-mono);letter-spacing:.18em;text-transform:uppercase;color:var(--amber)}
+:focus-visible{outline:2px solid var(--amber);outline-offset:3px;border-radius:6px}
+svg.i{width:1.1em;height:1.1em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* A: header (minimal navigation) */
+.top{position:sticky;top:0;z-index:5;background:rgba(7,13,24,.82);backdrop-filter:blur(10px);border-bottom:1px solid var(--glass-line)}
+.top .in{max-width:1120px;margin:0 auto;padding:.7rem 16px;display:flex;align-items:center;gap:1rem}
+.brand{display:flex;align-items:center;gap:.6rem;text-decoration:none;color:var(--text)}
+.brand img{width:36px;height:36px;border-radius:9px;object-fit:cover}
+.brand b{font:700 1.05rem var(--f-display);letter-spacing:.06em}
+.brand small{display:block;color:var(--muted);font:500 .7rem var(--f-mono);letter-spacing:.12em;text-transform:uppercase}
+.secure{margin-left:auto;display:inline-flex;align-items:center;gap:.4rem;color:var(--green);font:600 .8rem var(--f-mono);border:1px solid rgba(57,217,138,.35);background:rgba(57,217,138,.08);padding:.35rem .7rem;border-radius:999px}
+.back{color:var(--muted);text-decoration:none;font-size:.9rem;display:inline-flex;align-items:center;gap:.3rem}
+.back:hover{color:var(--text)}
+@media (max-width:560px){.brand small{display:none}.top .in{gap:.6rem}.back{font-size:.82rem;white-space:nowrap}.secure{font-size:.7rem;padding:.3rem .55rem;white-space:nowrap}}
+@media (max-width:420px){.brand span{display:none}}
+
+main{max-width:1120px;margin:0 auto;padding:1.6rem 16px 4rem}
+.title{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:.8rem;margin-bottom:1.3rem}
+.title h1{font-size:clamp(1.6rem,3.4vw,2.3rem)}
+.test-banner{border:1px solid rgba(248,113,113,.5);background:rgba(248,113,113,.1);color:#FECACA;border-radius:var(--r-sm);padding:.6rem .9rem;margin-bottom:1rem;font-size:.9rem}
+.layout{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:1.2rem;align-items:start}
+@media (max-width:900px){.layout{grid-template-columns:1fr}}
+.card{background:var(--glass);border:1px solid var(--glass-line);border-radius:var(--r);padding:1.25rem;backdrop-filter:blur(8px)}
+.card+.card{margin-top:1.2rem}
+.card h2{font-size:1.05rem;display:flex;align-items:center;gap:.5rem;margin-bottom:.9rem}
+.card h2 .n{display:inline-grid;place-items:center;width:1.6rem;height:1.6rem;border-radius:50%;background:var(--surface-2);border:1px solid var(--border);font:600 .78rem var(--f-mono);color:var(--amber)}
+
+/* B: course summary */
+.course{display:grid;grid-template-columns:200px minmax(0,1fr);gap:1.1rem}
+@media (max-width:560px){.course{grid-template-columns:1fr}}
+.thumb{aspect-ratio:16/10;border-radius:var(--r-sm);overflow:hidden;background:linear-gradient(135deg,rgba(255,176,0,.25),rgba(59,130,246,.25));display:grid;place-items:center;border:1px solid var(--border)}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.thumb span{font:700 1.6rem var(--f-display);color:rgba(255,255,255,.75)}
+.course h3{font-size:1.3rem;margin:.25rem 0 .4rem}
+.chips{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.6rem}
+.chip{display:inline-flex;align-items:center;gap:.3rem;border:1px solid var(--border);background:var(--surface);border-radius:999px;padding:.15rem .6rem;font-size:.76rem;color:var(--muted)}
+.chip.gold{color:var(--amber);border-color:rgba(255,176,0,.4);background:rgba(255,176,0,.08)}
+.chip.g{color:var(--green);border-color:rgba(57,217,138,.4)}
+.chip.r{color:var(--red);border-color:rgba(248,113,113,.4)}
+.price-line{display:flex;align-items:baseline;gap:.6rem;margin-top:.8rem}
+.price-line b{font:700 1.5rem var(--f-display)}
+.price-line s{color:var(--dim)}
+.access{margin-top:.9rem;border-left:3px solid var(--amber);padding:.5rem .8rem;background:rgba(255,176,0,.06);border-radius:0 var(--r-sm) var(--r-sm) 0;font-size:.88rem;color:var(--muted)}
+
+/* C: student */
+.kv{display:grid;grid-template-columns:auto 1fr;gap:.35rem 1rem;font-size:.92rem}
+.kv dt{color:var(--muted)}.kv dd{margin:0;word-break:break-word}
+.signin{display:grid;gap:.8rem}
+
+/* D: order summary */
+.sum{width:100%;border-collapse:collapse;font-size:.93rem}
+.sum td{padding:.5rem 0;border-bottom:1px dashed var(--border)}
+.sum td:last-child{text-align:right;font-family:var(--f-mono)}
+.sum tr.total td{border-bottom:0;padding-top:.8rem;font:700 1.15rem var(--f-display)}
+.sum tr.total td:last-child{color:var(--amber);font-family:var(--f-display)}
+.promo{display:flex;gap:.5rem;margin-top:.9rem}
+.promo input{flex:1;min-width:0}
+input{height:42px;border-radius:var(--r-sm);border:1px solid var(--border);background:var(--surface);color:var(--text);padding:0 .8rem;font:500 .92rem var(--f-mono);text-transform:uppercase}
+input::placeholder{text-transform:none;color:var(--dim);font-family:var(--f-body)}
+
+/* E: methods */
+.methods{display:flex;flex-wrap:wrap;gap:.45rem}
+.methods li{list-style:none}
+.methods{padding:0;margin:0}
+
+/* F: action */
+.btn{--h:46px;display:inline-flex;align-items:center;justify-content:center;gap:.5em;height:var(--h);padding:0 1.2rem;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--text);font:600 .95rem var(--f-display);text-decoration:none;cursor:pointer;transition:transform .2s var(--ease),box-shadow .2s var(--ease),border-color .2s;white-space:nowrap}
+.btn:hover{transform:translateY(-1px);border-color:var(--quantum)}
+.btn:disabled{opacity:.55;cursor:not-allowed;transform:none}
+.btn-gold{background:var(--gold);border:0;color:#1A1205;box-shadow:0 8px 30px -10px rgba(255,176,0,.6)}
+.btn-gold:hover{box-shadow:0 10px 34px -8px rgba(255,176,0,.75)}
+.btn-block{width:100%;--h:54px;font-size:1.05rem}
+.btn-sm{--h:38px;font-size:.86rem;padding:0 .95rem}
+.spin{width:1em;height:1em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.err{color:var(--red);font-size:.88rem;min-height:1.2em;margin-top:.5rem}
+.fine{font-size:.78rem;color:var(--dim);margin-top:.7rem;display:flex;gap:.4rem;align-items:flex-start}
+.sticky{position:sticky;top:84px}
+@media (max-width:900px){.sticky{position:static}}
+
+/* results */
+.result{max-width:720px;margin:0 auto;text-align:center}
+.result .icon{width:72px;height:72px;border-radius:50%;display:grid;place-items:center;margin:0 auto 1rem;border:2px solid}
+.result .icon svg{width:36px;height:36px}
+.result.ok .icon{color:var(--green);border-color:var(--green);background:rgba(57,217,138,.1)}
+.result.bad .icon{color:var(--red);border-color:var(--red);background:rgba(248,113,113,.1)}
+.result.wait .icon{color:var(--amber);border-color:var(--amber);background:rgba(255,176,0,.1)}
+.result.neutral .icon{color:var(--muted);border-color:var(--border)}
+.result h1{font-size:clamp(1.5rem,3.2vw,2rem);margin-bottom:.5rem}
+.result .lead{color:var(--muted);max-width:56ch;margin:0 auto}
+.result .card{text-align:left;margin-top:1.3rem}
+.result .acts{display:flex;flex-wrap:wrap;justify-content:center;gap:.6rem;margin-top:1.3rem}
+.next{border:1px solid rgba(255,176,0,.35);background:rgba(255,176,0,.07);border-radius:var(--r-sm);padding:.8rem 1rem;margin-top:1rem;font-size:.9rem;text-align:left}
+.skel{height:220px;border-radius:var(--r);background:linear-gradient(90deg,var(--surface) 0%,var(--surface-2) 50%,var(--surface) 100%);background-size:200% 100%;animation:sk 1.2s infinite}
+@keyframes sk{to{background-position:-200% 0}}
+
+/* printable receipt */
+#receipt{display:none}
+@media print{
+  body{background:#fff;color:#000}body::before{display:none}
+  .top,main{display:none!important}
+  #receipt{display:block!important;color:#000;font:13px/1.5 Arial,sans-serif}
+  #receipt table{width:100%;border-collapse:collapse}#receipt td,#receipt th{border-bottom:1px solid #ccc;padding:6px 0;text-align:left}
+  #receipt td:last-child,#receipt th:last-child{text-align:right}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="in">
+    <a class="brand" href="index.html" aria-label="Yojo Cyber Academy home"><img src="assets/brand/yojo-logo.jpg" alt=""><span><b>YOJO</b><small>Cyber Academy</small></span></a>
+    <a class="back" id="backLink" href="index.html#courses"><svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg><span>Back to course</span></a>
+    <span class="secure" title="Prices are set on our server. Card, UPI and bank details are entered only on the payment provider's page."><svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Secure checkout</span>
+  </div>
+</header>
+<main id="main" aria-live="polite">
+  <div class="skel" aria-hidden="true"></div>
+</main>
+<div id="receipt" aria-hidden="true"></div>
+<script src="yojo-api.js"></script>
+<script src="checkout.js"></script>
+</body>
+</html>

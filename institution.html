@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Institution Console | Yojo Cyber Academy</title>
+<link rel="icon" href="assets/brand/yojo-logo.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="trainer.css">
+<style>
+  .crest b{color:#7DD3FC}.crest small{text-transform:none;letter-spacing:.02em}
+  .ro{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;padding:.6rem .9rem;border-radius:12px;border:1px solid rgba(125,211,252,.3);background:rgba(125,211,252,.06);font-size:.85rem;margin-bottom:1rem}
+  .kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.8rem}.kp div{border:1px solid var(--glass-line,rgba(255,255,255,.1));border-radius:14px;padding:.9rem 1rem;background:rgba(255,255,255,.03)}
+  .kp b{display:block;font:700 1.6rem var(--f-display)}.kp span{font-size:.8rem;color:var(--muted)}
+  .tw{overflow:auto}.it{width:100%;border-collapse:collapse;font-size:.88rem}.it th,.it td{padding:.55rem .7rem;border-bottom:1px solid rgba(255,255,255,.08);text-align:left;vertical-align:top}
+  .it th{font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);cursor:pointer;white-space:nowrap}.it tr:hover td{background:rgba(255,255,255,.03)}
+  .tb{display:flex;gap:.6rem;flex-wrap:wrap;align-items:end;margin:0 0 .8rem}.tb label{display:grid;gap:.25rem;font-size:.78rem;color:var(--muted)}.tb input,.tb select{min-width:180px}
+  .dl{margin-left:auto;display:flex;gap:.4rem}.mini{height:6px;background:rgba(255,255,255,.08);border-radius:3px;overflow:hidden;min-width:70px}.mini i{display:block;height:100%;background:#34D399}
+  .pill{display:inline-block;padding:.1rem .5rem;border-radius:999px;font-size:.72rem;border:1px solid rgba(255,255,255,.15)}.pill.r{color:#fca5a5;border-color:rgba(252,165,165,.4)}.pill.g{color:#86efac;border-color:rgba(134,239,172,.4)}
+  .drawer{position:fixed;inset:0 0 0 auto;width:min(760px,100%);background:#0b1220;border-left:1px solid rgba(255,255,255,.12);box-shadow:-20px 0 60px rgba(0,0,0,.5);z-index:50;overflow:auto;padding:1.2rem 1.4rem}
+  .drawer h2{margin:.2rem 0}.drawer section{margin-top:1rem}.ov{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:49}
+</style>
+</head>
+<body class="inst">
+<div class="shell" id="app" hidden>
+  <aside class="side" id="side" aria-label="Institution sections">
+    <a class="crest" href="#/overview" aria-label="Institution home"><img class="crest-logo" src="assets/brand/yojo-logo.jpg" alt="" width="42" height="42"><span><b>YOJO</b><small id="instName">Institution Console</small></span></a>
+    <nav class="nav" id="nav" aria-label="Institution sections"></nav>
+    <div class="side-foot"><button class="btn btn-sm" id="outBtn" type="button">Sign out</button></div>
+  </aside>
+  <div class="main"><header class="top"><div class="crumb" id="crumb">Institution Console</div><div class="top-r"><span class="note" id="who"></span></div></header><main class="view" id="view" tabindex="-1"><p class="note">Loading…</p></main></div>
+</div>
+<div id="gate" style="display:grid;place-items:center;min-height:100vh;padding:2rem"><p class="note">Checking your sign-in…</p></div>
+<script src="yojo-api.js"></script>
+<script src="admin-print.js"></script>
+<script src="institution.js"></script>
+<script src="sidebar-toggle.js"></script>
+</body>
+</html>

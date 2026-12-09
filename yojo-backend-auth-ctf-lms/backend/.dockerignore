@@ -1,7 +1,12 @@
 node_modules
 dist
+dist-ops
 .env
 .env.*
+!.env.example
 .dev-mail
+.local-storage
 coverage
-dump.rdb
+openapi.json
+docs
+test

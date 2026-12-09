@@ -16,7 +16,11 @@ import { AcademyNotifyModule } from './academy/academy-notify.module';
 import { GamificationService } from './academy/gamification.service';
 import { addDays } from './academy/ist';
 import { istWeekStart } from './academy/ist';
-import { SettingsModule } from './settings/settings.module';
+import { SettingsCoreModule } from './settings/settings.module';
+import { RedisModule } from './redis/redis.module';
+import { PaymentsCoreModule } from './payments/payments-core.module';
+import { PaymentsService } from './payments/payments.service';
+import { WebhooksService } from './payments/webhooks.service';
 
 @Module({
   imports: [
@@ -27,7 +31,10 @@ import { SettingsModule } from './settings/settings.module';
     MailModule,
     PublicSiteNotifyModule,
     AcademyNotifyModule,
-    SettingsModule,
+    // SettingsCoreModule, not SettingsModule: the settings HTTP controller needs the identity module (MFA).
+    SettingsCoreModule,
+    RedisModule,
+    PaymentsCoreModule,
   ],
   providers: [GamificationService],
 })
@@ -42,6 +49,10 @@ const SCHEDULE: { name: string; pattern: string }[] = [
   { name: 'idempotency.purge', pattern: '30 3 * * *' },
   { name: 'outbox.relay', pattern: '* * * * *' },
   { name: 'league.close', pattern: '5 0 * * 1' }, // Monday 00:05 IST: close last week's league
+  // Payments (spec 13.6): verify orders whose webhook did not arrive, expire unpaid orders, retry stored events.
+  { name: 'payments.reconcile', pattern: '*/10 * * * *' },
+  { name: 'payments.expire', pattern: '40 * * * *' },
+  { name: 'payments.events', pattern: '*/5 * * * *' },
 ];
 
 async function main(): Promise<void> {
@@ -74,6 +85,9 @@ async function main(): Promise<void> {
     'idempotency.purge': () => jobs.purgeIdempotencyKeys(),
     'outbox.relay': () => jobs.relayOutbox(),
     'league.close': () => ctx.get(GamificationService).closeWeek(addDays(istWeekStart(), -7)),
+    'payments.reconcile': () => ctx.get(PaymentsService).reconcileStale(),
+    'payments.expire': () => ctx.get(PaymentsService).expireStale(),
+    'payments.events': () => ctx.get(WebhooksService).retryUnprocessed(),
   };
   const worker = new Worker(QUEUE, async (job) => handlers[job.name]?.(), { connection, concurrency: 1 });
   worker.on('failed', (job, err) => process.stderr.write(`job ${job?.name} failed: ${err.message}\n`));

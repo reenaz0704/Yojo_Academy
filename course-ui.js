@@ -25,13 +25,17 @@
   const thumb = (c, cls = '') => { const [rgb, svg] = look(c.category);
     if (c.image) return `<div class="cx-th has-img ${cls}" style="--c:${rgb}"><img src="${esc(c.image)}" alt="" loading="lazy" decoding="async"><span class="cx-badge">${esc(c.category)}</span>${badge(c)}</div>`; // course banner, cropped to the card
     return `<div class="cx-th ${cls}" style="--c:${rgb};color:rgb(${rgb})"><svg viewBox="0 0 64 64" aria-hidden="true">${svg}</svg><span class="cx-badge">${esc(c.category)}</span>${badge(c)}</div>`; };
-  const badge = c => c.state === 'enrolled' ? '<span class="cx-badge mine">Enrolled</span>' : `<span class="cx-badge ${c.access}">${c.access === 'free' ? 'Free' : 'Paid'}</span>`;
+  const badge = c => c.state === 'enrolled' ? '<span class="cx-badge mine">Enrolled</span>' : '<span class="cx-badge paid">Paid</span>';
   const meta = c => { const m = [];
     if (c.level) m.push(c.level); if (c.duration) m.push(c.duration); if (c.format.length) m.push(c.format.join(' · '));
     if (c.lessonCount) m.push(`${c.moduleCount} module${c.moduleCount === 1 ? '' : 's'} · ${c.lessonCount} lesson${c.lessonCount === 1 ? '' : 's'}`);
     if (c.labs.length) m.push(`${c.labs.length} hands-on lab${c.labs.length === 1 ? '' : 's'}`);
     if (c.certificate) m.push('Certificate');
-    return m.length ? `<div class="cx-meta">${m.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : ''; };
+    return (m.length ? `<div class="cx-meta">${m.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : '') + price(c); };
+  // Published price from the course catalog API (live mode only; the demo data has no prices). Shown, never sent back.
+  const inr = p => '₹' + (p / 100).toLocaleString('en-IN', { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 });
+  const price = c => c.access !== 'paid' || !('pricePaise' in c) || c.state === 'enrolled' ? ''
+    : `<div class="cx-price" style="margin-top:.55rem;font-weight:700;color:#FFB000">${c.pricePaise ? inr(c.pricePaise) : '<span style="font-weight:500;color:var(--cx-mu,#9AA9C2)">Price on request</span>'}</div>`;
   const btn = a => a.href ? `<a class="cx-btn sm ${a.cls || ''}" href="${esc(a.href)}">${esc(a.label)}</a>` : `<button type="button" class="cx-btn sm ${a.cls || ''}" data-cx="${esc(a.act)}" data-id="${esc(a.id || '')}">${esc(a.label)}</button>`;
 
   // FAQ list. Native <details> works with keyboard (Enter/Space) and touch, and needs no script.
@@ -58,7 +62,6 @@
     ['trending', 'Trending', l => l.filter(c => c.enrolled > 0).sort((a, b) => b.enrolled - a.enrolled)],
     ['beginner', 'Beginner friendly', l => l.filter(c => c.level === 'Beginner')],
     ['labs', 'Hands-on labs', l => l.filter(c => c.labs.length)],
-    ['free', 'Free courses', l => l.filter(c => c.access === 'free')],
     ['paid', 'Paid courses', l => l.filter(c => c.access === 'paid')],
     ['recent', 'Recently added', l => l.filter(c => Date.now() - c.addedAt < 60 * 864e5).sort((a, b) => b.addedAt - a.addedAt)]
   ];
@@ -101,7 +104,7 @@
     const ul = xs => xs && xs.length ? `<ul>${xs.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
     const side = [['Category', c.category], ['Level', c.level], ['Duration', c.duration], ['Format', c.format.join(', ')], ['Lessons', c.lessonCount ? `${c.lessonCount} in ${c.moduleCount} module${c.moduleCount === 1 ? '' : 's'}` : ''], ['Certificate', c.certificate], ['Trainer', c.trainer]].filter(x => x[1]);
     const cur = c.modules.length && c.lessonCount ? c.modules.map((m, i) => `<details class="cx-mod" ${i === 0 ? 'open' : ''}><summary><span>${esc(m.title)}</span><span class="cx-note">${m.lessons.length} lesson${m.lessons.length === 1 ? '' : 's'}</span></summary>
-        ${m.lessons.map(l => `<div class="cx-les ${l.done ? 'done' : ''}"><span>${l.done ? '<b>✓</b> ' : ''}${esc(l.title)} <span class="cx-note">${esc(l.type)}${l.preview ? ' · preview' : ''}</span></span>${o.lessonAction ? o.lessonAction(c, l) : ''}</div>`).join('')}</details>`).join('')
+        ${m.lessons.map(l => `<div class="cx-les ${l.done ? 'done' : ''}"><span>${l.done ? '<b>✓</b> ' : ''}${esc(l.title)} <span class="cx-note">${esc(l.type)}</span></span>${o.lessonAction ? o.lessonAction(c, l) : ''}</div>`).join('')}</details>`).join('')
       : '<div class="cx-empty">The curriculum outline for this course has not been published yet.</div>';
     return `<div class="cx"><nav class="cx-crumb" aria-label="Breadcrumb">${o.crumbs.map(([l, h], i) => h ? `<a href="${esc(h)}">${esc(l)}</a><span aria-hidden="true">›</span>` : `<span aria-current="page">${esc(l)}</span>`).join('')}</nav>
       <div class="cx-dhead"><div>${badge(c)} <span class="cx-badge">${esc(c.category)}</span><h1>${esc(c.title)}</h1><p style="color:var(--cx-mu);line-height:1.6;margin:0">${esc(c.overview || c.desc || 'Course details are being prepared.')}</p>${progress(c) ? `<div style="margin-top:1rem;max-width:420px">${progress(c)}</div>` : ''}

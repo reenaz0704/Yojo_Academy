@@ -236,7 +236,10 @@ export class StaffAuthService {
       const u = existing
         ? await tx.user.update({ where: { id: existing.id }, data })
         : await tx.user.create({ data: { email: invite.email, ...data } });
-      await tx.staffProfile.upsert({ where: { userId: u.id }, create: { userId: u.id }, update: {} });
+      const pre = { displayName: invite.displayName ?? undefined, title: invite.title ?? undefined, speciality: invite.speciality ?? undefined };
+      await tx.staffProfile.upsert({ where: { userId: u.id }, create: { userId: u.id, ...pre }, update: pre });
+      if (invite.phone || invite.displayName)
+        await tx.user.update({ where: { id: u.id }, data: { phone: invite.phone ?? undefined, displayName: invite.displayName ?? undefined } });
       if (u.role === 'trainer' && invite.batchIds.length)
         await BatchesService.applyInviteScope(tx, u.id, invite.batchIds);
       await this.audit.record(

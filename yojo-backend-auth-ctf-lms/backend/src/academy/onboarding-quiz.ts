@@ -1,8 +1,9 @@
 /**
- * The 18-question onboarding questionnaire (design document pages 06A/06B), moved from login.html to the server so
- * answer keys and weights stay private. Scoring is the prototype's, unchanged: version ONBOARDING_RULES_VERSION.
+ * The onboarding questionnaire, moved from login.html to the server so the answer → track map stays private.
+ * Owner, 6 Nov: entirely scenario based ("this happens, what would you do?"), the same 15 scenarios as the career
+ * quiz. Each answer leans to one track. Scoring is unchanged: version ONBOARDING_RULES_VERSION.
  */
-export const ONBOARDING_RULES_VERSION = 'onboarding-2026-10-v1';
+export const ONBOARDING_RULES_VERSION = 'onboarding-2026-11-v2';
 
 type Cat = 'O' | 'D' | 'G';
 type Weights = Partial<Record<Cat, number>>;
@@ -21,126 +22,94 @@ interface Q {
 
 const QBANK: Q[] = [
   {
-    b: 'LOGIC PUZZLE',
-    q: 'Which one is the odd one out?',
-    o: ['Apple', 'Banana', 'Carrot', 'Mango'],
-    key: 2,
-    w: { D: 0.5, G: 0.5 },
-  },
-  {
-    b: 'LOGIC PUZZLE',
-    q: 'What number comes next in this series?',
-    sub: '3   6   11   18   ?',
-    o: ['25', '27', '29', '31'],
-    key: 1,
-    w: { D: 0.6, G: 0.4 },
-  },
-  {
-    b: 'LOGIC PUZZLE',
-    q: 'What number comes next?',
-    sub: '1   1   2   3   5   8   ?',
-    o: ['11', '12', '13', '15'],
-    key: 2,
-    w: { D: 0.6, O: 0.4 },
-  },
-  {
-    b: 'LOGIC PUZZLE',
-    q: 'Order four files by these rules: C comes first, D comes last, B comes before A. What is the order?',
-    o: ['C, A, B, D', 'C, B, A, D', 'B, C, A, D', 'C, B, D, A'],
-    key: 1,
-    w: { G: 0.7, D: 0.3 },
-  },
-  {
-    b: 'RIDDLE',
-    q: 'What has keys but cannot open a single lock?',
-    o: ['A piano', 'A map', 'A locksmith', 'A diary'],
-    key: 0,
-    part: [3],
-    w: { O: 0.5, D: 0.5 },
-  },
-  {
-    b: 'RIDDLE',
-    q: 'A man pushes his car up to a hotel, then tells its owner he is bankrupt. Why?',
-    o: [
-      'He is playing a board game',
-      'He lost his job that morning',
-      'The car was stolen from him',
-      'The hotel is closed',
-    ],
-    key: 0,
-    w: { O: 0.7, D: 0.3 },
-  },
-  {
-    b: 'RIDDLE',
-    q: 'The more of these you take, the more you leave behind. What are they?',
-    o: ['Photos', 'Footsteps', 'Notes', 'Breaths'],
-    key: 1,
-    part: [0],
-    w: { O: 0.6, G: 0.4 },
-  },
-  {
     b: 'SCENARIO',
-    q: 'A new phone app asks for many permissions. What do you do first?',
-    o: [
-      'Deny each one and test what breaks',
-      'Check its reviews and watch its data usage',
-      'Read the privacy policy and company terms',
-    ],
-    map: ['O', 'D', 'G'],
-  },
-  {
-    b: 'SCENARIO',
-    q: 'Your office water bill doubles this month. What do you do first?',
-    o: [
-      'Compare the meter readings day by day',
-      'Shut valves one by one to test for a leak',
-      'Read the billing terms and raise a ticket with records',
-    ],
+    q: 'Your company is attacked by hackers right now. What would you do?',
+    o: ['Stay calm, cut off the attack and get the systems running again.', 'Think like the attacker: find the exact weak spot they used to get in.', 'Make sure rules and terms are set beforehand, so no one can attack this way again.'],
     map: ['D', 'O', 'G'],
   },
   {
     b: 'SCENARIO',
-    q: 'Things keep going missing from a shared cupboard. Your first move?',
-    o: [
-      'Work out every way someone could get in',
-      'Set up a simple log of who opens it and when',
-      'Propose a check-in and check-out rule for everyone',
-    ],
+    q: 'Your phone suddenly shows: "Your files are locked. Pay to unlock them." What would you do?',
+    o: ['Report it to the cyber crime cell and check what the law and your phone plan say.', 'Restore from a backup, reset the phone and lock it down.', 'Study how the lock works and whether it can be broken without paying.'],
+    map: ['G', 'D', 'O'],
+  },
+  {
+    b: 'SCENARIO',
+    q: 'Your college lets you test its new website before launch. What would you do first?',
+    o: ['Try every trick to break in and list each weakness you find.', 'Write down who may see which student records and get it approved.', 'Set up alerts so the team knows the moment an attack starts.'],
+    map: ['O', 'G', 'D'],
+  },
+  {
+    b: 'SCENARIO',
+    q: 'A caller says they are from your bank and asks for the OTP on your phone. What would you do?',
+    o: ['Hang up, block the number and alert the bank.', 'Keep them talking carefully to learn how their scam works.', 'Learn what the bank promises it will never ask for, and share that rule with your family.'],
+    map: ['D', 'O', 'G'],
+  },
+  {
+    b: 'SCENARIO',
+    q: 'Your friend says their social media account was hacked. What would you do?',
+    o: ['Help them report it through the platform’s rules and set safer habits for the future.', 'Work out how the attacker got the password, step by step.', 'Change the password, turn on two-step login and sign out every other device.'],
+    map: ['G', 'O', 'D'],
+  },
+  {
+    b: 'SCENARIO',
+    q: 'At 2 AM the office system shows hundreds of failed logins on one account. What would you do?',
+    o: ['Find out which tool the attacker is using and what it is trying.', 'Block the source, protect the account and keep watching for the next move.', 'Check the login policy: should accounts lock after a few failures, and who approves that?'],
     map: ['O', 'D', 'G'],
   },
   {
     b: 'SCENARIO',
-    q: 'Your college fest has half the budget it needs. You:',
-    o: [
-      'Find a clever shortcut nobody has tried',
-      'Track every rupee daily to catch overspending early',
-      'Agree spending rules and approvals before anything is bought',
-    ],
+    q: 'A partner company wants to connect to your company’s network. What would you do?',
+    o: ['Ask for a signed security agreement and what happens if they cause a breach.', 'Test their connection for weak points before it goes live.', 'Let them reach only what they need and monitor the connection closely.'],
+    map: ['G', 'O', 'D'],
+  },
+  {
+    b: 'SCENARIO',
+    q: 'A colleague plugs in a USB drive they found in the parking lot. What would you do?',
+    o: ['Unplug it, scan the computer and keep it off the network until it is clean.', 'Make a rule against unknown USB drives and train everyone on it.', 'Examine the drive on a safe test machine to see what it was built to do.'],
+    map: ['D', 'G', 'O'],
+  },
+  {
+    b: 'SCENARIO',
+    q: 'Your company’s customer data appears on a website online. What would you do?',
+    o: ['Recreate how the data could have been pulled out, to find the hole.', 'Inform customers and the authorities as the law requires, and fix the data policy.', 'Find the leak, stop it and reset every exposed password.'],
+    map: ['O', 'G', 'D'],
+  },
+  {
+    b: 'SCENARIO',
+    q: 'Your team keeps using passwords like "Welcome@123". What would you do?',
+    o: ['Turn on two-step login and block common passwords in the system.', 'Show them in a test how fast such passwords can be cracked.', 'Write a password policy, get it approved and check that teams follow it.'],
+    map: ['D', 'O', 'G'],
+  },
+  {
+    b: 'SCENARIO',
+    q: 'Your company website goes down in the middle of a big sale. What would you do?',
+    o: ['Bring up the backup servers and filter out the flood of bad traffic.', 'Check the hosting contract and the incident plan, and keep customers informed.', 'Figure out exactly how the attackers flooded the site.'],
+    map: ['D', 'G', 'O'],
+  },
+  {
+    b: 'SCENARIO',
+    q: 'You notice a door in your office building that does not lock properly. What would you do?',
+    o: ['Wonder how many other doors have the same flaw and how someone could use it.', 'Tell security and make sure a camera covers that door until it is fixed.', 'Ask whether there is a rule for checking doors, and who is responsible for it.'],
     map: ['O', 'D', 'G'],
   },
   {
     b: 'SCENARIO',
-    q: 'A team shortcut saves a day but skips an agreed step. You:',
-    o: [
-      'Use it and see if anything breaks',
-      'Follow the step and report the delay',
-      "Ask the rule owner's view and note the risk",
-    ],
+    q: 'Management asks you: "Are we safe from attacks?" What would you do?',
+    o: ['Show the attacks we caught this quarter and how fast we stopped them.', 'Present our top risks, how likely each one is, and the plan for each.', 'Run a fresh attack simulation against our systems and show the results.'],
+    map: ['D', 'G', 'O'],
+  },
+  {
+    b: 'SCENARIO',
+    q: 'A new app at work asks for access to every employee’s files. What would you do?',
+    o: ['Test what the app can really reach once it is installed.', 'Give it only the access it needs and watch what it does.', 'Read its terms and privacy policy, and get approval before anyone installs it.'],
     map: ['O', 'D', 'G'],
   },
-  { b: 'PSYCHOMETRIC', q: 'I enjoy working out how something could be made to fail.', scale: true, w: { O: 1 } },
-  { b: 'PSYCHOMETRIC', q: 'I stay calm and methodical when many things go wrong at once.', scale: true, w: { D: 1 } },
-  { b: 'PSYCHOMETRIC', q: 'I like writing clear checklists and step-by-step procedures.', scale: true, w: { G: 1 } },
-  { b: 'PSYCHOMETRIC', q: 'I like taking things apart to see how they work.', scale: true, w: { O: 1 } },
-  { b: 'PSYCHOMETRIC', q: 'I notice small details that other people miss.', scale: true, w: { D: 1 } },
   {
-    b: 'PSYCHOMETRIC',
-    q: 'When I start something new, I usually...',
-    o: ['Plan first, then act', 'Try things and adjust as I go'],
-    forced: [
-      { G: 1, D: 0.5, O: 0 },
-      { O: 1, D: 0.5, G: 0 },
-    ],
+    b: 'SCENARIO',
+    q: 'A cyber attack hits a hospital in your city and you are called in to help. What would you do?',
+    o: ['Help restore the systems so patient care keeps running.', 'Make sure it is reported correctly and that new rules stop it happening again.', 'Take the attack apart to find a flaw that could stop it.'],
+    map: ['D', 'G', 'O'],
   },
 ];
 
@@ -229,7 +198,7 @@ export function scoreOnboarding(ans: (number | 'skip')[]): OnboardingScore {
     scores: { Offensive: pct('O'), Defensive: pct('D'), GRC: pct('G') },
     primary: CAT[order[0]],
     secondary: CAT[order[1]],
-    provisional: answered < 15 || Object.values(cnt).some((n) => n < 3),
+    provisional: answered < QBANK.length - MAX_SKIPS || Object.values(cnt).some((n) => n < 3),
     answered,
     confidence: top >= 70 ? 'High' : top >= 50 ? 'Medium' : 'Low',
   };

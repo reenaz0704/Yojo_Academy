@@ -60,11 +60,54 @@
   if (view) new MutationObserver(() => document.querySelectorAll('#view .bar i:not(.ignite)').forEach(i => i.classList.add('ignite')))
     .observe(view, { childList: true, subtree: true });
 
+  /* ---------- pop-ups wait until the student is inside the Academy ---------- */
+  // Owner, 10 Nov: no toast (e.g. "+XP") or pop-up while the entry portal or Orbi's intro is on screen. They are held
+  // and shown once the student is in. Toasts in #toasts are detached and re-shown later; pop-up overlays added to
+  // <body> are kept hidden until then.
+  (function popGate() {
+    const blocked = () => !!document.getElementById('portal') || !!document.querySelector('#storyLayer.on');
+    window.YojoPopGate = { blocked };
+    const heldToasts = [], heldOvs = [];
+    let iv = null;
+    const flush = () => {
+      if (blocked()) return;
+      clearInterval(iv); iv = null;
+      heldOvs.splice(0).forEach(o => { if (document.body.contains(o)) o.style.display = o.dataset.popDisplay || ''; });
+      const box = document.getElementById('toasts');
+      heldToasts.splice(0).forEach((t, i) => setTimeout(() => { if (!box) return; box.appendChild(t); setTimeout(() => t.remove(), 3500); }, 600 + i * 500));
+    };
+    const arm = () => { if (!iv) iv = setInterval(flush, 400); };
+    const box = document.getElementById('toasts');
+    if (box) new MutationObserver(ms => {
+      if (!blocked()) return;
+      ms.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType === 1 && !n.dataset.held) { n.dataset.held = '1'; n.remove(); heldToasts.push(n); } }));
+      if (heldToasts.length) arm();
+    }).observe(box, { childList: true });
+    new MutationObserver(ms => {
+      if (!blocked()) return;
+      ms.forEach(m => m.addedNodes.forEach(n => {
+        if (n.nodeType !== 1 || !n.matches('.overlay, .cy-ov, .ul-ov')) return;
+        n.dataset.popDisplay = n.style.display; n.style.display = 'none'; heldOvs.push(n);
+      }));
+      if (heldOvs.length) arm();
+    }).observe(document.body, { childList: true });
+  })();
+
   /* ---------- portal entry ---------- */
   // Plays for every student entering through sign-in (academy.html?portal=1): existing students right after login,
   // new students after the quiz and team. Owner, 29 Oct: with the "Portal Transition" audio; the portal lasts as long
   // as the audio (4.44 s), and the text reveals are paced across it.
   const q = new URLSearchParams(location.search);
+  // Owner, 13 Nov: a new student who signed up for a course (academy.html?portal=1&course=<slug>) lands on that
+  // course's page after the portal. Orbi's intro waits (academy-story.js) until they pay or go to the dashboard.
+  const courseEntry = (q.get('course') || '').match(/^[a-z0-9][a-z0-9-]{1,79}$/) ? q.get('course') : '';
+  if (courseEntry) {
+    try { sessionStorage.setItem('yojo_intro_deferred', '1'); } catch {}
+    window.__yojoCourseEntry = courseEntry;
+    history.replaceState(null, '', location.pathname + (q.get('portal') === '1' ? '?portal=1' : '') + '#/courses/' + encodeURIComponent(courseEntry));
+    // re-route only if the page has already drawn with the student's data (live mode routes itself once data loads)
+    try { if (typeof me !== 'undefined' && me && me.stats) dispatchEvent(new HashChangeEvent('hashchange')); } catch {}
+  }
   if (q.get('portal') !== '1' || reduced) return;
   history.replaceState(null, '', location.pathname + location.hash);
   window.__yojoPortalEntry = true; // academy-story.js waits for 'yojo:portal-done' before the husky's briefing
@@ -91,7 +134,7 @@
     const p = document.createElement('div'); p.id = 'portal'; p.setAttribute('role', 'status'); p.setAttribute('aria-label', 'Entering the Academy');
     p.innerHTML = `<canvas></canvas><div class="ring"></div><div class="ring r2"></div><div class="core"></div>
       <div class="ptxt"><small>YOJO CYBER ACADEMY · ACCESS PORTAL</small><b>THE DIGITAL WORLD NEEDS DEFENDERS.</b><span class="l2">Every threat is a challenge. Every defender makes a difference.</span><hr><em>YOUR MISSION BEGINS HERE.</em></div>
-      <div class="pgate" hidden><button class="btn btn-primary" type="button">▶ Begin mission</button><small>Welcome, ${esc(name)}. Sound on.</small></div>
+      <div class="pgate" hidden><button class="btn btn-primary" type="button" tabindex="-1">▶</button></div>
       <button class="btn btn-sm btn-ghost sound-portal" type="button" aria-pressed="${!muted()}">${muted() ? '🔇 Sound off' : '🔊 Sound on'}</button>
       <button class="btn btn-sm btn-ghost skip-portal" type="button">Skip ▸</button>`;
     p.style.setProperty('--pd', AUDIO_S + 's');
@@ -139,9 +182,12 @@
       audio.currentTime = 0;
       const pr = audio.play();
       if (pr && pr.then) pr.then(run, () => {
-        // the browser blocked sound without a click in this tab: one click starts the sound and the portal together
-        const g = p.querySelector('.pgate'); g.hidden = false;
-        g.querySelector('button').focus();
+        // Owner, 13 Nov: no "Begin mission" button. The portal always starts on its own. If the browser holds the sound
+        // back (it needs a click on this site first), the music starts on the first click or key press.
+        run();
+        const sb = p.querySelector('.sound-portal'); if (sb) sb.textContent = '🔊 Tap for sound';
+        const kick = () => { if (!done && !muted()) audio.play().then(() => { if (sb) sb.textContent = '🔊 Sound on'; }, () => {}); };
+        addEventListener('pointerdown', kick, { once: true }); addEventListener('keydown', kick, { once: true });
       });
       else run();
     };

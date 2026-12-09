@@ -352,7 +352,7 @@ export class AdminUsersService {
         if (await tx.user.findUnique({ where: { email }, select: { id: true } }))
           throw Errors.conflict('ACCOUNT_EXISTS', 'An account with this email already exists.');
         const u = await tx.user.create({
-          data: { email, role: 'student', status: 'pending_verification', origin: 'yojo', displayName: dto.name },
+          data: { email, role: 'student', status: 'pending_verification', origin: 'yojo', displayName: dto.name, phone: dto.phone?.trim() || null },
         });
         await tx.studentProfile.create({
           data: {
@@ -361,6 +361,7 @@ export class AdminUsersService {
             studentNumber: dto.studentNumber,
             institutionId: dto.institutionId,
             institutionName,
+            city: dto.city?.trim() || null,
           },
         });
         await this.entitlements.startFreePlan(tx, u.id);

@@ -22,9 +22,13 @@ import { loadConfig } from './config/config.schema';
 import { HealthModule } from './health/health.module';
 import { IdentityModule } from './identity/identity.module';
 import { JobsModule } from './jobs/jobs.module';
+import { JobHunterModule } from './job-hunter/job-hunter.module';
+import { InstitutionModule } from './institution/institution.module';
+import { PeopleModule } from './people/people.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { PublicSiteModule } from './public-site/public-site.module';
 import { AcademyModule } from './academy/academy.module';
+import { PaymentsModule } from './payments/payments.module';
 import { RedisModule } from './redis/redis.module';
 import { SettingsModule } from './settings/settings.module';
 
@@ -98,7 +102,11 @@ export const loggerModule = LoggerModule.forRootAsync({
     LmsModule,
     PublicSiteModule,
     AcademyModule,
+    PaymentsModule,
     JobsModule,
+    JobHunterModule,
+    InstitutionModule,
+    PeopleModule,
     HealthModule,
     DevDemoModule, // local development only: the sign-in page demo panel (404 elsewhere)
   ],

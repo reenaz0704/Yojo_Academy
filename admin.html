@@ -15,7 +15,7 @@
 <a class="skip" href="#view">Skip to content</a>
 <div class="shell" id="app" hidden>
   <aside class="side" id="side" aria-label="Admin modules">
-    <a class="crest" href="#/admin/dashboard" aria-label="Yojo Admin Console home"><svg viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="ag" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#34D399"/><stop offset="1" stop-color="#3B82F6"/></linearGradient></defs><path d="M24 3l17 6v13c0 11-7.5 19-17 23C14.5 41 7 33 7 22V9z" fill="#0F1A2E" stroke="url(#ag)" stroke-width="2"/><circle cx="24" cy="23" r="8" fill="none" stroke="url(#ag)" stroke-width="1.8"/><path d="M24 11v5M24 30v5M12 23h5M31 23h5" stroke="url(#ag)" stroke-width="1.8" stroke-linecap="round"/><circle cx="24" cy="23" r="2.4" fill="#34D399"/></svg><span><b>YOJO</b><small>Admin Console</small></span></a>
+    <a class="crest" href="#/admin/dashboard" aria-label="Yojo Admin Console home"><img class="crest-logo" src="assets/brand/yojo-logo.jpg" alt="" width="42" height="42"><span><b>YOJO</b><small>Admin Console</small></span></a>
     <nav class="nav" id="nav" aria-label="Admin modules"></nav>
     <div class="side-foot">
       <button class="btn btn-sm compact-btn" id="compactBtn" type="button" aria-pressed="false">Compact sidebar</button>
@@ -92,6 +92,6 @@ window.AdminMFA = { secret: null, ok(code) { return !!this.secret && totpOk(this
 <script src="insight-core.js"></script>
 <script src="admin-data.js"></script>
 <script src="yojo-api.js"></script>
-<script src="admin-live.js"></script><script src="demo-banner.js" data-page="admin"></script>
+<script src="admin-print.js"></script><script src="admin-live.js"></script><script src="demo-banner.js" data-page="admin"></script><script src="sidebar-toggle.js"></script>
 </body>
 </html>

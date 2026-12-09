@@ -16,6 +16,8 @@ import { buildOpenApi } from './openapi';
 export async function createApp(opts: { logger?: boolean } = {}): Promise<NestExpressApplication> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bufferLogs: true,
+    // Keeps req.rawBody next to the parsed JSON: payment webhooks are verified over the exact bytes received.
+    rawBody: true,
     logger: opts.logger === false ? false : undefined,
   });
   const cfg = app.get<AppConfig>(APP_CONFIG);
@@ -32,6 +34,14 @@ export async function createApp(opts: { logger?: boolean } = {}): Promise<NestEx
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
     res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
+    // JSON API: nothing may load or frame it. Dev-only HTML (Swagger, local test gateway) keeps working outside production.
+    if (cfg.NODE_ENV === 'production')
+      res.setHeader(
+        'Content-Security-Policy',
+        "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+      );
     if (req.path.startsWith('/api/')) res.setHeader('Cache-Control', 'no-store');
     if (cfg.SESSION_COOKIE_SECURE)
       res.setHeader('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');

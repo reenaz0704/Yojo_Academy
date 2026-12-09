@@ -55,7 +55,8 @@ export class CoursePatchDto {
   @IsString({ each: true })
   @MaxLength(40, { each: true })
   format?: string[];
-  @ApiPropertyOptional({ enum: ['free', 'paid'] }) @IsOptional() @IsIn(['free', 'paid']) access?: 'free' | 'paid';
+  /** Owner, 6 Nov: no free courses, so only "paid" is accepted. */
+  @ApiPropertyOptional({ enum: ['paid'] }) @IsOptional() @IsIn(['paid']) access?: 'paid';
   @ApiPropertyOptional() @IsOptional() @IsBoolean() featured?: boolean;
   @ApiPropertyOptional()
   @IsOptional()

@@ -4,6 +4,7 @@ import { AppError, Errors } from '../common/errors/app-error';
 import { EntitlementService, PAID_KEY } from '../entitlements/entitlement.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
+import { COURSE_XP, LESSON_XP } from './campaign';
 import { GamificationService } from './gamification.service';
 
 export type AccessState = 'enrolled' | 'free' | 'locked';
@@ -88,7 +89,7 @@ export class CoursesService {
         and.push({ OR: [{ labs: { isEmpty: false } }, { lessons: { some: { status: 'published', type: 'lab' } } }] });
         break;
       case 'free':
-        and.push({ access: 'free' });
+        and.push({ id: { in: [] } }); // no free courses (owner, 6 Nov)
         break;
       case 'paid':
         and.push({ access: 'paid' });
@@ -216,18 +217,22 @@ export class CoursesService {
       this.entitlements.has(userId, `course:${course.code}`),
     ]);
     const paidAccess = paid || coursePass;
-    if (course.access === 'free')
-      return {
-        state: (enrolled ? 'enrolled' : 'free') as AccessState,
-        pendingReason: null as PendingReason,
-        paidAccess,
-      };
+    // Owner, 6 Nov: Yojo Academy offers no free courses. A course still marked free is treated as paid, so it opens
+    // only through enrolment and paid access like every other course.
     if (enrolled && paidAccess)
       return { state: 'enrolled' as AccessState, pendingReason: null as PendingReason, paidAccess };
     let reason: PendingReason;
     if (course.prerequisiteCourseId && !(await this.isComplete(userId, course.prerequisiteCourseId)))
       reason = 'prerequisite';
-    else if (!paidAccess) reason = 'payment';
+    // Owner, 13 Nov: each course is bought on its own, also on the paid plan. The plan alone no longer opens a course
+    // that the student is not already enrolled in; it needs this course's own pass (bought, or granted by an admin).
+    else if (!coursePass)
+      // A verified payment waiting for an admin's approval (spec 13.3, OD-12) is not "needs payment" any more.
+      reason = (await this.prisma.order.count({
+        where: { studentId: userId, courseId: course.id, status: 'paid', approval: 'awaiting_approval' },
+      }))
+        ? 'approval'
+        : 'payment';
     else if (
       await this.prisma.publicSubmission.count({
         where: {
@@ -253,11 +258,18 @@ export class CoursesService {
       orderBy: [{ featured: 'desc' }, { title: 'asc' }],
     });
     const done = await this.completedLessons(userId);
+    const purchases = await this.purchasesOf(userId);
     const out = [];
     for (const c of courses) {
       const a = await this.accessFor(userId, c);
       const p = this.progressOf(c, done);
-      const item = { ...this.publicCard(c), state: a.state, pendingReason: a.pendingReason, progress: p };
+      const item = {
+        ...this.publicCard(c),
+        state: a.state,
+        pendingReason: a.pendingReason,
+        progress: p,
+        purchase: purchases.get(c.id) ?? null,
+      };
       if (view === 'mine' && !(a.state === 'enrolled' || (a.state === 'free' && p.done > 0))) continue;
       if (view === 'pending' && a.state !== 'locked') continue;
       out.push(item);
@@ -281,6 +293,7 @@ export class CoursesService {
       state: a.state,
       pendingReason: a.pendingReason,
       progress: p,
+      purchase: (await this.purchasesOf(userId, c.id)).get(c.id) ?? null,
       modules: c.modules.map((m) => ({
         id: m.id,
         title: m.title,
@@ -291,7 +304,7 @@ export class CoursesService {
           type: l.type,
           preview: l.preview,
           durationMin: l.durationMin,
-          open: open || l.preview,
+          open, // no preview lessons: course demos are given by Yojo directly (owner, 6 Nov)
           done: done.has(l.id),
           completion: l.completion,
         })),
@@ -310,11 +323,11 @@ export class CoursesService {
   async openLesson(userId: string, lessonId: string) {
     const l = await this.lessonWithCourse(lessonId);
     const a = await this.accessFor(userId, l.course);
-    if (a.state === 'locked' && !l.preview)
+    if (a.state === 'locked')
       throw new AppError(
         403,
         'COURSE_LOCKED',
-        l.course.access === 'paid' ? 'This lesson opens after you enrol in this course.' : 'Not available.',
+        'This lesson opens after you enrol in this course.',
         {
           details: { pendingReason: a.pendingReason },
         },
@@ -387,8 +400,13 @@ export class CoursesService {
       update: { completedAt: now, lastAccessAt: now },
     });
     await this.game.recordActivity(userId, 'lesson_completed', lessonId, { category: l.course.category });
+    // XP for learning (owner, 9 Nov): every lesson and the finished course count on the leaderboard (once each)
+    await this.game.award({ userId, delta: LESSON_XP, source: `lesson:${lessonId}`, reason: `Lesson completed: ${l.title}` });
+    const course = await this.courseProgress(userId, l.courseId);
+    if (course.complete)
+      await this.game.award({ userId, delta: COURSE_XP, source: `course:${l.courseId}:complete`, reason: `Course completed: ${l.course.title}` });
     await this.game.afterChange(userId);
-    return { lessonId, completed: true, alreadyDone: false, course: await this.courseProgress(userId, l.courseId) };
+    return { lessonId, completed: true, alreadyDone: false, course };
   }
 
   async courseProgress(userId: string, courseId: string) {
@@ -453,6 +471,20 @@ export class CoursesService {
 
   // ───────────── helpers ─────────────
 
+  /** The student's latest live order per course (cancelled and expired ones are history only): drives Buy / Pending. */
+  private async purchasesOf(userId: string, courseId?: string) {
+    const rows = await this.prisma.order.findMany({
+      where: { studentId: userId, courseId, status: { notIn: ['cancelled', 'expired'] } },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, code: true, courseId: true, status: true, approval: true },
+    });
+    const m = new Map<string, { orderId: string; code: string; status: string; approval: string }>();
+    for (const r of rows)
+      if (!m.has(r.courseId))
+        m.set(r.courseId, { orderId: r.id, code: r.code, status: r.status, approval: r.approval });
+    return m;
+  }
+
   /** A student may fetch an uploaded file only through a published lesson of a published course they can open. */
   async canOpenFile(userId: string, fileId: string) {
     const lessons = await this.prisma.lesson.findMany({
@@ -461,7 +493,7 @@ export class CoursesService {
     });
     for (const l of lessons) {
       if (l.releaseAt && l.releaseAt > new Date()) continue;
-      if (l.preview || (await this.accessFor(userId, l.course)).state !== 'locked') return true;
+      if ((await this.accessFor(userId, l.course)).state !== 'locked') return true;
     }
     return false;
   }
@@ -478,6 +510,24 @@ export class CoursesService {
       select: { lessonId: true },
     });
     return new Set(rows.map((r) => r.lessonId));
+  }
+
+  /** Courses the student completed, with the time of the last completed lesson (the city campaign's event time). */
+  async completedCourseTimes(userId: string): Promise<{ courseId: string; at: Date }[]> {
+    const rows = await this.prisma.lessonProgress.findMany({
+      where: { userId, completedAt: { not: null } },
+      select: { lessonId: true, courseId: true, completedAt: true },
+    });
+    if (!rows.length) return [];
+    const ids = [...new Set(rows.map((r) => r.courseId))];
+    const courses = await this.prisma.course.findMany({ where: { id: { in: ids }, status: 'published' }, include: courseInclude });
+    const done = new Set(rows.map((r) => r.lessonId));
+    return courses
+      .filter((c) => this.progressOf(c, done).complete)
+      .map((c) => ({
+        courseId: c.id,
+        at: new Date(Math.max(...rows.filter((r) => r.courseId === c.id).map((r) => r.completedAt!.getTime()))),
+      }));
   }
 
   async isComplete(userId: string, courseId: string) {

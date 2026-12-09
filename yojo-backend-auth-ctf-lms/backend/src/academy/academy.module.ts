@@ -1,8 +1,11 @@
+import { AdminNavCountsController } from './admin-nav-counts.controller';
 import { Module } from '@nestjs/common';
 import { SettingsModule } from '../settings/settings.module';
 import { AcademyNotifyModule } from './academy-notify.module';
 import { CareerPathService } from './career-path.service';
 import { AdminGamificationController, StudentAcademyController } from './academy.controllers';
+import { StudentCampaignController } from './campaign.controllers';
+import { CampaignService } from './campaign.service';
 import {
   AdminAssessmentsController,
   StudentAssessmentsController,
@@ -72,6 +75,7 @@ import { TrainingGridService } from './training-grid.service';
   imports: [SettingsModule, AcademyNotifyModule],
   providers: [
     GamificationService,
+    CampaignService,
     CareerPathService,
     StudentDashboardService,
     CoursesService,
@@ -92,7 +96,9 @@ import { TrainingGridService } from './training-grid.service';
     TrainerDeskService,
   ],
   controllers: [
+    AdminNavCountsController,
     StudentAcademyController,
+    StudentCampaignController,
     AdminGamificationController,
     PublicCoursesController,
     StudentCoursesController,
@@ -129,6 +135,6 @@ import { TrainingGridService } from './training-grid.service';
     StudentFeedbackController,
     AdminTrainerDeskController,
   ],
-  exports: [GamificationService, CoursesService, MissionsService, NotificationsService],
+  exports: [GamificationService, CoursesService, MissionsService, NotificationsService, StudentReportService],
 })
 export class AcademyModule {}

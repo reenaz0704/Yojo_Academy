@@ -84,7 +84,7 @@ header.site .wrap{display:flex;align-items:center;gap:1rem;min-height:70px}
 .logo svg{width:42px;height:42px;filter:drop-shadow(0 0 10px rgba(46,230,166,.35))}
 .logo .logo-img{width:46px;height:46px;border-radius:12px;object-fit:cover;box-shadow:0 0 0 1px rgba(46,230,166,.35),0 0 16px rgba(0,240,255,.35)}
 .logo .wm{display:flex;flex-direction:column;line-height:1}
-.logo .wm b{font:700 1.3rem var(--f-display);letter-spacing:.12em}
+.logo .wm b{font:700 1.3rem "Space Grotesk","Segoe UI",Arial,sans-serif;letter-spacing:.12em}
 .logo .wm small{font:600 .58rem var(--f-mono);letter-spacing:.32em;color:var(--green);margin-top:4px}
 nav.main{display:flex;gap:.1rem;margin-left:auto}
 nav.main a{white-space:nowrap;position:relative;padding:.55rem .72rem;border-radius:8px;text-decoration:none;color:var(--muted);font:500 .92rem var(--f-display);transition:color .2s}
@@ -378,6 +378,12 @@ nav.main a .tag{font:700 .55rem var(--f-mono);color:#04121F;background:var(--amb
 .job span{font-size:.8rem;color:var(--muted)}
 .job .match{grid-row:span 2;font:700 1rem var(--f-mono);color:var(--green);text-align:right}
 .job.locked{filter:blur(3px);opacity:.55;user-select:none}
+.job a.post{font-size:.78rem;color:var(--green);text-decoration:none}.job a.post:hover{text-decoration:underline}
+.job .tags{grid-column:1/-1;display:flex;gap:.35rem;flex-wrap:wrap}.job .tags i{font-style:normal;font-size:.7rem;padding:.1rem .5rem;border-radius:999px;border:1px solid rgba(57,217,138,.35);color:var(--green)}
+.jhprof{display:flex;gap:.4rem;flex-wrap:wrap;align-items:center;font-size:.8rem;color:var(--muted)}.jhprof i{font-style:normal;padding:.15rem .55rem;border-radius:999px;background:rgba(0,240,255,.08);border:1px solid rgba(0,240,255,.25);color:var(--text)}
+.lockwrap{position:relative;display:grid;gap:.6rem}.lockwrap .job{pointer-events:none}
+.lockwrap .seemore{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:.5rem;text-align:center;background:linear-gradient(180deg,rgba(7,13,24,0) 0%,rgba(7,13,24,.65) 35%,rgba(7,13,24,.9) 100%);border-radius:12px}
+.lockwrap .seemore p{margin:0;font-size:.85rem;color:var(--muted)}
 .unlock{display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;padding:1rem;border-radius:12px;border:1px solid rgba(255,176,0,.45);background:rgba(255,176,0,.06)}
 
 /* CTF */
@@ -468,8 +474,8 @@ footer.base{margin-top:clamp(40px,6vw,80px);border-top:1px solid var(--border);b
 .fab.wa{left:20px;background:#25D366;color:#05210F;box-shadow:0 10px 30px rgba(37,211,102,.35);text-decoration:none}
 .fab.bot{right:20px;background:var(--grad);color:#04121F;box-shadow:0 10px 30px rgba(57,217,138,.35)}
 .fab svg{width:26px;height:26px}
-.fab.bot{background:#0B1628;border:2px solid #2EE6A6}
-.fab .cyra-ic{width:36px;height:36px}
+.fab.bot{background:#06101E;border:1.5px solid rgba(94,243,255,.6);box-shadow:0 0 0 4px rgba(94,243,255,.08),0 10px 30px rgba(94,243,255,.35)}
+.fab .cyra-ic{width:50px;height:50px}
 .fab.bot::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:1.5px solid rgba(57,217,138,.5);animation:ping 2.4s infinite}
 @keyframes ping{0%{transform:scale(.9);opacity:1}100%{transform:scale(1.35);opacity:0}}
 .chat{position:fixed;z-index:70;right:20px;bottom:calc(88px + env(safe-area-inset-bottom,0px));width:min(370px,calc(100vw - 32px));height:min(500px,calc(100vh - 140px));display:flex;flex-direction:column;border-radius:18px;overflow:hidden;background:rgba(11,19,34,.97);border:1px solid var(--border);box-shadow:0 30px 80px rgba(0,0,0,.55)}
@@ -525,7 +531,7 @@ footer.base{margin-top:clamp(40px,6vw,80px);border-top:1px solid var(--border);b
 /* ---------- custom cursor ---------- */
 .cur-on, .cur-on *{cursor:none!important}
 .cur-on input, .cur-on textarea{cursor:text!important}
-.cursor{position:fixed;left:0;top:0;z-index:300;pointer-events:none;mix-blend-mode:normal}
+.cursor{position:fixed;left:0;top:0;z-index:2147483647;pointer-events:none;mix-blend-mode:normal}
 .cursor .dot{position:fixed;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green)}
 .cursor .ret{position:fixed;width:36px;height:36px;margin:-18px 0 0 -18px;transition:width .25s var(--ease),height .25s var(--ease),margin .25s var(--ease)}
 .cursor .ret svg{width:100%;height:100%;overflow:visible;animation:spin 6s linear infinite}
@@ -732,11 +738,25 @@ nav.main .dd-menu a:hover,nav.main .dd-menu a[aria-current="page"]{background:va
   <symbol id="i-radar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l6-6"/></symbol>
   <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
   <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/></symbol>
+  <!-- CYRA (owner, 19 Nov): an original HUD-style AI core, in the spirit of film AI assistants: rotating segmented
+       rings, tick marks and a glowing shield-and-keyhole core. -->
   <symbol id="cyra-mark" viewBox="0 0 64 64">
-    <path d="M32 4l22 8v17c0 14-9.5 24.5-22 29.5C19.5 53.5 10 43 10 29V12z" fill="#0B1628" stroke="url(#lg)" stroke-width="3" stroke-linejoin="round"/>
-    <path d="M44 50l8 9-12-4" fill="#0B1628" stroke="url(#lg)" stroke-width="3" stroke-linejoin="round"/>
-    <path d="M18 31h7l3-8 5 15 4-11 2 4h7" fill="none" stroke="#2EE6A6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-    <circle cx="32" cy="15" r="3" fill="#FFB000"/><path d="M32 18v3" stroke="#FFB000" stroke-width="2" stroke-linecap="round"/>
+    <defs>
+      <radialGradient id="cyCore" cx="50%" cy="45%" r="55%"><stop offset="0" stop-color="#E9FEFF"/><stop offset=".35" stop-color="#5EF3FF"/><stop offset="1" stop-color="#0B6E99" stop-opacity="0"/></radialGradient>
+      <linearGradient id="cyRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5EF3FF"/><stop offset="1" stop-color="#2EE6A6"/></linearGradient>
+    </defs>
+    <circle cx="32" cy="32" r="30" fill="#06101E"/>
+    <g fill="none" stroke="url(#cyRing)" stroke-linecap="round">
+      <g stroke-width="2.2" opacity=".95"><circle cx="32" cy="32" r="27" stroke-dasharray="30 8 6 8 40 8 6 8 30 26"/>
+        <animateTransform attributeName="transform" type="rotate" from="0 32 32" to="360 32 32" dur="14s" repeatCount="indefinite"/></g>
+      <g stroke-width="1" opacity=".55"><circle cx="32" cy="32" r="23" stroke-dasharray="1 3.2"/></g>
+      <g stroke-width="2.6" opacity=".9"><circle cx="32" cy="32" r="19" stroke-dasharray="20 10 34 10 28 17"/>
+        <animateTransform attributeName="transform" type="rotate" from="360 32 32" to="0 32 32" dur="9s" repeatCount="indefinite"/></g>
+    </g>
+    <circle cx="32" cy="32" r="14" fill="url(#cyCore)" opacity=".55"><animate attributeName="opacity" values=".35;.7;.35" dur="2.6s" repeatCount="indefinite"/></circle>
+    <path d="M32 21.5l8.5 3.2v6.4c0 5.3-3.6 9.3-8.5 11.3-4.9-2-8.5-6-8.5-11.3v-6.4z" fill="#08182B" stroke="#BFFBFF" stroke-width="1.6" stroke-linejoin="round"/>
+    <circle cx="32" cy="30" r="2.4" fill="#5EF3FF"/><path d="M32 31.5v4.5" stroke="#5EF3FF" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="32" cy="5" r="1.6" fill="#FFB000"/>
   </symbol>
   <symbol id="logo-mark" viewBox="0 0 64 64">
     <path d="M32 3l25 14.5v29L32 61 7 46.5v-29z" fill="#0B1628" stroke="url(#lg)" stroke-width="3"/>
@@ -899,6 +919,63 @@ nav.main .dd-menu a:hover,nav.main .dd-menu a[aria-current="page"]{background:va
   <div class="sec" style="padding-top:0">
     <div class="wrap sec-head"><span class="eyebrow">Student success stories</span><h2 data-decrypt>Hear it from our learners</h2></div>
     <div class="stories"><div class="strack"><figure class="story"><div class="ph" style="--c:#39D98A"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="24" r="12" fill="currentColor" opacity=".9"/><path d="M8 62c2-14 12-22 24-22s22 8 24 22z" fill="currentColor" opacity=".9"/></svg><span>RV</span></div><blockquote>"I had never touched a SIEM before joining. By the end I was triaging alerts in Splunk on my own, and my mentor's mock interviews made the real one feel easy."</blockquote><figcaption><b>Rahul Verma</b><span>SOC Analyst L1, Bengaluru</span></figcaption></figure><figure class="story"><div class="ph" style="--c:#3B82F6"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="24" r="12" fill="currentColor" opacity=".9"/><path d="M8 62c2-14 12-22 24-22s22 8 24 22z" fill="currentColor" opacity=".9"/></svg><span>SR</span></div><blockquote>"The VAPT labs were exactly what my interviewer asked about. I walked them through an AD attack path I had practised at Yojo and got the offer the same week."</blockquote><figcaption><b>Sneha Reddy</b><span>Junior Penetration Tester, Hyderabad</span></figcaption></figure><figure class="story"><div class="ph" style="--c:#FFB000"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="24" r="12" fill="currentColor" opacity=".9"/><path d="M8 62c2-14 12-22 24-22s22 8 24 22z" fill="currentColor" opacity=".9"/></svg><span>AN</span></div><blockquote>"Coming from a non-IT degree I was nervous. The small batch and weekly 1:1s kept me on track, and the internship project is now the first thing on my resume."</blockquote><figcaption><b>Arjun Nair</b><span>Security Analyst, Kochi</span></figcaption></figure><figure class="story"><div class="ph" style="--c:#F87171"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="24" r="12" fill="currentColor" opacity=".9"/><path d="M8 62c2-14 12-22 24-22s22 8 24 22z" fill="currentColor" opacity=".9"/></svg><span>PS</span></div><blockquote>"The ISO 27001 and audit practice gave me real documents to show. I cleared CISA prep with confidence and moved into a GRC role."</blockquote><figcaption><b>Priya Sharma</b><span>GRC Associate, Pune</span></figcaption></figure><figure class="story"><div class="ph" style="--c:#A78BFA"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="24" r="12" fill="currentColor" opacity=".9"/><path d="M8 62c2-14 12-22 24-22s22 8 24 22z" fill="currentColor" opacity=".9"/></svg><span>KI</span></div><blockquote>"Wireshark, subnetting, firewalls, all hands-on. My trainer pushed me to fix my own lab mistakes, which is exactly what I do at work now."</blockquote><figcaption><b>Karthik Iyer</b><span>Network Security Engineer, Chennai</span></figcaption></figure><figure class="story"><div class="ph" style="--c:#22D3EE"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="24" r="12" fill="currentColor" opacity=".9"/><path d="M8 62c2-14 12-22 24-22s22 8 24 22z" fill="currentColor" opacity=".9"/></svg><span>DP</span></div><blockquote>"The ransomware war-room exercise was intense. When I faced a real incident at work in my second month, I already knew the playbook."</blockquote><figcaption><b>Divya Patnaik</b><span>Incident Response Analyst, Visakhapatnam</span></figcaption></figure><figure class="story"><div class="ph" style="--c:#39D98A"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="24" r="12" fill="currentColor" opacity=".9"/><path d="M8 62c2-14 12-22 24-22s22 8 24 22z" fill="currentColor" opacity=".9"/></svg><span>MF</span></div><blockquote>"GuardDuty and Sentinel labs gave me a head start. Placement support lined up three interviews and I chose the best fit."</blockquote><figcaption><b>Mohammed Faizan</b><span>Cloud Security Associate, Bengaluru</span></figcaption></figure><figure class="story"><div class="ph" style="--c:#3B82F6"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="24" r="12" fill="currentColor" opacity=".9"/><path d="M8 62c2-14 12-22 24-22s22 8 24 22z" fill="currentColor" opacity=".9"/></svg><span>AD</span></div><blockquote>"I passed CEH v13 on my first attempt. The practice labs made the exam questions feel familiar instead of scary."</blockquote><figcaption><b>Ananya Das</b><span>Ethical Hacker (CEH), Kolkata</span></figcaption></figure><figure class="story"><div class="ph" style="--c:#39D98A"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="24" r="12" fill="currentColor" opacity=".9"/><path d="M8 62c2-14 12-22 24-22s22 8 24 22z" fill="currentColor" opacity=".9"/></svg><span>RV</span></div><blockquote>"I had never touched a SIEM before joining. By the end I was triaging alerts in Splunk on my own, and my mentor's mock interviews made the real one feel easy."</blockquote><figcaption><b>Rahul Verma</b><span>SOC Analyst L1, Bengaluru</span></figcaption></figure><figure class="story"><div class="ph" style="--c:#3B82F6"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="24" r="12" fill="currentColor" opacity=".9"/><path d="M8 62c2-14 12-22 24-22s22 8 24 22z" fill="currentColor" opacity=".9"/></svg><span>SR</span></div><blockquote>"The VAPT labs were exactly what my interviewer asked about. I walked them through an AD attack path I had practised at Yojo and got the offer the same week."</blockquote><figcaption><b>Sneha Reddy</b><span>Junior Penetration Tester, Hyderabad</span></figcaption></figure><figure class="story"><div class="ph" style="--c:#FFB000"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="24" r="12" fill="currentColor" opacity=".9"/><path d="M8 62c2-14 12-22 24-22s22 8 24 22z" fill="currentColor" opacity=".9"/></svg><span>AN</span></div><blockquote>"Coming from a non-IT degree I was nervous. The small batch and weekly 1:1s kept me on track, and the internship project is now the first thing on my resume."</blockquote><figcaption><b>Arjun Nair</b><span>Security Analyst, Kochi</span></figcaption></figure><figure class="story"><div class="ph" style="--c:#F87171"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="24" r="12" fill="currentColor" opacity=".9"/><path d="M8 62c2-14 12-22 24-22s22 8 24 22z" fill="currentColor" opacity=".9"/></svg><span>PS</span></div><blockquote>"The ISO 27001 and audit practice gave me real documents to show. I cleared CISA prep with confidence and moved into a GRC role."</blockquote><figcaption><b>Priya Sharma</b><span>GRC Associate, Pune</span></figcaption></figure><figure class="story"><div class="ph" style="--c:#A78BFA"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="24" r="12" fill="currentColor" opacity=".9"/><path d="M8 62c2-14 12-22 24-22s22 8 24 22z" fill="currentColor" opacity=".9"/></svg><span>KI</span></div><blockquote>"Wireshark, subnetting, firewalls, all hands-on. My trainer pushed me to fix my own lab mistakes, which is exactly what I do at work now."</blockquote><figcaption><b>Karthik Iyer</b><span>Network Security Engineer, Chennai</span></figcaption></figure><figure class="story"><div class="ph" style="--c:#22D3EE"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="24" r="12" fill="currentColor" opacity=".9"/><path d="M8 62c2-14 12-22 24-22s22 8 24 22z" fill="currentColor" opacity=".9"/></svg><span>DP</span></div><blockquote>"The ransomware war-room exercise was intense. When I faced a real incident at work in my second month, I already knew the playbook."</blockquote><figcaption><b>Divya Patnaik</b><span>Incident Response Analyst, Visakhapatnam</span></figcaption></figure><figure class="story"><div class="ph" style="--c:#39D98A"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="24" r="12" fill="currentColor" opacity=".9"/><path d="M8 62c2-14 12-22 24-22s22 8 24 22z" fill="currentColor" opacity=".9"/></svg><span>MF</span></div><blockquote>"GuardDuty and Sentinel labs gave me a head start. Placement support lined up three interviews and I chose the best fit."</blockquote><figcaption><b>Mohammed Faizan</b><span>Cloud Security Associate, Bengaluru</span></figcaption></figure><figure class="story"><div class="ph" style="--c:#3B82F6"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="24" r="12" fill="currentColor" opacity=".9"/><path d="M8 62c2-14 12-22 24-22s22 8 24 22z" fill="currentColor" opacity=".9"/></svg><span>AD</span></div><blockquote>"I passed CEH v13 on my first attempt. The practice labs made the exam questions feel familiar instead of scary."</blockquote><figcaption><b>Ananya Das</b><span>Ethical Hacker (CEH), Kolkata</span></figcaption></figure></div></div>
+  </div>
+
+  <!-- Gallery: photos from Yojo Solutions sessions, auto-slides left to right -->
+  <div class="sec" style="padding-top:0" id="gallery">
+    <div class="wrap sec-head"><span class="eyebrow">Life at Yojo Solutions</span><h2>Gallery</h2><p class="lead">Training sessions, industrial visits and hands-on classes at our Visakhapatnam centre.</p></div>
+    <div class="wrap">
+      <div class="gal" role="region" aria-roledescription="carousel" aria-label="Yojo Solutions gallery">
+        <div class="gal-track">
+          <figure class="gal-slide"><img src="assets/gallery/industrial-visit-vignan.jpg" alt="Vignan's Institute CSE (Cyber Security) students on an industrial visit to Yojo Solutions" decoding="async" width="1600" height="1066"><figcaption><b>Industrial Visit</b><span>Vignan's Institute, CSE (Cyber Security) students at Yojo Solutions</span></figcaption></figure>
+          <figure class="gal-slide"><img src="assets/gallery/awareness-session.jpg" alt="Cybersecurity awareness session in the Yojo classroom" decoding="async" width="1600" height="900"><figcaption><b>Cybersecurity Awareness Session</b><span>Why cybersecurity matters now: threats, careers and digital safety</span></figcaption></figure>
+          <figure class="gal-slide"><img src="assets/gallery/soc-training.jpg" alt="Trainer explaining a Security Operations Center dashboard to students" decoding="async" width="1600" height="900"><figcaption><b>SOC Training</b><span>Real-time monitoring, threat detection and incident response</span></figcaption></figure>
+          <figure class="gal-slide"><img src="assets/gallery/student-visit.jpg" alt="Group of students visiting the Yojo Solutions office" decoding="async" width="1600" height="762"><figcaption><b>Student Visit</b><span>Students exploring our office, labs and training spaces</span></figcaption></figure>
+          <figure class="gal-slide"><img src="assets/gallery/career-pathways.jpg" alt="Trainer presenting cybersecurity career paths to students" decoding="async" width="1600" height="900"><figcaption><b>Career Pathways Session</b><span>SOC analyst, penetration tester and GRC career guidance</span></figcaption></figure>
+        </div>
+        <button class="gal-nav prev" type="button" aria-label="Previous photo">&#8249;</button>
+        <button class="gal-nav next" type="button" aria-label="Next photo">&#8250;</button>
+        <div class="gal-dots" role="tablist" aria-label="Choose photo"></div>
+      </div>
+    </div>
+    <style>
+      .gal{position:relative;overflow:hidden;border-radius:18px;border:1px solid rgba(120,160,220,.16);aspect-ratio:16/7;min-height:280px;background:#0A1220}
+      .gal-track{display:flex;height:100%;transition:transform .8s cubic-bezier(.2,.8,.2,1)}
+      .gal-slide{position:relative;flex:0 0 100%;height:100%;margin:0}
+      .gal-slide img{width:100%;height:100%;object-fit:cover;display:block}
+      .gal-slide::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,18,32,.72) 0%,rgba(10,18,32,.15) 45%,rgba(10,18,32,.55) 100%)}
+      .gal-slide figcaption{position:absolute;z-index:1;left:0;right:0;top:9%;text-align:center;padding:0 1.2rem}
+      .gal-slide figcaption b{display:block;font:800 clamp(1.3rem,3.4vw,2.6rem)/1.1 var(--f-display);letter-spacing:.02em;text-transform:uppercase;color:#fff;text-shadow:0 2px 14px rgba(0,0,0,.55)}
+      .gal-slide figcaption span{display:block;margin-top:.55rem;font:500 clamp(.85rem,1.6vw,1.15rem)/1.35 var(--f-body);color:var(--green);text-shadow:0 1px 8px rgba(0,0,0,.6)}
+      .gal-nav{position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(10,18,32,.55);color:#fff;font-size:1.6rem;line-height:1;cursor:pointer}
+      .gal-nav:hover,.gal-nav:focus-visible{background:rgba(57,217,138,.25);border-color:var(--green)}
+      .gal-nav.prev{left:14px}.gal-nav.next{right:14px}
+      .gal-dots{position:absolute;z-index:2;left:0;right:0;bottom:16px;display:flex;justify-content:center;gap:8px}
+      .gal-dots button{width:10px;height:10px;border-radius:999px;border:0;padding:0;background:rgba(255,255,255,.55);cursor:pointer;transition:width .3s,background .3s}
+      .gal-dots button[aria-selected="true"]{width:28px;background:var(--green)}
+      @media (max-width:640px){.gal{aspect-ratio:4/3}.gal-nav{width:34px;height:34px;font-size:1.3rem}}
+      @media (prefers-reduced-motion:reduce){.gal-track{transition:none}}
+    </style>
+    <script>
+      (function () {
+        var g = document.querySelector('#gallery .gal'); if (!g) return;
+        var track = g.querySelector('.gal-track'), slides = g.querySelectorAll('.gal-slide'), dots = g.querySelector('.gal-dots');
+        var n = slides.length, i = 0, timer = null, reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+        for (var k = 0; k < n; k++) { var d = document.createElement('button'); d.type = 'button'; d.setAttribute('role', 'tab'); d.setAttribute('aria-label', 'Photo ' + (k + 1)); d.dataset.i = k; dots.appendChild(d); }
+        function show(x) { i = (x + n) % n; track.style.transform = 'translateX(' + (-i * 100) + '%)'; dots.querySelectorAll('button').forEach(function (b, j) { b.setAttribute('aria-selected', j === i ? 'true' : 'false'); }); slides.forEach(function (s, j) { s.setAttribute('aria-hidden', j === i ? 'false' : 'true'); }); }
+        function play() { stop(); if (!reduce) timer = setInterval(function () { show(i + 1); }, 4500); }
+        function stop() { if (timer) clearInterval(timer); timer = null; }
+        g.querySelector('.prev').onclick = function () { show(i - 1); play(); };
+        g.querySelector('.next').onclick = function () { show(i + 1); play(); };
+        dots.onclick = function (e) { if (e.target.dataset.i) { show(+e.target.dataset.i); play(); } };
+        g.addEventListener('mouseenter', stop); g.addEventListener('mouseleave', play);
+        g.addEventListener('focusin', stop); g.addEventListener('focusout', play);
+        var sx = null; g.addEventListener('touchstart', function (e) { sx = e.touches[0].clientX; stop(); }, { passive: true });
+        g.addEventListener('touchend', function (e) { if (sx !== null) { var dx = e.changedTouches[0].clientX - sx; if (Math.abs(dx) > 40) show(i + (dx < 0 ? 1 : -1)); } sx = null; play(); });
+        document.addEventListener('visibilitychange', function () { document.hidden ? stop() : play(); });
+        show(0); play();
+      })();
+    </script>
   </div>
 
   <div class="sec wrap" style="padding-top:0">
@@ -1251,15 +1328,15 @@ nav.main .dd-menu a:hover,nav.main .dd-menu a[aria-current="page"]{background:va
     </div>
   </div>
   <div class="sec wrap" style="padding-top:1rem">
-    <div class="sec-head"><span class="eyebrow">Job Hunter <span class="chip">Demo</span></span><h2 data-decrypt>Find openings that match you</h2><p class="lead">A preview of the Job Hunter we are building. This demo shows sample jobs from sample companies; it does not search real job sources yet.</p></div>
+    <div class="sec-head"><span class="eyebrow">Job Hunter <span class="chip" id="jhMode">Live + demo</span></span><h2 data-decrypt>Find openings that match you</h2><p class="lead">Upload your resume and we will find cybersecurity roles that fit your skills and experience, ranked by match. Your resume is read once to find your skills and is never stored.</p></div>
     <div class="jh">
       <div class="card drop" id="drop">
         <svg class="i" style="width:34px;height:34px;color:var(--green)"><use href="#i-upload"/></svg>
         <h3>Drop your resume here</h3>
-        <p class="lead" style="font-size:.9rem">PDF or DOCX, up to 5 MB. Demo: your file stays in your browser and is never uploaded or stored.</p>
+        <p class="lead" style="font-size:.9rem">PDF or DOCX, up to 5 MB. Read once to match roles, never stored.</p>
         <div style="display:flex;gap:.6rem;flex-wrap:wrap">
           <label class="btn btn-primary btn-sm" for="resume">Choose file</label>
-          <input type="file" id="resume" accept=".pdf,.doc,.docx" class="sr-only">
+          <input type="file" id="resume" accept=".pdf,.docx" class="sr-only">
           <button class="btn btn-sm" id="sampleResume">Use a sample resume</button>
         </div>
         <ul class="stages" id="stages">
@@ -1559,7 +1636,7 @@ const tcats=['All','Security','Infra','Data','Dev','Enterprise'];
 let tcur='All';
 function renderCourses(){
   $('#trackTabs').innerHTML=tcats.map(c=>`<button aria-pressed="${c===tcur}" data-tc="${c}">${c}</button>`).join('');
-  $('#courseGrid').innerHTML=TRACKS.filter(t=>tcur==='All'||t.cat===tcur).map((t,i)=>`<div class="card course tilt scan" id="course-${t.id}"><span class="glare"></span><div class="thumb"><span class="chip lvl ${t.hot?'a':''}">${t.lvl}</span><span class="chip lock">${use('i-bolt')} Free intro</span>${use(t.ic)}</div><h3>${t.name}</h3><div class="row"><span>${use('i-clock')} ${t.dur}</span><span>${use('i-term')} Hands-on labs</span><span>${use('i-book')} ${t.mods.length} modules</span></div><ul>${t.mods.map(m=>`<li>${m}</li>`).join('')}</ul><div class="prog" title="Sample progress"><i style="width:${[38,0,12,0,0,0,24,0][TRACKS.indexOf(t)]}%"></i></div><button class="btn btn-sm ${t.hot?'btn-primary':''}" data-open="auth">Start free lessons</button></div>`).join('');
+  $('#courseGrid').innerHTML=TRACKS.filter(t=>tcur==='All'||t.cat===tcur).map((t,i)=>`<div class="card course tilt scan" id="course-${t.id}"><span class="glare"></span><div class="thumb"><span class="chip lvl ${t.hot?'a':''}">${t.lvl}</span><span class="chip lock">${use('i-bolt')} Free labs</span>${use(t.ic)}</div><h3>${t.name}</h3><div class="row"><span>${use('i-clock')} ${t.dur}</span><span>${use('i-term')} Hands-on labs</span><span>${use('i-book')} ${t.mods.length} modules</span></div><ul>${t.mods.map(m=>`<li>${m}</li>`).join('')}</ul><div class="prog" title="Sample progress"><i style="width:${[38,0,12,0,0,0,24,0][TRACKS.indexOf(t)]}%"></i></div><button class="btn btn-sm ${t.hot?'btn-primary':''}" data-open="auth">Start free lessons</button></div>`).join('');
   bindDyn($('#courseGrid'));
 }
 $('#trackTabs').addEventListener('click',e=>{const b=e.target.closest('[data-tc]');if(!b)return;tcur=b.dataset.tc;renderCourses()});
@@ -1596,14 +1673,13 @@ renderBlog();
 /* ================= COURSE CATALOG (shared data: YojoCourses in trainer-data.js) ================= */
 // a signed-in student sees their own access state; everyone else sees the public listing
 const cxWho=()=>{try{const s=JSON.parse(localStorage.getItem('yojo_demo_shared_session'));return s&&s.email&&(s.role==='student'||!s.role)?s.email:''}catch(_){return ''}};
-const cxList=()=>{const e=cxWho();try{return e?YojoCourses.forStudent(e):YojoCourses.list()}catch(_){return null}};
+// LIVE: site-live.js loads the same course catalog API the Student Academy uses and sets YojoLiveCourses / YojoSiteBuy
+const cxList=()=>{if(window.YojoLiveCourses)return window.YojoLiveCourses;const e=cxWho();try{return e?YojoCourses.forStudent(e):YojoCourses.list()}catch(_){return null}};
 const cxLms=c=>'academy.html#/courses/'+encodeURIComponent(c.slug);
-const cxActs=(c,inDetail)=>{const who=cxWho(),view={label:'View Course',href:'#course/'+encodeURIComponent(c.slug)};
+const cxActs=(c,inDetail)=>{if(window.YojoSiteBuy)return YojoSiteBuy.acts(c,inDetail);const who=cxWho(),view={label:'View Course',href:'#course/'+encodeURIComponent(c.slug)};
   if(c.state==='enrolled')return [{label:c.done?'Continue Learning':'Start Learning',href:cxLms(c),cls:'pri'}].concat(inDetail?[]:[view]);
-  if(c.access==='free')return inDetail?[{label:'Start Learning',href:who?cxLms(c):'login.html',cls:'pri'}]:[{label:'Explore Free Course',href:view.href,cls:'pri'}];
   return inDetail?[{label:'Enroll Now',href:'#contact',cls:'pri'},{label:'View Plans',href:'#plans',cls:'amb'}]:[view,{label:'View Plans',href:'#plans',cls:'amb'}]};
-const cxAccess=c=>c.access==='free'?'Free course. Create a free account and every published lesson opens in your Student LMS.'
-  :'Part of the paid Career programme. The price is given on request: talk to a counsellor. Enrolment is per course: full lessons, labs and assessments open once you join a batch that runs this course.'+(c.modules.some(m=>m.lessons.some(l=>l.preview))?' Preview lessons are open to every signed-in student.':'');
+const cxAccess=c=>window.YojoSiteBuy?YojoSiteBuy.access(c):'Part of the paid Career programme. The price is given on request: talk to a counsellor. Enrolment is per course: full lessons, labs and assessments open once you join a batch that runs this course.'+' For a course demo, contact Yojo.';
 const cxOpts=extra=>Object.assign({href:c=>'#course/'+encodeURIComponent(c.slug),actions:cxActs},extra);
 function cxErr(el){el.innerHTML='<div class="cx-empty cx-err" role="alert">Courses could not be loaded. Refresh the page to try again.</div>'}
 function renderCxHome(){const el=$('#cxHome');if(!el)return;const l=cxList();if(!l)return cxErr(el);
@@ -1614,6 +1690,8 @@ function renderCxDetail(slug){const el=$('#cxDetail'),l=cxList();if(!l)return cx
   el.innerHTML=CourseUI.detail(c,cxOpts({crumbs:[['Home','#home'],['Courses','#courses'],[c.title]],back:['All courses','#courses'],access:cxAccess,related:CourseUI.related(c,l)}));
   document.title=c.title+' · Yojo Cyber Academy'}
 renderCxHome();
+// site-live.js calls this once the live course catalog has loaded (cur and cxSlug are the router's, below)
+window.YojoCxRedraw=()=>{renderCxHome();if(cur==='courses')renderCxAll();if(cur==='course')renderCxDetail(cxSlug)};
 
 /* ================= ROUTER + transitions ================= */
 const PAGES=['home','training','mentorship','internships','placements','ctf','contact','courses','course','program'];let cxSlug='',pgSlug='';
@@ -1804,21 +1882,62 @@ function drawMap(){
 }
 
 /* ================= Job Hunter ================= */
-const JOBS=[['SOC Analyst L1','Sample Co. A','Hyderabad · 2 days ago','92%'],['Junior Penetration Tester','Sample Co. B','Bengaluru · 1 day ago','87%'],['Security Operations Trainee','Sample Co. C','Visakhapatnam · 4 days ago','81%'],['Cloud Security Associate','Locked','Locked','—'],['GRC Analyst','Locked','Locked','—'],['Threat Intel Intern','Locked','Locked','—']];
-function runHunt(name){
-  const st=$$('#stages li');st.forEach(l=>{l.className='';l.querySelector('b').textContent='WAITING'});
-  $('#jhState').textContent='Scanning: '+name;$('#jhState').className='chip a';$('#jobs').innerHTML='<div class="empty">Matching against sample jobs (demo)…</div>';
-  st.forEach((l,i)=>{setTimeout(()=>{l.className='run';l.querySelector('b').textContent='RUNNING'},i*800+50);setTimeout(()=>{l.className='done';l.querySelector('b').textContent='DONE'},i*800+780)});
-  setTimeout(()=>{
-    $('#jhState').textContent='Demo: sample jobs';$('#jhState').className='chip g';
-    $('#jobs').innerHTML=JOBS.map((j,i)=>`<div class="job ${i>2?'locked':''}"><b>${j[0]}</b><span class="match">${j[3]}</span><span>${j[1]} · ${j[2]}</span></div>`).join('')+`<div class="unlock"><span><b>These are sample results.</b><br><span class="note">Real job matching is not live yet. Sign up free to start learning in the meantime.</span></span><button class="btn btn-amber btn-sm" data-open="auth">Sign up free</button></div>`;
-  },3300);
+/* Owner, 14 Nov: the resume goes to our backend (POST /public/job-matches), which reads it, finds the skills and
+   fetches matching roles (live from Adzuna while the test budget lasts, otherwise demo roles). Visitors see three roles;
+   the rest are blurred behind "See more", which opens sign-up. Signed-in students see every role. */
+const JH_API=()=> (window.YojoAPI&&window.YojoAPI.base)||'/api/v1';
+const jhEsc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let jhSigned=null;
+async function jhSignedIn(){ if(jhSigned!==null) return jhSigned; try{ const r=await fetch(JH_API()+'/me',{credentials:'include'}); jhSigned=r.ok && (await r.json()).role==='student'; }catch{ jhSigned=false } return jhSigned; }
+function jhAgo(iso){ if(!iso) return ''; const d=Math.max(0,Math.round((Date.now()-Date.parse(iso))/864e5)); return d===0?'today':d===1?'1 day ago':d+' days ago'; }
+function jhCard(j){
+  return `<div class="job"><b>${jhEsc(j.title)}</b><span class="match">${j.match}%</span>
+    <span>${jhEsc(j.company)} · ${jhEsc(j.location)}${j.posted?' · '+jhAgo(j.posted):''}${j.salary?' · '+jhEsc(j.salary):''}${j.url?` · <a class="post" href="${jhEsc(j.url)}" target="_blank" rel="noopener nofollow">View posting ↗</a>`:''}</span>
+    ${j.matched&&j.matched.length?`<span class="tags">${j.matched.map(m=>`<i>${jhEsc(m)}</i>`).join('')}</span>`:''}</div>`;
 }
-$('#resume').addEventListener('change',e=>{const f=e.target.files[0];if(f)runHunt(f.name)});
-$('#sampleResume').addEventListener('click',()=>runHunt('sample_resume.pdf'));
+function jhStage(i,state){ const l=$$('#stages li')[i]; if(!l) return; l.className=state; l.querySelector('b').textContent=state==='run'?'RUNNING':state==='done'?'DONE':state==='fail'?'FAILED':'WAITING'; }
+async function runHunt(file){
+  if(!file) return;
+  $$('#stages li').forEach((l,i)=>jhStage(i,''));
+  if(file.size>5*1024*1024){ $('#jhState').textContent='File too large'; $('#jhState').className='chip r'; $('#jobs').innerHTML='<div class="empty">The file is larger than 5 MB. Upload a smaller PDF or DOCX.</div>'; return; }
+  $('#jhState').textContent='Scanning: '+file.name; $('#jhState').className='chip a';
+  $('#jobs').innerHTML='<div class="empty">Reading your resume and searching for roles…</div>';
+  jhStage(0,'run'); const t1=setTimeout(()=>{jhStage(0,'done');jhStage(1,'run')},700), t2=setTimeout(()=>{jhStage(1,'done');jhStage(2,'run')},1500);
+  const fd=new FormData(); fd.append('resume',file,file.name);
+  let r;
+  try{
+    const res=await fetch(JH_API()+'/public/job-matches',{method:'POST',body:fd,credentials:'include'});
+    r=await res.json().catch(()=>({}));
+    if(!res.ok) throw new Error(r.message||'The Job Hunter could not read that file.');
+  }catch(e){
+    clearTimeout(t1);clearTimeout(t2); [0,1,2,3].forEach(i=>jhStage(i,i===0?'fail':''));
+    $('#jhState').textContent='Could not scan'; $('#jhState').className='chip r';
+    $('#jobs').innerHTML=`<div class="empty">${jhEsc(e.message==='Failed to fetch'?'The Job Hunter service is not reachable right now. Please try again in a moment.':e.message)}</div>`; return;
+  }
+  clearTimeout(t1);clearTimeout(t2); jhStage(0,'done');jhStage(1,'done');jhStage(2,'done');jhStage(3,'run');
+  const signed=await jhSignedIn();
+  setTimeout(()=>{
+    jhStage(3,'done');
+    const live=r.source==='live';
+    $('#jhState').textContent=live?'Live openings':'Demo: sample roles'; $('#jhState').className='chip '+(live?'g':'a');
+    $('#jhMode').textContent=live?'Live':'Demo';
+    const roles=r.roles||[], shown=signed?roles:roles.slice(0,3), rest=signed?[]:roles.slice(3);
+    const prof=`<div class="jhprof"><span>Best fit: <b style="color:var(--text)">${jhEsc(r.searchedFor)}</b> · ${jhEsc(r.level)}${r.experienceYears!=null?' ('+r.experienceYears+' yrs)':''}</span>${(r.skills||[]).slice(0,8).map(k=>`<i>${jhEsc(k)}</i>`).join('')}</div>`;
+    $('#jobs').innerHTML=prof+(roles.length?shown.map(jhCard).join(''):'<div class="empty">No matching roles found. Add your skills and tools to your resume and try again.</div>')+
+      (rest.length?`<div class="lockwrap">${rest.slice(0,4).map(j=>jhCard(j).replace('class="job"','class="job locked" aria-hidden="true"')).join('')}
+        <div class="seemore"><b>${rest.length} more matching role${rest.length>1?'s':''}</b><p>Create your free account to see every role and apply.</p><button class="btn btn-primary btn-sm" id="jhMore" type="button">See more</button></div></div>`:'')+
+      `<p class="note" style="font-size:.75rem;color:var(--dim);margin:.2rem 0 0">${jhEsc(r.sourceNote)}</p>`;
+    const more=$('#jhMore'); if(more) more.addEventListener('click',()=>openAuth('Sign up to see all your matching roles','signup'));
+  },500);
+}
+$('#resume').addEventListener('change',e=>{const f=e.target.files[0];if(f)runHunt(f);e.target.value=''});
+$('#sampleResume').addEventListener('click',()=>runHunt(new File([`Riya Sharma, cybersecurity student, B.Tech CSE (final year), Visakhapatnam.
+Skills: SIEM (Splunk, Wazuh), SOC alert triage, incident response, network security, Wireshark, Nmap, Linux, Python scripting, MITRE ATT&CK.
+Projects: home-lab SIEM with Wazuh; phishing incident playbook; vulnerability scanning with OpenVAS.
+Certifications: CompTIA Security+ (in progress). Internship: 6 months SOC intern at a managed security provider.`],'sample_resume.txt',{type:'text/plain'})));
 const drop=$('#drop');['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over')}));
 ['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('over')}));
-drop.addEventListener('drop',e=>{const f=e.dataTransfer.files[0];if(f)runHunt(f.name)});
+drop.addEventListener('drop',e=>{const f=e.dataTransfer.files[0];if(f)runHunt(f)});
 
 /* ================= CTF ================= */
 function renderBoard(){
@@ -1933,7 +2052,7 @@ $('#botBtn').addEventListener('click',()=>{chat.hidden=!chat.hidden;$('#botBtn')
 $('#chatX').addEventListener('click',()=>{chat.hidden=true});
 function reply(q){q=q.toLowerCase();
   if(/track|suit|which|course/.test(q))return 'If you like breaking things, try <b>Offensive</b>. If you like investigating, <b>Defensive (SOC)</b>. If you like process and policy, <b>GRC</b>. The free 18-question quiz after sign-up places you.';
-  if(/free|price|cost|fee/.test(q))return 'The free plan lets you <b>start a free lab</b> right away, with streaks and intro lessons. No card needed. Full programme pricing is shared by a counsellor.';
+  if(/free|price|cost|fee/.test(q))return 'The free plan lets you <b>start a free lab</b> right away, with XP and streaks. No card needed. Courses are paid; a counsellor shares pricing and arranges a course demo.';
   if(/ctf|flag|hack/.test(q))return '<b>Yojo Winter CTF</b> is live now: 24 h, teams of 1-4. You can try four warm-up flags on the CTF page without an account.';
   if(/place|job|hire/.test(q))return 'Learners who complete the programme get resume reviews, mock interviews and referrals until placed. Try <b>Job Hunter</b> on the Placements page.';
   if(/human|call|talk|counsel/.test(q))return 'Call +91-9800049797 or email info@yojosolutions.com. You can also book free counselling on the Contact page.';

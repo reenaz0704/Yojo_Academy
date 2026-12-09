@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 const bool = z.enum(['true', 'false', '1', '0']).transform((v) => v === 'true' || v === '1');
 const int = (def: number) => z.coerce.number().int().positive().default(def);
+/** Unset and empty both mean "not configured" (an empty line in .env must not fail validation). */
+const optional = <T extends z.ZodTypeAny>(t: T) => z.preprocess((v) => (v === '' ? undefined : v), t.optional());
 
 /**
  * Every environment variable the backend reads. The process refuses to start when one is missing or malformed
@@ -28,9 +30,21 @@ export const configSchema = z
     SESSION_COOKIE_SECURE: bool.default('true'),
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(1),
     SWAGGER_ENABLED: bool.default('false'),
-    MAIL_DRIVER: z.enum(['dev', 'disabled']).default('dev'),
+    MAIL_DRIVER: z.enum(['dev', 'disabled', 'zeptomail']).default('dev'),
+    // Zoho ZeptoMail send-mail token (the part after "Zoho-enczapikey"); URL depends on the account's data centre.
+    ZEPTOMAIL_TOKEN: optional(z.string().min(20)),
+    ZEPTOMAIL_API_URL: z.string().url().default('https://api.zeptomail.in/v1.1/email'),
     MAIL_FROM: z.string().default('Yojo Cyber Academy <no-reply@example.invalid>'),
     DEV_MAIL_DIR: z.string().default('.dev-mail'),
+    // Job Hunter (website Placements page): Adzuna jobs API. Both unset = demo roles only. The call budget caps live
+    // calls (the owner's test key allows 25); once it is used up the Job Hunter answers with demo roles.
+    ADZUNA_APP_ID: z.string().optional(),
+    ADZUNA_APP_KEY: z.string().optional(),
+    ADZUNA_COUNTRY: z
+      .string()
+      .regex(/^[a-z]{2}$/)
+      .default('in'),
+    JOB_API_CALL_LIMIT: z.coerce.number().int().min(0).default(25),
     GOOGLE_CLIENT_ID: z.string().optional(),
     // Team inbox that gets a short alert (reference and form only) for each new website enquiry. Unset = no alert.
     ENQUIRY_NOTIFY_EMAIL: z.string().email().optional(),
@@ -38,14 +52,55 @@ export const configSchema = z
     // as unavailable (no fake labs). Requests are signed with MISSION_SERVICE_SECRET (same value in mission-api).
     LAB_PROVIDER_URL: z.preprocess((v) => (v === '' ? undefined : v), z.string().url().optional()),
     MISSION_SERVICE_SECRET: z.preprocess((v) => (v === '' ? undefined : v), z.string().min(32).optional()),
+    // Payment gateway (spec chapter 13). none = online checkout is switched off (pages say so, nothing is charged);
+    // razorpay = live or Razorpay test keys; test = the local test gateway (no money moves; refused in production).
+    PAYMENT_PROVIDER: z.enum(['none', 'razorpay', 'test']).default('none'),
+    RAZORPAY_KEY_ID: optional(z.string().regex(/^rzp_(test|live)_\w+$/, 'must look like rzp_test_… or rzp_live_…')),
+    RAZORPAY_KEY_SECRET: optional(z.string().min(16)),
+    RAZORPAY_WEBHOOK_SECRET: optional(z.string().min(16)),
+    // HMAC key the local test gateway signs its webhooks with (any random string of 32+ characters).
+    PAYMENT_TEST_SECRET: optional(z.string().min(32)),
+    // OD-12: false (default) = an admin approves each verified payment before course access; true = automatic.
+    PAYMENT_AUTO_APPROVE: bool.default('false'),
+    // Unpaid orders expire after this many minutes (spec 13.6: 24 h).
+    PAYMENT_ORDER_TTL_MIN: int(24 * 60),
+    // Shown on the checkout and receipt pages for payment questions. Unset = no address is shown.
+    PAYMENT_SUPPORT_EMAIL: optional(z.string().email()),
     CORS_DISABLED: bool.default('true'),
+    // Extra browser origins allowed to call the API with credentials (comma list), e.g.
+    // https://yojoacademy.com,https://www.yojoacademy.com. PUBLIC_APP_URL is always allowed.
+    CORS_ALLOWED_ORIGINS: z.string().default(''),
+    // Where uploaded course files are kept (a persistent volume in production).
+    STORAGE_LOCAL_DIR: optional(z.string()),
     SESSION_IDLE_STUDENT_MIN: int(7 * 24 * 60),
     SESSION_ABSOLUTE_STUDENT_MIN: int(30 * 24 * 60),
     SESSION_IDLE_STAFF_MIN: int(30),
     SESSION_ABSOLUTE_STAFF_MIN: int(12 * 60),
   })
   .superRefine((c, ctx) => {
+    if (c.PAYMENT_PROVIDER === 'razorpay')
+      for (const k of ['RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'RAZORPAY_WEBHOOK_SECRET'] as const)
+        if (!c[k]) ctx.addIssue({ code: 'custom', path: [k], message: 'required when PAYMENT_PROVIDER=razorpay' });
+    if (c.PAYMENT_PROVIDER === 'test') {
+      if (!c.PAYMENT_TEST_SECRET)
+        ctx.addIssue({ code: 'custom', path: ['PAYMENT_TEST_SECRET'], message: 'required when PAYMENT_PROVIDER=test' });
+      if (c.NODE_ENV === 'production' || c.APP_ENV === 'production' || c.APP_ENV === 'staging')
+        ctx.addIssue({
+          code: 'custom',
+          path: ['PAYMENT_PROVIDER'],
+          message: 'the test gateway is only for local development and tests',
+        });
+    }
+    if (c.MAIL_DRIVER === 'zeptomail' && !c.ZEPTOMAIL_TOKEN)
+      ctx.addIssue({ code: 'custom', path: ['ZEPTOMAIL_TOKEN'], message: 'required when MAIL_DRIVER=zeptomail' });
+    for (const o of c.CORS_ALLOWED_ORIGINS.split(',')
+      .map((x) => x.trim())
+      .filter(Boolean))
+      if (!/^https?:\/\/[a-z0-9.-]+(:\d{1,5})?$/i.test(o))
+        ctx.addIssue({ code: 'custom', path: ['CORS_ALLOWED_ORIGINS'], message: 'each entry must be a bare origin' });
     if (c.NODE_ENV === 'production') {
+      if (!c.PUBLIC_APP_URL.startsWith('https://'))
+        ctx.addIssue({ code: 'custom', path: ['PUBLIC_APP_URL'], message: 'must be https in production' });
       if (c.MAIL_DRIVER === 'dev')
         ctx.addIssue({
           code: 'custom',

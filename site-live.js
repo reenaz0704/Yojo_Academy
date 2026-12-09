@@ -136,8 +136,107 @@
       });
     }, function () {});
     content('faq', faq); content('testimonial', testimonials); content('mentor', mentors); content('post', posts);
+    liveCourses();
   }
-  function notice(text) {
+
+  /* ---------- Training / Courses: the same course catalog API as the Student Academy ----------
+     Published courses and prices come from GET /courses; a signed-in student also gets their own state from
+     /student/courses. Buy Now (signed-in student) opens the shared checkout (checkout.html); Enroll Now (visitor)
+     registers first and then continues to the same checkout, with the course kept. */
+  var checkoutCfg = { enabled: false }, signedIn = false;
+  var inr = function (p) { return '₹' + (p / 100).toLocaleString('en-IN', { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 }); };
+  function uiCourse(c, mine) {
+    var lessons = (c.modules || []).reduce(function (a, m) { return a.concat(m.lessons || []); }, []);
+    var s = mine || {}, done = lessons.filter(function (l) { return l.done; }).length;
+    return Object.assign({}, c, {
+      desc: c.summary || '', overview: c.overview || c.summary || '', image: c.imageUrl || '', addedAt: c.publishedAt ? Date.parse(c.publishedAt) : 0,
+      format: c.format || [], outcomes: c.outcomes || [], labs: c.labs || [], prerequisites: c.prerequisites || '', audience: c.audience || '',
+      certificate: c.certificate && c.certificate.name ? c.certificate.name : c.certificate || '',
+      faqs: (c.faqs || []).map(function (f) { return { q: f.question, a: f.answer, src: 'owner' }; }),
+      modules: (s.modules || c.modules || []).map(function (m) { return { title: m.title, lessons: (m.lessons || []).map(function (l) { return Object.assign({ done: false }, l); }) }; }),
+      access: 'paid', // no free courses (owner, 6 Nov)
+      state: s.state === 'enrolled' ? 'enrolled' : 'locked', pendingReason: s.pendingReason || null, purchase: s.purchase || null,
+      done: done, lessonCount: lessons.length, moduleCount: (c.modules || []).length, pct: lessons.length ? Math.round(100 * done / lessons.length) : 0, enrolled: 0,
+    });
+  }
+  function liveCourses() {
+    var all = [];
+    var page = function (cursor) {
+      return api.get('/courses?limit=50' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '')).then(function (r) {
+        all = all.concat(r.items); return r.nextCursor && all.length < 200 ? page(r.nextCursor) : all;
+      });
+    };
+    var student = api.get('/me').then(function (me) { return me.role === 'student'; }, function () { return false; });
+    Promise.all([page(), student, api.get('/checkout/config').catch(function () { return { enabled: false }; })]).then(function (x) {
+      checkoutCfg = x[2]; signedIn = x[1];
+      return Promise.all(x[0].map(function (c) {
+        var pub = api.get('/courses/' + encodeURIComponent(c.slug));
+        var mine = x[1] ? api.get('/student/courses/' + encodeURIComponent(c.slug)).catch(function () { return null; }) : Promise.resolve(null);
+        return Promise.all([pub, mine]).then(function (y) { return uiCourse(y[0], y[1]); });
+      }));
+    }).then(function (list) {
+      window.YojoSiteBuy = { acts: acts, access: access };
+      window.YojoLiveCourses = list;
+      redraw();
+    }, function () { /* keep the built-in listing; the cards still link to the course pages */ });
+  }
+  function redraw() {
+    try { if (window.YojoCxRedraw) window.YojoCxRedraw(); } catch (e) {}
+  }
+  var held = function (p) { return p && ['paid', 'refund_pending', 'partially_refunded'].indexOf(p.status) >= 0 && p.approval !== 'rejected'; };
+  // Signed-in student: Buy Now goes straight to checkout. Visitor: Enroll Now registers first, then lands on checkout
+  // for the same course (login.html honours ?next=checkout.html?course=…, and checkout re-checks everything).
+  var enrolHref = function (c) {
+    return 'login.html?mode=signup&next=' + encodeURIComponent('checkout.html?course=' + c.slug + '&from=site');
+  };
+  function acts(c, inDetail) {
+    var view = { label: 'View Course', href: '#course/' + encodeURIComponent(c.slug) }, lms = 'academy.html#/courses/' + encodeURIComponent(c.slug), p = c.purchase;
+    var out = inDetail ? [] : [view];
+    if (c.state === 'enrolled') return [{ label: 'Continue Learning', href: lms, cls: 'pri' }].concat(out);
+    if (held(p)) return out.concat([{ label: p.approval === 'awaiting_approval' ? 'Paid · awaiting approval' : 'Purchased · view order', href: 'checkout.html?order=' + p.orderId + '&from=site', cls: 'amb' }]);
+    if (p && p.status === 'processing') return out.concat([{ label: 'Payment pending', href: 'checkout.html?order=' + p.orderId + '&from=site', cls: 'amb' }]);
+    // Every paid course offers the purchase path; checkout shows the server price (or says it is not published yet).
+    if (!checkoutCfg.enabled || c.pendingReason === 'batch_assignment' || c.pendingReason === 'approval') return out;
+    return out.concat([signedIn
+      ? { label: p && ['created', 'pending', 'failed'].indexOf(p.status) >= 0 ? 'Complete payment' : 'Buy Now', href: 'checkout.html?course=' + encodeURIComponent(c.slug) + '&from=site', cls: 'pri' }
+      : { label: 'Enroll Now', href: enrolHref(c), cls: 'pri' }]);
+  }
+  function access(c) {
+    if (c.state === 'enrolled') return 'You are enrolled in a batch that runs this course: every lesson is open in your Student Academy.';
+    if (!checkoutCfg.enabled) return 'Online purchase is not switched on yet.';
+    return (c.pricePaise ? 'Price: <b>' + inr(c.pricePaise) + '</b>. ' : 'The price for this course is not published yet; checkout shows it once it is. ') + (signedIn ? '<b>Buy Now</b> to pay securely online. ' : '<b>Enroll Now</b> to create your free account; you then go straight to secure checkout for this course. ') +
+      'Enrolment is per course: full lessons, labs and assessments open once ' + (checkoutCfg.approval === 'manual' ? 'an admin approves your verified payment and ' : '') + 'you join a batch that runs this course.' +
+      ' For a course demo, contact Yojo.';
+  }
+  // Backup for the return trip: some sign-up steps rewrite the address bar, sessionStorage keeps the course.
+  // Owner, 13 Nov: a visitor who picks a course first sees a sign-up pop-up. Sign-up (details, path quiz, team) then
+  // opens the Academy on that course; they can buy it there.
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest('a[href^="login.html?mode=signup&next="]'); if (!a) return;
+    if (a.closest('#cxSignup')) return; // the pop-up's own Sign up button goes straight on
+    var next = decodeURIComponent(a.getAttribute('href').split('&next=')[1]);
+    try { sessionStorage.setItem('yojo_checkout_next', next); } catch (x) {}
+    if (e.button || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    var slug = (next.match(/course=([a-z0-9-]+)/) || [])[1], hit = (window.YojoLiveCourses || []).filter(function (c) { return c.slug === slug; })[0];
+    e.preventDefault(); signupPopup(a.getAttribute('href'), next, hit ? hit.title : '');
+  });
+  function signupPopup(href, next, title) {
+    var old = document.getElementById('cxSignup'); if (old) old.remove();
+    var ov = document.createElement('div'); ov.id = 'cxSignup'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-labelledby', 'cxSuT');
+    ov.style.cssText = 'position:fixed;inset:0;z-index:400;background:rgba(3,8,18,.72);display:grid;place-items:center;padding:1rem';
+    ov.innerHTML = '<div style="width:min(440px,100%);background:#0B1830;border:1px solid rgba(57,217,138,.45);border-radius:16px;padding:1.5rem;color:#E6EDF7;box-shadow:0 30px 80px rgba(0,0,0,.55)">' +
+      '<h2 id="cxSuT" style="margin:0 0 .4rem;font-size:1.3rem">Create your free account</h2>' +
+      '<p style="margin:0 0 1rem;color:#9FB0C8;line-height:1.5">Sign up to view ' + (title ? '<b style="color:#E6EDF7">' + esc(title) + '</b>' : 'this course') + ' in your Student Academy. It takes about two minutes: your details, a short path quiz and your team. Then the Academy opens on this course, where you can buy it.</p>' +
+      '<div style="display:grid;gap:.6rem"><a class="btn btn-primary" style="text-align:center" href="' + esc(href) + '">Sign up</a>' +
+      '<a class="btn" style="text-align:center" href="login.html?next=' + encodeURIComponent(next) + '">I already have an account</a>' +
+      '<button type="button" class="btn btn-ghost" data-x>Not now</button></div></div>';
+    document.body.appendChild(ov);
+    var close = function () { ov.remove(); document.removeEventListener('keydown', key); };
+    var key = function (ev) { if (ev.key === 'Escape') close(); };
+    ov.addEventListener('click', function (ev) { if (ev.target === ov || ev.target.closest('[data-x]')) close(); });
+    document.addEventListener('keydown', key);
+    var f = ov.querySelector('a'); if (f) f.focus();
+  }  function notice(text) {
     var n = document.createElement('div');
     n.setAttribute('role', 'status');
     n.style.cssText = 'position:fixed;left:50%;bottom:1.5rem;transform:translateX(-50%);z-index:300;max-width:min(92vw,520px);background:#0B1830;border:1px solid #39D98A;color:#E6EDF7;padding:.9rem 1.1rem;border-radius:12px;box-shadow:0 20px 50px rgba(0,0,0,.5)';

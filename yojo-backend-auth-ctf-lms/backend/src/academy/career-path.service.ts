@@ -93,8 +93,9 @@ export class CareerPathService {
       tracks: TRACKS,
       rules: {
         questions: CAREER_QUESTIONS.length,
-        scoring: 'Each answer counts for one track. Percentage = answers for that track ÷ 15 × 100, rounded.',
-        tie: 'On a tie the suggestion follows Defensive, Offensive, GRC and the tie is shown, so you can pick.',
+        scoring:
+          '9 core questions (3 offensive, 3 defensive, 3 GRC settings); each answer counts for one track. Percentage = answers for that track ÷ 9 × 100, rounded.',
+        tie: 'The last question is a reasoning breaker: on a tie its answer decides. If it cannot, the order Defensive, Offensive, GRC applies and the tie is shown, so you can pick.',
         retakeDays: CAREER_RETAKE_DAYS,
         optional: 'The quiz only suggests a track. You choose your path, and you can change it later.',
       },
