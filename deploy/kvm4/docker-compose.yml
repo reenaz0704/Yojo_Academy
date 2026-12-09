@@ -27,7 +27,8 @@ services:
       - --certificatesresolvers.le.acme.dnschallenge.delaybeforecheck=30
       - --api.dashboard=false
       - --log.level=WARN
-    env_file: [.env]   # DNS provider API credentials (e.g. CF_DNS_API_TOKEN) are read from here
+    environment:
+      HOSTINGER_API_TOKEN: ${HOSTINGER_API_TOKEN:?}   # DNS-01 for the *.labs certificate; only Traefik gets it
     ports: ["80:80", "443:443"]
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
