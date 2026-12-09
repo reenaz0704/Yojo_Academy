@@ -1,0 +1,933 @@
+[
+  {
+    "code": "C-SOC",
+    "slug": "soc-analyst",
+    "title": "SOC Analyst (Blue Team)",
+    "summary": "Monitor, detect and respond like a real SOC analyst.",
+    "overview": "Monitor, detect and respond like a real SOC analyst.",
+    "category": "Defensive Security and SOC",
+    "level": "Intermediate",
+    "duration": "12 weeks",
+    "format": [
+      "Instructor-led",
+      "Lab-based"
+    ],
+    "featured": true,
+    "outcomes": [
+      "Triage alerts in a SIEM",
+      "Write detection rules",
+      "Build an incident timeline"
+    ],
+    "prerequisites": "",
+    "audience": "",
+    "labs": [
+      "Wazuh/Splunk SIEM deployment",
+      "Real-time alert triage simulation",
+      "Forensic timeline with Autopsy and Volatility",
+      "Ransomware IR war room"
+    ],
+    "certificate": "Yojo completion certificate",
+    "imageUrl": "assets/courses/soc-analyst.jpg"
+  },
+  {
+    "code": "C-FND",
+    "slug": "cyber-foundations",
+    "title": "Cyber Foundations",
+    "summary": "Networks, Linux and the security mindset.",
+    "overview": "Networks, Linux and the security mindset. The starting point for every Yojo path.",
+    "category": "Cybersecurity Fundamentals",
+    "level": "Beginner",
+    "duration": "8 weeks",
+    "format": [
+      "Instructor-led",
+      "Self-paced"
+    ],
+    "featured": true,
+    "outcomes": [
+      "Explain how networks work",
+      "Use Linux safely"
+    ],
+    "prerequisites": "None",
+    "audience": "Beginners starting in cybersecurity.",
+    "labs": [],
+    "certificate": null,
+    "imageUrl": "assets/courses/cyber-foundations.jpg"
+  },
+  {
+    "code": "C-OPS",
+    "slug": "offensive-ops",
+    "title": "Offensive Ops",
+    "summary": "",
+    "overview": "",
+    "category": "Offensive Security and Ethical Hacking",
+    "level": "Advanced",
+    "duration": "12 weeks",
+    "format": [
+      "Instructor-led"
+    ],
+    "featured": false,
+    "outcomes": [],
+    "prerequisites": "",
+    "audience": "",
+    "labs": [],
+    "certificate": "Yojo completion certificate",
+    "imageUrl": "assets/courses/offensive-ops.jpg"
+  },
+  {
+    "code": "C-CEH",
+    "slug": "ceh-v13",
+    "title": "CEH v13 (Certified Ethical Hacker)",
+    "summary": "Ethical hacking training on the CEH v13 track with hands-on labs.",
+    "overview": "Ethical hacking training on the CEH v13 track with hands-on labs.",
+    "category": "Offensive Security and Ethical Hacking",
+    "level": "",
+    "duration": "",
+    "format": [
+      "Instructor-led"
+    ],
+    "featured": true,
+    "outcomes": [],
+    "prerequisites": "",
+    "audience": "",
+    "labs": [
+      "Personal lab setup (VirtualBox/VMware)",
+      "Nmap port scanning and service detection",
+      "OWASP exploitation on DVWA and Juice Shop",
+      "Password auditing with Hashcat and John"
+    ],
+    "certificate": "Yojo completion certificate",
+    "imageUrl": "assets/courses/ceh-v13.jpg"
+  },
+  {
+    "code": "C-VAPT",
+    "slug": "vapt",
+    "title": "VAPT (Vulnerability Assessment and Penetration Testing)",
+    "summary": "Find, exploit and report vulnerabilities across networks, web apps and APIs.",
+    "overview": "Find, exploit and report vulnerabilities across networks, web apps and APIs.",
+    "category": "Offensive Security and Ethical Hacking",
+    "level": "",
+    "duration": "",
+    "format": [
+      "Instructor-led"
+    ],
+    "featured": true,
+    "outcomes": [],
+    "prerequisites": "",
+    "audience": "",
+    "labs": [
+      "Enterprise network pentest project",
+      "REST and GraphQL API pentest",
+      "Active Directory attack and defense (BloodHound)",
+      "Final VAPT report with CVSS v3.1"
+    ],
+    "certificate": "Yojo completion certificate",
+    "imageUrl": "assets/courses/vapt.jpg"
+  },
+  {
+    "code": "C-IR",
+    "slug": "incident-response",
+    "title": "Incident Response",
+    "summary": "Detect, contain and recover from security incidents.",
+    "overview": "Detect, contain and recover from security incidents.",
+    "category": "Digital Forensics and Incident Response",
+    "level": "",
+    "duration": "",
+    "format": [
+      "Instructor-led"
+    ],
+    "featured": false,
+    "outcomes": [],
+    "prerequisites": "",
+    "audience": "",
+    "labs": [],
+    "certificate": "Yojo completion certificate",
+    "imageUrl": "assets/courses/incident-response.jpg"
+  },
+  {
+    "code": "C-SIEM",
+    "slug": "siem",
+    "title": "SIEM",
+    "summary": "Collect, correlate and act on security logs with a SIEM.",
+    "overview": "Collect, correlate and act on security logs with a SIEM.",
+    "category": "Defensive Security and SOC",
+    "level": "",
+    "duration": "",
+    "format": [
+      "Instructor-led"
+    ],
+    "featured": false,
+    "outcomes": [],
+    "prerequisites": "",
+    "audience": "",
+    "labs": [],
+    "certificate": "Yojo completion certificate",
+    "imageUrl": "assets/courses/siem.jpg"
+  },
+  {
+    "code": "C-CISA",
+    "slug": "cisa",
+    "title": "CISA (Certified Information Systems Auditor)",
+    "summary": "Information systems audit, control and assurance.",
+    "overview": "Information systems audit, control and assurance.",
+    "category": "Governance, Risk and Compliance (GRC)",
+    "level": "",
+    "duration": "",
+    "format": [
+      "Instructor-led"
+    ],
+    "featured": false,
+    "outcomes": [],
+    "prerequisites": "",
+    "audience": "",
+    "labs": [
+      "IT audit planning walkthrough",
+      "Access-control review exercise",
+      "Risk register and control testing"
+    ],
+    "certificate": "Yojo completion certificate",
+    "imageUrl": "assets/courses/cisa.jpg"
+  },
+  {
+    "code": "C-GRC",
+    "slug": "grc",
+    "title": "GRC",
+    "summary": "Governance, risk management and compliance for security teams.",
+    "overview": "Governance, risk management and compliance for security teams.",
+    "category": "Governance, Risk and Compliance (GRC)",
+    "level": "",
+    "duration": "",
+    "format": [
+      "Instructor-led"
+    ],
+    "featured": false,
+    "outcomes": [],
+    "prerequisites": "",
+    "audience": "",
+    "labs": [],
+    "certificate": "Yojo completion certificate",
+    "imageUrl": "assets/courses/grc.jpg"
+  },
+  {
+    "code": "C-CISM",
+    "slug": "cism",
+    "title": "CISM (Certified Information Security Manager)",
+    "summary": "Managing an information security programme.",
+    "overview": "Managing an information security programme.",
+    "category": "Governance, Risk and Compliance (GRC)",
+    "level": "",
+    "duration": "",
+    "format": [
+      "Instructor-led"
+    ],
+    "featured": false,
+    "outcomes": [],
+    "prerequisites": "",
+    "audience": "",
+    "labs": [],
+    "certificate": "Yojo completion certificate",
+    "imageUrl": "assets/courses/cism.jpg"
+  },
+  {
+    "code": "C-NET",
+    "slug": "networking-security-fundamentals",
+    "title": "Networking and Security Fundamentals",
+    "summary": "How networks work and how to defend them.",
+    "overview": "How networks work and how to defend them.",
+    "category": "Networking",
+    "level": "",
+    "duration": "",
+    "format": [
+      "Instructor-led"
+    ],
+    "featured": false,
+    "outcomes": [],
+    "prerequisites": "",
+    "audience": "",
+    "labs": [
+      "Command-line network diagnostics",
+      "Wireshark traffic investigation",
+      "Subnetting and VLSM lab",
+      "DNS record analyzer project"
+    ],
+    "certificate": "Yojo completion certificate",
+    "imageUrl": "assets/courses/networking.jpg"
+  },
+  {
+    "code": "C-CCNA",
+    "slug": "ccna-advanced-networking",
+    "title": "CCNA / Advanced Networking",
+    "summary": "Routing, switching and enterprise networking.",
+    "overview": "Routing, switching and enterprise networking.",
+    "category": "Networking",
+    "level": "",
+    "duration": "",
+    "format": [
+      "Instructor-led"
+    ],
+    "featured": false,
+    "outcomes": [],
+    "prerequisites": "",
+    "audience": "",
+    "labs": [],
+    "certificate": "Yojo completion certificate",
+    "imageUrl": "assets/courses/ccna.jpg"
+  },
+  {
+    "code": "C-CTI",
+    "slug": "threat-intelligence",
+    "title": "Threat Intelligence",
+    "summary": "Turn raw threat data into intelligence your SOC can act on: collect from open and commercial feeds, analyse adversary tactics with MITRE ATT&CK, and share indicators that stop attacks early.",
+    "overview": "Learn the intelligence lifecycle (direction, collection, processing, analysis, dissemination), the difference between strategic, operational and tactical intel, and how analysts use the Diamond Model, the Cyber Kill Chain and MITRE ATT&CK to track threat actors.",
+    "category": "Defensive Security and SOC",
+    "level": "Intermediate",
+    "duration": "6 weeks",
+    "format": [
+      "Instructor-led",
+      "Lab-based"
+    ],
+    "featured": false,
+    "outcomes": [
+      "Run the threat intelligence lifecycle end to end",
+      "Collect, normalise and score indicators of compromise",
+      "Profile threat actors and campaigns with MITRE ATT&CK",
+      "Produce clear intel reports for SOC, IR and leadership"
+    ],
+    "prerequisites": "Networking basics and SOC fundamentals (Yojo SOC Analyst or equivalent).",
+    "audience": "SOC analysts, incident responders and blue-team learners who want to get ahead of attackers.",
+    "labs": [
+      "Build a threat feed pipeline with MISP and OpenCTI",
+      "Enrich IOCs (IPs, domains, hashes) with VirusTotal and AbuseIPDB",
+      "Map a real campaign to MITRE ATT&CK techniques",
+      "Write and share a threat intelligence report (TLP)"
+    ],
+    "certificate": "Yojo completion certificate",
+    "imageUrl": "assets/courses/threat-intelligence.svg"
+  },
+  {
+    "code": "C-HUNT",
+    "slug": "threat-hunting",
+    "title": "Threat Hunting",
+    "summary": "Go looking for attackers before alerts fire. Form hypotheses, query endpoint and network telemetry, and turn every hunt into a new detection rule.",
+    "overview": "Proactive defence for experienced analysts: hunting methodology (hypothesis, investigate, uncover, inform), baselining normal behaviour, hunting with ATT&CK techniques, and measuring hunt maturity with the Hunting Maturity Model.",
+    "category": "Defensive Security and SOC",
+    "level": "Advanced",
+    "duration": "6 weeks",
+    "format": [
+      "Instructor-led",
+      "Lab-based"
+    ],
+    "featured": false,
+    "outcomes": [
+      "Write testable hunt hypotheses from threat intel",
+      "Query endpoint and network data to find hidden activity",
+      "Separate anomalies from normal behaviour with baselines",
+      "Convert findings into detections and lessons learned"
+    ],
+    "prerequisites": "SIEM experience and Windows/Linux log analysis (Yojo SIEM or SOC Analyst recommended).",
+    "audience": "SOC analysts (L2/L3) and detection engineers ready to move beyond alert triage.",
+    "labs": [
+      "Hypothesis-driven hunt in Splunk / Elastic",
+      "Endpoint hunting with Sysmon and Velociraptor",
+      "Find lateral movement and persistence in Windows logs",
+      "Turn a hunt finding into a Sigma detection rule"
+    ],
+    "certificate": "Yojo completion certificate",
+    "imageUrl": "assets/courses/threat-hunting.svg"
+  },
+  {
+    "code": "C-MAL",
+    "slug": "malware-analysis",
+    "title": "Malware Analysis",
+    "summary": "Take malicious files apart safely. Analyse samples statically and in a sandbox, read their behaviour, extract indicators and write YARA rules to catch the next variant.",
+    "overview": "From triage to reverse engineering: safe lab handling, file and PE structure, behavioural analysis of ransomware, droppers and infostealers, an introduction to disassembly with Ghidra, and reporting indicators the SOC can block.",
+    "category": "Defensive Security and SOC",
+    "level": "Advanced",
+    "duration": "8 weeks",
+    "format": [
+      "Instructor-led",
+      "Lab-based"
+    ],
+    "featured": false,
+    "outcomes": [
+      "Handle live malware safely in an isolated lab",
+      "Identify a sample’s purpose with static and dynamic analysis",
+      "Extract IOCs and map behaviour to MITRE ATT&CK",
+      "Write YARA rules and a clear malware analysis report"
+    ],
+    "prerequisites": "Comfort with Windows internals and the command line; basic scripting helps.",
+    "audience": "SOC, incident response and DFIR learners who handle suspicious files.",
+    "labs": [
+      "Set up an isolated malware analysis lab (FLARE VM, REMnux)",
+      "Static analysis: strings, PE headers, packers and imports",
+      "Dynamic analysis with Process Monitor, Wireshark and a sandbox",
+      "Write YARA rules from a real sample family"
+    ],
+    "certificate": "Yojo completion certificate",
+    "imageUrl": "assets/courses/malware-analysis.svg"
+  },
+  {
+    "code": "C-WAPT",
+    "slug": "wapt",
+    "title": "WAPT (Web Application Penetration Testing)",
+    "summary": "Attack web applications the way real testers do: map the app, find OWASP Top 10 flaws, exploit them safely and write a report developers can fix from.",
+    "overview": "A full web pentest methodology based on the OWASP Web Security Testing Guide: information gathering, configuration and identity testing, authentication, authorisation, session management, input validation, business logic and client-side testing.",
+    "category": "Offensive Security and Ethical Hacking",
+    "level": "Intermediate",
+    "duration": "8 weeks",
+    "format": [
+      "Instructor-led",
+      "Lab-based"
+    ],
+    "featured": false,
+    "outcomes": [
+      "Test a web app end to end with the OWASP WSTG",
+      "Find and safely exploit OWASP Top 10 vulnerabilities",
+      "Use Burp Suite like a professional tester",
+      "Write findings with impact, CVSS and fixes"
+    ],
+    "prerequisites": "HTTP basics and Linux command line (Yojo Cyber Foundations or equivalent).",
+    "audience": "Learners moving into application security or bug bounty.",
+    "labs": [
+      "Recon and mapping with Burp Suite",
+      "SQL injection and XSS on deliberately vulnerable apps",
+      "Broken access control and IDOR hunting",
+      "Authentication and session attacks",
+      "Professional WAPT report with CVSS scores"
+    ],
+    "certificate": "Yojo completion certificate",
+    "imageUrl": "assets/courses/wapt.svg"
+  },
+  {
+    "code": "C-MAPT",
+    "slug": "mapt",
+    "title": "MAPT (Mobile Application Penetration Testing)",
+    "summary": "Test Android and iOS apps for insecure storage, weak crypto, broken authentication and leaky APIs, following the OWASP Mobile Application Security standard.",
+    "overview": "Static and dynamic mobile testing against the OWASP MASVS and MASTG: app architecture, data storage, cryptography, authentication, network communication, platform interaction, code quality and resilience.",
+    "category": "Offensive Security and Ethical Hacking",
+    "level": "Advanced",
+    "duration": "8 weeks",
+    "format": [
+      "Instructor-led",
+      "Lab-based"
+    ],
+    "featured": false,
+    "outcomes": [
+      "Set up an Android and iOS testing lab",
+      "Analyse apps statically and at runtime",
+      "Test against OWASP MASVS controls",
+      "Report mobile findings with clear fixes"
+    ],
+    "prerequisites": "Web application testing basics (WAPT recommended).",
+    "audience": "Pentesters and developers who test or build mobile apps.",
+    "labs": [
+      "Android lab setup with an emulator, ADB and Burp",
+      "Decompile and review an APK with JADX and MobSF",
+      "Bypass SSL pinning and root detection with Frida",
+      "Find insecure local storage and hard-coded secrets",
+      "Intercept and attack the app’s backend API"
+    ],
+    "certificate": "Yojo completion certificate",
+    "imageUrl": "assets/courses/mapt.svg"
+  },
+  {
+    "code": "C-API",
+    "slug": "api-testing",
+    "title": "API Security Testing",
+    "summary": "Break and secure REST and GraphQL APIs: find broken object level authorisation, weak authentication, excessive data exposure and missing rate limits.",
+    "overview": "API testing built on the OWASP API Security Top 10 (2023): object and function level authorisation, authentication, property-level exposure, resource consumption, SSRF, misconfiguration and inventory management.",
+    "category": "Offensive Security and Ethical Hacking",
+    "level": "Intermediate",
+    "duration": "6 weeks",
+    "format": [
+      "Instructor-led",
+      "Lab-based"
+    ],
+    "featured": false,
+    "outcomes": [
+      "Discover and document undocumented endpoints",
+      "Test every OWASP API Top 10 risk",
+      "Attack and harden token-based authentication",
+      "Automate API security checks in a pipeline"
+    ],
+    "prerequisites": "HTTP and JSON basics; web testing experience helps.",
+    "audience": "Pentesters, QA engineers and backend developers.",
+    "labs": [
+      "Map an API from its OpenAPI spec and traffic",
+      "BOLA / IDOR testing with Postman and Burp",
+      "JWT and OAuth token attacks",
+      "GraphQL introspection and query abuse",
+      "Rate-limit and mass-assignment testing"
+    ],
+    "certificate": "Yojo completion certificate",
+    "imageUrl": "assets/courses/api-testing.svg"
+  },
+  {
+    "code": "C-SCR",
+    "slug": "source-code-review",
+    "title": "Secure Source Code Review",
+    "summary": "Find vulnerabilities by reading code: trace untrusted input to dangerous functions, combine manual review with SAST tools and explain fixes to developers.",
+    "overview": "A secure code review method aligned with the OWASP Code Review Guide and ASVS: threat-led review planning, input handling, authentication and session code, cryptography, error handling, secrets in code and supply-chain risk.",
+    "category": "Offensive Security and Ethical Hacking",
+    "level": "Advanced",
+    "duration": "6 weeks",
+    "format": [
+      "Instructor-led",
+      "Lab-based"
+    ],
+    "featured": false,
+    "outcomes": [
+      "Plan a risk-based code review",
+      "Spot injection, auth and crypto flaws in code",
+      "Use SAST tools without drowning in noise",
+      "Write fixes developers can apply"
+    ],
+    "prerequisites": "Reading code in at least one language (Java, Python, JavaScript or PHP).",
+    "audience": "Pentesters, AppSec engineers and developers.",
+    "labs": [
+      "Manual review of a vulnerable Java / Python app",
+      "Taint tracing from input to sink",
+      "SAST scanning with Semgrep and SonarQube",
+      "Triage false positives and rate severity",
+      "Secure code review report with fix examples"
+    ],
+    "certificate": "Yojo completion certificate",
+    "imageUrl": "assets/courses/source-code-review.svg"
+  },
+  {
+    "code": "C-ISO",
+    "slug": "iso-standards",
+    "title": "ISO Standards: ISO 27001, ISO 31000:2018, ISO 22301",
+    "summary": "Three standards in one track: build an information security management system (ISO 27001), manage risk the ISO way (ISO 31000:2018) and keep the business running through disruption (ISO 22301).",
+    "overview": "ISO/IEC 27001:2022 clauses 4-10 and Annex A controls; ISO 31000:2018 principles, framework and risk process; ISO 22301:2019 business continuity management. Includes how certification audits work and how the three standards fit together.",
+    "category": "Governance, Risk and Compliance (GRC)",
+    "level": "Intermediate",
+    "duration": "8 weeks",
+    "format": [
+      "Instructor-led",
+      "Lab-based"
+    ],
+    "featured": false,
+    "outcomes": [
+      "Plan and document an ISO 27001 ISMS",
+      "Run risk assessments using ISO 31000",
+      "Build a business continuity plan to ISO 22301",
+      "Prepare evidence for a certification audit"
+    ],
+    "prerequisites": "Basic IT and security awareness.",
+    "audience": "GRC analysts, auditors, IT managers and anyone preparing an organisation for certification.",
+    "labs": [
+      "Define ISMS scope and write a Statement of Applicability",
+      "Risk assessment and treatment plan to ISO 31000",
+      "Business impact analysis and continuity plan (ISO 22301)",
+      "Internal audit checklist and mock certification audit"
+    ],
+    "certificate": "Yojo completion certificate",
+    "imageUrl": "assets/courses/iso-standards.svg"
+  },
+  {
+    "code": "C-TPRM",
+    "slug": "tprm",
+    "title": "TPRM (Third-Party Risk Management)",
+    "summary": "Control the risk that vendors and partners bring: tier suppliers, run security assessments, review evidence and monitor them through the contract lifecycle.",
+    "overview": "The third-party lifecycle: planning and due diligence, inherent and residual risk, assessment methods, contract controls, continuous monitoring, fourth-party risk and offboarding, mapped to ISO 27001 and NIST supplier controls.",
+    "category": "Governance, Risk and Compliance (GRC)",
+    "level": "Intermediate",
+    "duration": "5 weeks",
+    "format": [
+      "Instructor-led",
+      "Lab-based"
+    ],
+    "featured": false,
+    "outcomes": [
+      "Tier vendors by inherent risk",
+      "Assess and score supplier security",
+      "Read assurance reports critically",
+      "Monitor vendors and handle offboarding"
+    ],
+    "prerequisites": "Basic risk management concepts.",
+    "audience": "GRC, procurement and security teams that manage vendors.",
+    "labs": [
+      "Build a vendor inventory and risk-tiering model",
+      "Run a security questionnaire (SIG Lite / CAIQ style)",
+      "Review a SOC 2 report and ISO certificate",
+      "Write contract security clauses and an exit plan"
+    ],
+    "certificate": "Yojo completion certificate",
+    "imageUrl": "assets/courses/tprm.svg"
+  },
+  {
+    "code": "C-RISK",
+    "slug": "risk-management",
+    "title": "Cyber Risk Management",
+    "summary": "Identify, assess and treat cyber risk in business language: build a risk register, score likelihood and impact, and report risk that leaders can act on.",
+    "overview": "Risk concepts (asset, threat, vulnerability, likelihood, impact), risk appetite and tolerance, assessment methods from ISO 31000, NIST SP 800-30 and FAIR, risk treatment options and key risk indicators.",
+    "category": "Governance, Risk and Compliance (GRC)",
+    "level": "Beginner",
+    "duration": "5 weeks",
+    "format": [
+      "Instructor-led",
+      "Lab-based"
+    ],
+    "featured": false,
+    "outcomes": [
+      "Run a structured risk assessment",
+      "Score risk consistently",
+      "Choose and track risk treatments",
+      "Communicate risk to leadership"
+    ],
+    "prerequisites": "None.",
+    "audience": "Anyone starting in GRC, and technical staff who report risk to management.",
+    "labs": [
+      "Build a risk register for a sample company",
+      "Qualitative and quantitative (FAIR-style) risk scoring",
+      "Risk heat map and treatment plan",
+      "Board-ready risk report"
+    ],
+    "certificate": "Yojo completion certificate",
+    "imageUrl": "assets/courses/risk-management.svg"
+  },
+  {
+    "code": "C-HIPAA",
+    "slug": "hipaa",
+    "title": "HIPAA Compliance",
+    "summary": "Protect health information under the US HIPAA Privacy, Security and Breach Notification Rules, from PHI mapping to safeguards and breach response.",
+    "overview": "Covered entities and business associates, the Privacy Rule, the Security Rule safeguards, Business Associate Agreements, the Breach Notification Rule and how HIPAA audits and penalties work.",
+    "category": "Governance, Risk and Compliance (GRC)",
+    "level": "Intermediate",
+    "duration": "4 weeks",
+    "format": [
+      "Instructor-led",
+      "Lab-based"
+    ],
+    "featured": false,
+    "outcomes": [
+      "Identify PHI and who must protect it",
+      "Run a HIPAA security risk analysis",
+      "Map safeguards to the Security Rule",
+      "Handle a breach under the notification rule"
+    ],
+    "prerequisites": "Basic security concepts.",
+    "audience": "GRC and security staff working with healthcare clients.",
+    "labs": [
+      "Map where PHI lives and flows",
+      "HIPAA security risk analysis",
+      "Administrative, physical and technical safeguards checklist",
+      "Breach notification scenario walk-through"
+    ],
+    "certificate": "Yojo completion certificate",
+    "imageUrl": "assets/courses/hipaa.svg"
+  },
+  {
+    "code": "C-HITRUST",
+    "slug": "hitrust",
+    "title": "HITRUST CSF",
+    "summary": "Prepare an organisation for HITRUST certification: understand the CSF, choose the right assessment (e1, i1, r2), map controls and collect evidence.",
+    "overview": "The HITRUST CSF structure, how it harmonises HIPAA, ISO 27001, NIST and PCI DSS, assessment types, the maturity model, the MyCSF workflow and the path from readiness to validated assessment.",
+    "category": "Governance, Risk and Compliance (GRC)",
+    "level": "Advanced",
+    "duration": "5 weeks",
+    "format": [
+      "Instructor-led",
+      "Lab-based"
+    ],
+    "featured": false,
+    "outcomes": [
+      "Choose the right HITRUST assessment",
+      "Map controls across frameworks",
+      "Score control maturity",
+      "Build a readiness plan"
+    ],
+    "prerequisites": "HIPAA or ISO 27001 knowledge recommended.",
+    "audience": "GRC professionals in healthcare and health-tech.",
+    "labs": [
+      "Scope an assessment and pick e1, i1 or r2",
+      "Map existing controls to the HITRUST CSF",
+      "Maturity scoring of policies, procedures and implementation",
+      "Evidence collection and readiness gap report"
+    ],
+    "certificate": "Yojo completion certificate",
+    "imageUrl": "assets/courses/hitrust.svg"
+  },
+  {
+    "code": "C-PCI",
+    "slug": "pci-dss",
+    "title": "PCI DSS v4.0",
+    "summary": "Secure cardholder data and pass PCI DSS v4.0: scope the environment, apply the 12 requirements and prepare a Report on Compliance or SAQ.",
+    "overview": "PCI DSS v4.0 goals and 12 requirements, scoping and segmentation, compensating and customised controls, merchant and service-provider levels, SAQs versus RoC, and the role of QSAs and ASVs.",
+    "category": "Governance, Risk and Compliance (GRC)",
+    "level": "Intermediate",
+    "duration": "5 weeks",
+    "format": [
+      "Instructor-led",
+      "Lab-based"
+    ],
+    "featured": false,
+    "outcomes": [
+      "Scope the cardholder data environment",
+      "Assess all 12 PCI DSS requirements",
+      "Pick the right validation path",
+      "Prepare evidence for assessors"
+    ],
+    "prerequisites": "Basic networking and security concepts.",
+    "audience": "GRC, security and payments teams.",
+    "labs": [
+      "Scope a cardholder data environment and segmentation",
+      "Gap assessment against the 12 requirements",
+      "Choose the right SAQ for a merchant",
+      "Evidence pack for a QSA assessment"
+    ],
+    "certificate": "Yojo completion certificate",
+    "imageUrl": "assets/courses/pci-dss.svg"
+  },
+  {
+    "code": "C-NIST",
+    "slug": "nist-framework",
+    "title": "NIST Cybersecurity Framework",
+    "summary": "Use NIST CSF 2.0 and SP 800-53 to measure and improve a security programme: build current and target profiles and plan the gaps.",
+    "overview": "NIST CSF 2.0 functions (Govern, Identify, Protect, Detect, Respond, Recover), categories, profiles and tiers; SP 800-53 control families; and how NIST maps to ISO 27001 and other frameworks.",
+    "category": "Governance, Risk and Compliance (GRC)",
+    "level": "Intermediate",
+    "duration": "5 weeks",
+    "format": [
+      "Instructor-led",
+      "Lab-based"
+    ],
+    "featured": false,
+    "outcomes": [
+      "Explain the six CSF 2.0 functions",
+      "Build current and target profiles",
+      "Map controls to SP 800-53",
+      "Turn gaps into a roadmap"
+    ],
+    "prerequisites": "Basic security concepts.",
+    "audience": "GRC analysts, security managers and consultants.",
+    "labs": [
+      "Current and target profile for a sample company",
+      "Map controls to NIST SP 800-53",
+      "Implementation tier assessment",
+      "Prioritised improvement roadmap"
+    ],
+    "certificate": "Yojo completion certificate",
+    "imageUrl": "assets/courses/nist-framework.svg"
+  },
+  {
+    "code": "C-GDPR",
+    "slug": "gdpr",
+    "title": "GDPR (EU Data Protection)",
+    "summary": "Handle personal data lawfully under the EU GDPR: lawful bases, data subject rights, records of processing, DPIAs, transfers and breach notification.",
+    "overview": "GDPR principles, lawful bases, consent, rights of individuals, controller and processor duties, DPOs, privacy by design, international transfers, breach notification and enforcement.",
+    "category": "Governance, Risk and Compliance (GRC)",
+    "level": "Intermediate",
+    "duration": "4 weeks",
+    "format": [
+      "Instructor-led",
+      "Lab-based"
+    ],
+    "featured": false,
+    "outcomes": [
+      "Apply GDPR principles and lawful bases",
+      "Run a DPIA",
+      "Handle data subject requests",
+      "Respond to a personal data breach"
+    ],
+    "prerequisites": "None.",
+    "audience": "Privacy, GRC and security professionals working with EU data.",
+    "labs": [
+      "Data mapping and record of processing activities",
+      "Data protection impact assessment (DPIA)",
+      "Data subject access request walk-through",
+      "72-hour breach notification exercise"
+    ],
+    "certificate": "Yojo completion certificate",
+    "imageUrl": "assets/courses/gdpr.svg"
+  },
+  {
+    "code": "C-DPDP",
+    "slug": "dpdp-act",
+    "title": "DPDP Act 2023 (India)",
+    "summary": "Comply with India’s Digital Personal Data Protection Act, 2023: consent and notices, duties of data fiduciaries, rights of data principals and breach reporting.",
+    "overview": "Scope of the DPDP Act 2023, lawful processing and legitimate uses, notices and consent, children’s data, Significant Data Fiduciaries, rights and duties of data principals, cross-border transfer, the Data Protection Board and penalties, compared with GDPR.",
+    "category": "Governance, Risk and Compliance (GRC)",
+    "level": "Beginner",
+    "duration": "3 weeks",
+    "format": [
+      "Instructor-led",
+      "Lab-based"
+    ],
+    "featured": false,
+    "outcomes": [
+      "Explain who the Act applies to",
+      "Design valid notices and consent",
+      "Handle data principal requests",
+      "Prepare for breach reporting"
+    ],
+    "prerequisites": "None.",
+    "audience": "Anyone handling personal data of people in India.",
+    "labs": [
+      "Consent notice and consent manager flow",
+      "Personal data inventory for an Indian company",
+      "Data principal rights and grievance handling",
+      "Breach reporting to the Data Protection Board"
+    ],
+    "certificate": "Yojo completion certificate",
+    "imageUrl": "assets/courses/dpdp-act.svg"
+  },
+  {
+    "code": "C-EFI",
+    "slug": "email-fraud-investigation",
+    "title": "Email Fraud Investigation",
+    "summary": "Investigate phishing and business email compromise: read email headers, check SPF, DKIM and DMARC, trace the sender and preserve evidence that holds up.",
+    "overview": "How email works (SMTP, MX, headers), spoofing and look-alike domains, BEC and invoice fraud patterns, authentication records, link and attachment analysis, mailbox forensics, and reporting to banks and cyber-crime cells.",
+    "category": "Cyber Forensics",
+    "level": "Intermediate",
+    "duration": "4 weeks",
+    "format": [
+      "Instructor-led",
+      "Lab-based"
+    ],
+    "featured": false,
+    "outcomes": [
+      "Read and interpret full email headers",
+      "Prove whether an email was spoofed",
+      "Reconstruct a BEC fraud timeline",
+      "Preserve and report email evidence"
+    ],
+    "prerequisites": "Basic networking and email concepts.",
+    "audience": "SOC analysts, fraud investigators and IT teams.",
+    "labs": [
+      "Email header analysis and hop tracing",
+      "SPF, DKIM and DMARC verification",
+      "BEC case: trace the fraudulent payment request",
+      "Phishing kit and malicious link analysis",
+      "Evidence preservation and investigation report"
+    ],
+    "certificate": "Yojo completion certificate",
+    "imageUrl": "assets/courses/email-fraud-investigation.svg"
+  },
+  {
+    "code": "C-CFOR",
+    "slug": "computer-forensics",
+    "title": "Computer Forensics",
+    "summary": "Acquire, analyse and report on evidence from Windows and Linux computers with a sound chain of custody, from disk images to memory and timelines.",
+    "overview": "Forensic process and chain of custody, file systems (NTFS, ext4), Windows artifacts (registry, event logs, prefetch, browser history), deleted file recovery, memory analysis, timeline building and expert reporting.",
+    "category": "Cyber Forensics",
+    "level": "Intermediate",
+    "duration": "8 weeks",
+    "format": [
+      "Instructor-led",
+      "Lab-based"
+    ],
+    "featured": false,
+    "outcomes": [
+      "Acquire evidence without altering it",
+      "Recover and interpret system artifacts",
+      "Analyse memory images",
+      "Write a defensible forensic report"
+    ],
+    "prerequisites": "Windows and Linux basics.",
+    "audience": "Incident responders, investigators and SOC analysts.",
+    "labs": [
+      "Forensic disk imaging and hash verification (FTK Imager)",
+      "Windows artifact analysis with Autopsy",
+      "Memory forensics with Volatility",
+      "Super-timeline of a security incident",
+      "Court-ready forensic report"
+    ],
+    "certificate": "Yojo completion certificate",
+    "imageUrl": "assets/courses/computer-forensics.svg"
+  },
+  {
+    "code": "C-MFOR",
+    "slug": "mobile-forensics",
+    "title": "Mobile Forensics",
+    "summary": "Extract and analyse evidence from Android and iOS devices: messages, call logs, locations and app data, with the right acquisition method for each case.",
+    "overview": "Mobile device storage and security, acquisition types (logical, file system, physical), handling locked devices, SQLite and app artifacts, cloud evidence, and legal considerations, using open tools such as ALEAPP and iLEAPP.",
+    "category": "Cyber Forensics",
+    "level": "Advanced",
+    "duration": "6 weeks",
+    "format": [
+      "Instructor-led",
+      "Lab-based"
+    ],
+    "featured": false,
+    "outcomes": [
+      "Pick the right acquisition method",
+      "Extract and parse app artifacts",
+      "Rebuild a device timeline",
+      "Report mobile evidence clearly"
+    ],
+    "prerequisites": "Computer forensics basics recommended.",
+    "audience": "Investigators, DFIR analysts and law-enforcement support teams.",
+    "labs": [
+      "Logical and file-system extraction from Android",
+      "iOS backup analysis",
+      "Chat and app data recovery (WhatsApp, Telegram)",
+      "Location history and timeline reconstruction",
+      "Mobile forensic case report"
+    ],
+    "certificate": "Yojo completion certificate",
+    "imageUrl": "assets/courses/mobile-forensics.svg"
+  },
+  {
+    "code": "C-COMM",
+    "slug": "communication-skills",
+    "title": "Communication Skills and Interview Preparation",
+    "summary": "Get interview-ready for cyber security roles: answer HR and technical questions with confidence, walk through your resume and projects, and practise in mock interviews.",
+    "overview": "Professional communication for security careers: clear speaking and writing, explaining technical findings to non-technical people, email and report etiquette, body language, handling pressure questions, group discussions and the full interview cycle from application to offer.",
+    "category": "Communication Skills",
+    "level": "Beginner",
+    "duration": "4 weeks",
+    "format": [
+      "Instructor-led",
+      "Self-paced"
+    ],
+    "featured": false,
+    "outcomes": [
+      "Introduce yourself and your projects confidently",
+      "Answer HR and technical questions with the STAR method",
+      "Explain security issues to non-technical people",
+      "Perform well in mock interviews and group discussions"
+    ],
+    "prerequisites": "None.",
+    "audience": "Students and job seekers preparing for cyber security interviews.",
+    "labs": [
+      "Resume and LinkedIn walk-through with feedback",
+      "HR interview practice: tell me about yourself, strengths, salary",
+      "Technical interview drills (SOC, VAPT, GRC questions)",
+      "STAR-method answers to scenario questions",
+      "Group discussion and recorded mock interview"
+    ],
+    "certificate": "Yojo completion certificate",
+    "imageUrl": "assets/courses/communication-skills.svg"
+  },
+  {
+    "code": "C-CTF",
+    "slug": "ctf-starter",
+    "title": "CTF Starter: Warm-up Flags",
+    "summary": "Four warm-up Capture the Flag challenges you can solve in the browser.",
+    "overview": "Four warm-up Capture the Flag challenges you can solve in the browser.",
+    "category": "Capture the Flag (CTF)",
+    "level": "Beginner",
+    "duration": "",
+    "format": [
+      "Lab-based",
+      "Self-paced"
+    ],
+    "featured": false,
+    "outcomes": [
+      "Decode Base64 and hex data",
+      "Recognise ROT13",
+      "Read HTTP response headers"
+    ],
+    "prerequisites": "None",
+    "audience": "Anyone curious about CTFs.",
+    "labs": [
+      "Crypto-100: Not encryption",
+      "Forensics-100: Hex dump",
+      "OSINT-100: Thirteen steps",
+      "Web-100: Check the headers"
+    ],
+    "certificate": null,
+    "imageUrl": "assets/courses/ctf-starter.jpg"
+  }
+]

@@ -10,6 +10,7 @@ import { matrixRows } from '../src/access/permissions';
 import { SETTINGS_DEFAULTS } from '../src/settings/settings.schemas';
 import { hashAnswer, newSalt, saltedHash } from '../src/academy/lab-answers';
 import { LAB_CONTENT } from './lab-content';
+import COURSE_CATALOG from './course-catalog.json';
 
 export async function seed(
   prisma: PrismaClient,
@@ -35,6 +36,15 @@ export async function seed(
     if (found) continue;
     await prisma.setting.create({ data: { section, value: value as Prisma.InputJsonValue, version: 1 } });
     settingsCreated++;
+  }
+
+  // Public course catalogue (owner, 9 Dec): the courses from the prototype, published, created if missing and
+  // never overwritten (admins edit them in the admin panel). No price: checkout shows it once an admin sets one.
+  for (const c of COURSE_CATALOG as Array<Record<string, unknown> & { slug: string; code: string }>) {
+    if (await prisma.course.findFirst({ where: { OR: [{ slug: c.slug }, { code: c.code }] } })) continue;
+    await prisma.course.create({
+      data: { ...(c as unknown as Prisma.CourseCreateInput), access: 'paid', status: 'published', publishedAt: new Date() },
+    });
   }
 
   let eventsCreated = 0;
