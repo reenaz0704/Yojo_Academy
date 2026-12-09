@@ -47,6 +47,20 @@ export const SETTINGS_SCHEMAS = {
         .max(100),
     })
     .strict(),
+  // Course checkout tax rule and receipt header (OD-07). No rate = no tax line; nothing is assumed.
+  billing: z
+    .object({
+      taxRateBp: z.number().int().min(1).max(5000).nullable(),
+      taxLabel: z.string().min(1).max(20),
+      pricesIncludeTax: z.boolean(),
+      legalName: z.string().max(120),
+      gstin: z
+        .string()
+        .regex(/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/, 'not a valid GSTIN')
+        .nullable(),
+      address: z.string().max(300),
+    })
+    .strict(),
   maintenance: z.object({ enabled: z.boolean(), message: z.string().max(300) }).strict(),
   policy: z
     .object({
@@ -135,7 +149,7 @@ export const SETTINGS_SCHEMAS = {
 export type SettingsSection = keyof typeof SETTINGS_SCHEMAS;
 export const SETTINGS_SECTIONS = Object.keys(SETTINGS_SCHEMAS) as SettingsSection[];
 /** Sections whose change needs a fresh authenticator code (spec §6.4.4). */
-export const STEP_UP_SECTIONS: SettingsSection[] = ['policy', 'plans', 'auth'];
+export const STEP_UP_SECTIONS: SettingsSection[] = ['policy', 'plans', 'auth', 'billing'];
 
 export const SETTINGS_DEFAULTS: { [K in SettingsSection]: z.infer<(typeof SETTINGS_SCHEMAS)[K]> } = {
   plans: {
@@ -149,6 +163,7 @@ export const SETTINGS_DEFAULTS: { [K in SettingsSection]: z.infer<(typeof SETTIN
   xp: { easyLab: 50, mediumLab: 100, hardLab: 200, dailyStreak: 10, quizPass: 40 },
   ai: { studentDailyCap: 30, staffDailyCap: 100, guestDailyCap: 10, monthlySpendCapInr: null },
   promos: { codes: [] },
+  billing: { taxRateBp: null, taxLabel: 'GST', pricesIncludeTax: false, legalName: '', gstin: null, address: '' },
   maintenance: { enabled: false, message: '' },
   policy: {
     attendanceMinPct: 75,

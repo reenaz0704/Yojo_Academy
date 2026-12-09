@@ -1,0 +1,119 @@
+# KVM 4 (200.97.177.85): labs.yojoacademy.com (lab service API) and *.labs.yojoacademy.com (one host per student lab).
+#
+# Flow: Traefik (80/443, the only published ports) -> labs.yojoacademy.com -> mission-api (only KVM 2 may call it)
+#                                                -> <lab>-<random>.labs.yojoacademy.com -> yojo-lab-proxy:8088 -> that lab
+# mission-api starts every lab itself (docker_lab.py) through a filtered Docker socket proxy:
+#   own "internal" network per lab (no outbound internet, no other labs), read-only, non-root, cap_drop ALL,
+#   no-new-privileges, CPU/memory/pids limits, never privileged; idle labs are removed after MISSION_IDLE_MINUTES.
+# Wildcard TLS needs a DNS-01 challenge (see LAB_DNS_PROVIDER in .env.example).
+name: yojo-labs
+
+services:
+  traefik:
+    image: traefik:v3.6
+    restart: unless-stopped
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --providers.docker.network=yojo_labs_edge
+      - --entrypoints.web.address=:80
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+      - --entrypoints.websecure.address=:443
+      - --certificatesresolvers.le.acme.email=${ACME_EMAIL:?}
+      - --certificatesresolvers.le.acme.storage=/letsencrypt/acme.json
+      - --certificatesresolvers.le.acme.dnschallenge.provider=${LAB_DNS_PROVIDER:?}
+      - --certificatesresolvers.le.acme.dnschallenge.resolvers=1.1.1.1:53,8.8.8.8:53
+      - --certificatesresolvers.le.acme.dnschallenge.delaybeforecheck=30
+      - --api.dashboard=false
+      - --log.level=WARN
+    env_file: [.env]   # DNS provider API credentials (e.g. CF_DNS_API_TOKEN) are read from here
+    ports: ["80:80", "443:443"]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - letsencrypt:/letsencrypt
+    networks: [edge]
+    security_opt: ["no-new-privileges:true"]
+    labels:
+      - traefik.enable=true
+      # Student labs: any <name>.labs.yojoacademy.com goes to the inner lab proxy, which only knows live sessions.
+      - traefik.http.routers.labs-wild.rule=HostRegexp(`^[a-z0-9-]+\.labs\.yojoacademy\.com$`)
+      - traefik.http.routers.labs-wild.entrypoints=websecure
+      - traefik.http.routers.labs-wild.tls.certresolver=le
+      - traefik.http.routers.labs-wild.tls.domains[0].main=labs.yojoacademy.com
+      - traefik.http.routers.labs-wild.tls.domains[0].sans=*.labs.yojoacademy.com
+      - traefik.http.routers.labs-wild.service=labproxy
+      - traefik.http.routers.labs-wild.middlewares=lab-limit
+      - traefik.http.middlewares.lab-limit.ratelimit.average=50
+      - traefik.http.middlewares.lab-limit.ratelimit.burst=100
+      - traefik.http.services.labproxy.loadbalancer.server.url=http://yojo-lab-proxy:8088
+
+  docker-proxy:
+    # mission-api never gets the raw socket: only container and network calls are allowed (no images, exec, volumes...).
+    image: tecnativa/docker-socket-proxy:0.3
+    restart: unless-stopped
+    environment:
+      CONTAINERS: 1
+      NETWORKS: 1
+      POST: 1
+      EXEC: 0
+      IMAGES: 0
+      VOLUMES: 0
+      BUILD: 0
+      SWARM: 0
+      SECRETS: 0
+    volumes: ["/var/run/docker.sock:/var/run/docker.sock:ro"]
+    networks: [dockerapi]
+
+  mission-api:
+    image: ${REGISTRY:?}/yojo-mission-api:${TAG:-latest}
+    restart: unless-stopped
+    environment:
+      MISSION_ENV: production
+      MISSION_INTERNAL_ONLY: "1"
+      MISSION_API_SECRET: ${MISSION_API_SECRET:?}
+      MISSION_SERVICE_SECRET: ${MISSION_SERVICE_SECRET:?}
+      MISSION_ALLOWED_ORIGINS: https://yojoacademy.com
+      MISSION_IDLE_MINUTES: ${MISSION_IDLE_MINUTES:-30}
+      MISSION_DB: /data/mission.db
+      DOCKER_HOST: tcp://docker-proxy:2375
+      ACADEMY_BASE: https://yojoacademy.com/academy.html
+      LAB_BASE_DOMAIN: labs.yojoacademy.com
+      LAB_URL_SCHEME: https
+      LAB_PUBLIC_PORT: "443"
+      LAB_HOST_RANDOM_HEX: "12"
+      LAB_PROXY_NETWORK: yojo_labs_edge
+      LAB_PROXY_RELOAD: watch
+      # Host path, mounted at the SAME path here, because the lab proxy container mounts it from the host.
+      LAB_ROUTES_DIR: /srv/yojo/lab-routes
+      LAB_PROXY_IMAGE: traefik:v3.6
+    volumes:
+      - missiondata:/data
+      - /srv/yojo/lab-routes:/srv/yojo/lab-routes
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    pids_limit: 256
+    networks: [edge, dockerapi]
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.labapi.rule=Host(`labs.yojoacademy.com`)
+      - traefik.http.routers.labapi.entrypoints=websecure
+      - traefik.http.routers.labapi.tls.certresolver=le
+      - traefik.http.routers.labapi.priority=100
+      - traefik.http.routers.labapi.middlewares=only-kvm2
+      # Only the Academy API server may call the lab service (requests are also HMAC-signed).
+      - traefik.http.middlewares.only-kvm2.ipallowlist.sourcerange=${ACADEMY_SERVER_IP:-200.97.177.82}/32
+      - traefik.http.services.labapi.loadbalancer.server.port=8100
+
+networks:
+  edge:
+    name: yojo_labs_edge
+  dockerapi:
+    internal: true
+
+volumes:
+  missiondata:
+  letsencrypt:

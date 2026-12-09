@@ -87,14 +87,25 @@ def _client():
 
 
 # ---- proxy ---------------------------------------------------------------------------------
+def proxy_network():
+    """Production (mission-api itself in a container): the docker network the edge Traefik and mission-api share.
+    The lab proxy joins it and publishes NO host port; the edge forwards *.labs.<domain> to yojo-lab-proxy:8088."""
+    n = os.environ.get("LAB_PROXY_NETWORK", "").strip()
+    return n if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}", n) else ""
+
+
 def ensure_proxy(c):
     """Start the shared Traefik proxy if it is not running. Hardened: non-root, read-only, no caps, no Docker socket, no dashboard."""
     try:
         cont = c.containers.get(PROXY_NAME)
         cont.reload()
-        wanted = {f"{h}:{p}" for h, p in _proxy_bindings()}
-        have = {f"{x['HostIp']}:{x['HostPort']}" for x in (cont.attrs["NetworkSettings"]["Ports"].get("8088/tcp") or [])}
-        if cont.status == "running" and wanted <= have:
+        if proxy_network():
+            ok = proxy_network() in (cont.attrs["NetworkSettings"].get("Networks") or {})
+        else:
+            wanted = {f"{h}:{p}" for h, p in _proxy_bindings()}
+            have = {f"{x['HostIp']}:{x['HostPort']}" for x in (cont.attrs["NetworkSettings"]["Ports"].get("8088/tcp") or [])}
+            ok = wanted <= have
+        if cont.status == "running" and ok:
             return cont
         cont.remove(force=True)  # stale or bound differently: recreate
     except NotFound:
@@ -103,7 +114,7 @@ def ensure_proxy(c):
         os.environ.get("LAB_PROXY_IMAGE", "mirror.gcr.io/library/traefik:v3.6"), name=PROXY_NAME, detach=True,
         command=["--entrypoints.web.address=:8088", "--providers.file.directory=/routes", "--providers.file.watch=true",
                  "--api=false", "--ping=false", "--log.level=WARN", "--accesslog=false"],
-        ports={"8088/tcp": _proxy_bindings()}, volumes={routes_dir(): {"bind": "/routes", "mode": "ro"}},
+        **({"network": proxy_network()} if proxy_network() else {"ports": {"8088/tcp": _proxy_bindings()}}), volumes={routes_dir(): {"bind": "/routes", "mode": "ro"}},
         user="65532:65532", read_only=True, tmpfs={"/tmp": "size=8m"}, cap_drop=["ALL"], security_opt=["no-new-privileges:true"],
         mem_limit="128m", memswap_limit="128m", nano_cpus=int(0.5 * 1e9), pids_limit=128, privileged=False,
         restart_policy={"Name": "unless-stopped"}, labels={PROXY_LABEL: "1"})
@@ -151,7 +162,7 @@ def _remove_route(session_id):
 
 def _route_ready(host, timeout):
     """End-to-end check through the proxy: the lab's /healthz must answer for this hostname."""
-    req_url = f"http://127.0.0.1:{proxy_port()}/healthz"
+    req_url = f"http://{PROXY_NAME}:8088/healthz" if proxy_network() else f"http://127.0.0.1:{proxy_port()}/healthz"
     deadline = time.time() + timeout
     while time.time() < deadline:
         try:

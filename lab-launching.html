@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Launching lab…</title>
+<style>
+  html,body{height:100%;margin:0}
+  body{display:flex;align-items:center;justify-content:center;background:#0A1628;color:#e8eef7;
+       font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .box{text-align:center;padding:2rem}
+  .lbl{letter-spacing:.14em;text-transform:uppercase;font-size:.8rem;color:#9fb3cc;margin-bottom:.6rem}
+  .num{font:700 7rem/1 ui-monospace,SFMono-Regular,Menlo,monospace;
+       background:linear-gradient(135deg,#39D98A,#2E8BFF);-webkit-background-clip:text;background-clip:text;
+       -webkit-text-fill-color:transparent;color:#39D98A;min-height:7rem}
+  .msg{color:#9fb3cc;margin-top:.7rem;font-size:.95rem}
+  .err{color:#F87171}
+</style>
+</head>
+<body>
+<div class="box">
+  <div class="lbl">Launching lab</div>
+  <div class="num" id="n">5</div>
+  <div class="msg" id="m">Preparing your container…</div>
+</div>
+<script>
+  var num = document.getElementById('n'), msg = document.getElementById('m');
+  var labUrl = null, finished = false, failed = false;
+  // The Academy tab posts the lab URL once the container is ready.
+  window.addEventListener('message', function (e) {
+    if (e.origin !== location.origin || !e.data) return;
+    if (e.data.yojoLabUrl) { labUrl = String(e.data.yojoLabUrl); maybeGo(); }
+    else if (e.data.yojoLabError) { failed = true; num.textContent = '✕'; num.classList.add('err'); msg.textContent = 'Could not start the lab. Close this tab and press Start lab again.'; }
+  });
+  function maybeGo() {
+    if (failed || !finished || !labUrl) return;
+    msg.textContent = 'Opening your lab…';
+    location.replace(labUrl);
+  }
+  var n = 5;
+  num.textContent = n;
+  var t = setInterval(function () {
+    n -= 1;
+    if (n >= 1) { num.textContent = n; return; }
+    clearInterval(t);
+    finished = true;
+    if (!failed) { if (labUrl) maybeGo(); else msg.textContent = 'Almost ready…'; }
+  }, 1000);
+</script>
+</body>
+</html>

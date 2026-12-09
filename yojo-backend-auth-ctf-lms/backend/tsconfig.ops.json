@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "rootDir": ".", "outDir": "dist-ops", "types": ["node"], "sourceMap": false },
+  "include": ["src/**/*.ts", "scripts/bootstrap-admin.ts"],
+  "exclude": ["**/*.spec.ts"]
+}

@@ -518,3 +518,15 @@ input,select,textarea{border-radius:0;border-color:rgba(0,240,255,.25);backgroun
 #portal .pgate small{color:#cfe;letter-spacing:.1em}
 #portal .ptxt{animation-name:ptxt2}
 @keyframes ptxt2{0%{opacity:0;transform:scale(.9)}8%{opacity:1;transform:scale(1)}85%{opacity:1;transform:scale(1.02)}100%{opacity:0;transform:scale(1.5)}}
+
+/* Mission cards fit their content (owner, 9 Nov): rows wrap instead of running past the cut corner, the XP and the
+   buttons stay fully visible, and the button row sits at the bottom so cards in one row line up at the same height. */
+.missions{align-items:stretch}
+.missions>.mission{display:flex;flex-direction:column;gap:.55rem;min-width:0;padding-right:1.1rem;padding-bottom:1.1rem}
+.missions>.mission>*{min-width:0}
+.missions>.mission .row{flex-wrap:wrap;row-gap:.4rem;column-gap:.5rem}
+.missions>.mission .row .mono{white-space:nowrap;margin-left:auto}
+.missions>.mission>.row:last-child{margin-top:auto;padding-top:.2rem;justify-content:flex-start}
+.missions>.mission .btn{white-space:nowrap}
+.missions>.mission.locked{opacity:.75}
+@media (max-width:560px){.missions{grid-template-columns:1fr}}

@@ -63,6 +63,8 @@ header.app{position:sticky;top:0;z-index:30;background:rgba(10,18,32,.82);backdr
 .logo{display:flex;align-items:center;gap:.55rem;text-decoration:none;color:var(--text)}
 .logo svg{width:36px;height:36px}
 .logo b{font:700 1.1rem var(--f-display);letter-spacing:.06em}
+.logo .logo-img{width:36px;height:36px;border-radius:9px;object-fit:cover;box-shadow:0 0 0 1px rgba(255,255,255,.12),0 0 12px rgba(0,240,255,.25)}
+.logo b{font-family:"Space Grotesk","Segoe UI",Arial,sans-serif!important;font-weight:700}
 .maintabs{display:flex;gap:.25rem;margin-left:1rem}
 .maintabs a{padding:.45rem .9rem;border-radius:999px;color:var(--muted);text-decoration:none;font:600 .9rem var(--f-display)}
 .maintabs a[aria-current="page"]{background:var(--surface-2);color:var(--text);box-shadow:inset 0 0 0 1px var(--quantum)}
@@ -242,7 +244,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--green)}
 <div id="app" hidden>
 <header class="app">
   <div class="hwrap">
-    <a class="logo" href="#/academy/dashboard" aria-label="Student Academy home"><svg><use href="#logo-mark"/></svg><b>YOJO</b></a>
+    <a class="logo" href="#/academy/dashboard" aria-label="Student Academy home"><img class="logo-img" src="assets/brand/yojo-logo.jpg" alt="" width="36" height="36"><b>YOJO</b></a>
     <nav class="maintabs" aria-label="Main">
       <a href="#/academy/dashboard" data-main="academy">Cyber Command<small>Base</small></a>
       <a href="#/lms" data-main="lms">Training Grid<small>LMS</small></a>
@@ -268,10 +270,10 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--green)}
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
 <script src="yojo-api.js"></script>
-<script src="academy-live.js"></script><script src="demo-banner.js" data-page="academy"></script>
+<script src="academy-live.js?v=20261209a"></script><script src="demo-banner.js" data-page="academy"></script>
 <script src="trainer-data.js"></script>
 <script src="course-ui.js"></script>
-<script src="academy-lms.js"></script>
+<script src="academy-lms.js?v=20261109c"></script>
 <script>
 /* =====================================================================
    Yojo Cyber Academy: Student main page (Academy | LMS | Courses)
@@ -359,6 +361,25 @@ function emblem(cat) {
     GRC: '<rect x="34" y="26" width="52" height="66" rx="4" stroke-width="5"/><path d="M44 44h32M44 58h32M44 72h20" stroke-width="5"/>', Foundations: '<path d="M60 20c14 10 18 30 10 50H50c-8-20-4-40 10-50zM50 70l-8 16M70 70l8 16" stroke-width="5"/>' }[cat];
   return `<svg class="faction-emblem" viewBox="0 0 120 120" aria-label="${esc(FACTIONS[cat])} emblem"><circle cx="60" cy="60" r="56" fill="none" stroke="${c}" stroke-opacity=".35" stroke-width="2" stroke-dasharray="6 6"><animateTransform attributeName="transform" type="rotate" from="0 60 60" to="360 60 60" dur="24s" repeatCount="indefinite"/></circle><circle cx="60" cy="60" r="46" fill="${c}" fill-opacity=".08" stroke="${c}" stroke-width="2"/><g fill="none" stroke="${c}" stroke-linecap="round" stroke-linejoin="round">${glyph}</g></svg>`;
 }
+/* Clearance ladder (owner, 6 Nov): one power level for the student's one path. Everyone starts at Sub-Level
+   Clearance; when the power bar is full the student is promoted to the next clearance and the bar starts again. */
+const CLEARANCES = [['Sub-Level Clearance', 0], ['Level 1 · Restricted', 250], ['Level 2 · Confidential', 750], ['Level 3 · Secret', 1750], ['Level 4 · Top Secret', 3500], ['Level 5 · Black Ops', 7000]];
+function clearanceOf(power) {
+  let i = 0; CLEARANCES.forEach((c, k) => { if (power >= c[1]) i = k; });
+  const cur = CLEARANCES[i], nx = CLEARANCES[i + 1] || null, span = nx ? nx[1] - cur[1] : 1, inBand = nx ? power - cur[1] : 1;
+  return { i, name: cur[0], next: nx && nx[0], max: nx ? span : null, power: nx ? inBand : power, pct: nx ? Math.round(100 * inBand / span) : 100, toNext: nx ? nx[1] - power : 0 };
+}
+function powerCard(power, cat) {
+  const c = clearanceOf(power);
+  // promotion: the bar was full, so the clearance goes up and the bar starts again (owner, 9 Nov: no numbers, no ladder).
+  // "Already shown" is kept by academy-cities.js: on the server in the live Academy, in this browser in demo mode.
+  const promote = () => setTimeout(() => YojoCities.celebrate({ big: true, eyebrow: 'CLEARANCE GRANTED', title: '🎖️ ' + c.name, text: `Your ${cat} power level reached its maximum, so you were promoted. Your power bar starts again.`, button: 'Continue' }), 300);
+  if (window.YojoCities) YojoCities.clearance(c.i, promote);
+  return `<section class="card s4" id="powerCard"><h3>${esc(cat)} power level</h3>
+    <div class="row" style="align-items:center;gap:.5rem"><span class="chip b" style="display:inline-flex;gap:.35rem;align-items:center">🔐 ${esc(c.name)}</span></div>
+    <div class="meter" style="margin-top:.6rem"><div class="bar" role="progressbar" aria-label="Power level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${c.pct}"><i class="${cat}" style="width:${c.pct}%"></i></div></div>
+    <p class="note" style="margin-top:.4rem">${c.next ? 'Fill the power bar to earn your next clearance. Clear labs, challenges, field ops and courses to charge it.' : 'Top clearance reached.'}</p></section>`;
+}
 function rankOf(xp) { let r = RANKS[0], next = null; for (let i = 0; i < RANKS.length; i++) if (xp >= RANKS[i][1]) { r = RANKS[i]; next = RANKS[i + 1] || null; } return { name: r[0], next }; }
 const first = () => (me.profile.name || 'Learner').split(' ')[0];
 const path = () => me.category || 'Foundations';
@@ -403,7 +424,7 @@ $('#avBtn').addEventListener('click', e => {
   $('#avPop').innerHTML = `<b>${esc(me.profile.name)}</b><p class="note">${esc(me.email)}</p><p class="note">${esc(me.id || '')} · ${me.stats.plan === 'paid' ? 'Paid plan' : 'Free plan'}</p>
     <div class="list" style="margin-top:.7rem"><button class="btn btn-sm" id="avResume">My resume</button><button class="btn btn-sm" id="avOut"><svg class="i"><use href="#i-out"/></svg>Log out</button></div>`;
   $('#avPop').hidden = false; $('#avBtn').setAttribute('aria-expanded', 'true');
-  $('#avResume').addEventListener('click', () => { closePops(); showResume(); });
+  $('#avResume').addEventListener('click', () => { closePops(); location.hash = '#/lms/resume'; });
   $('#avOut').addEventListener('click', logout);
 });
 document.addEventListener('click', e => { if (!e.target.closest('.pop')) closePops(); });
@@ -451,7 +472,7 @@ function vDashboard() {
       <div class="prof"><div class="av">${esc(first()[0])}</div><div>
         <span class="callsign">AGENT // ${esc((me.id || 'RECRUIT').toUpperCase())} // ${esc(FACTIONS[cat].toUpperCase())}</span>
         <h1>Welcome back, ${esc(first())}</h1>
-        <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.45rem;align-items:center"><span class="pathbadge ${cat === 'Foundations' ? 'GRC' : cat}" id="pathBadge">Your path: ${esc(PATHS[cat])} · ${esc(FACTIONS[cat])}</span><span class="chip b" style="display:inline-flex;align-items:center;gap:.4rem">${insignia(r.name)}Rank: ${esc(r.name)}</span><span class="chip ${s.plan === 'paid' ? 'g' : 'a'}">${s.plan === 'paid' ? 'Paid plan' : 'Free plan'}</span>${me.provisional ? '<span class="chip a">Provisional result</span>' : ''}</div>
+        <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.45rem;align-items:center"><span class="pathbadge ${cat === 'Foundations' ? 'GRC' : cat}" id="pathBadge">Your path: ${esc(PATHS[cat])} · ${esc(FACTIONS[cat])}</span><span class="chip b" style="display:inline-flex;align-items:center;gap:.4rem">${insignia(r.name)}🔐 ${esc(clearanceOf(s.xp).name)}</span><span class="chip ${s.plan === 'paid' ? 'g' : 'a'}">${s.plan === 'paid' ? 'Paid plan' : 'Free plan'}</span>${me.provisional ? '<span class="chip a">Provisional result</span>' : ''}</div>
       </div></div>
       <div style="min-width:min(320px,100%);flex:1;max-width:420px">
         <div class="row note"><span>${s.xp.toLocaleString('en-IN')} XP</span><span>${r.next ? `${nextXp.toLocaleString('en-IN')} XP to ${r.next[0]}` : 'Top rank'}</span></div>
@@ -470,7 +491,7 @@ function vDashboard() {
     <section class="card s6"><h3>Daily patches <span class="note">Reset at midnight IST</span></h3>${questList(true)}</section>
     <section class="card s12"><h3>Weekly field ops <span class="note">Ends in ${endsIn()}</span></h3>${fieldOps()}</section>
     <section class="card s4"><h3>Streak · last 28 days</h3><div class="cal">${s.days.map(d => `<i class="${d ? 'on' : ''}"></i>`).join('')}</div><p class="note" style="margin-top:.6rem">Current ${s.streak} · Longest ${s.longest} · ${s.freezes} freeze</p></section>
-    <section class="card s4"><h3>Power levels</h3>${['Offensive', 'Defensive', 'GRC'].map(k => `<div class="meter"><div class="row note"><span>${k}${me.category === k ? ' · primary' : ''}</span><span>${scores[k] || 0}</span></div><div class="bar"><i class="${k}" style="width:${scores[k] || 0}%"></i></div></div>`).join('')}</section>
+    ${powerCard(s.xp, cat === 'Foundations' ? 'Foundations' : cat)}
     <section class="card s4"><h3>Weekly league</h3><div style="display:grid;gap:.3rem"><b style="font:700 1.4rem var(--f-display);color:var(--amber)">${s.weekXp ? '🥇 Gold #' + myWeekRank() : '🥉 Bronze'}</b><span class="note">${s.weekXp} XP this week · Ends in ${endsIn()}</span><a class="btn btn-sm" href="#/academy/leaderboard" style="justify-self:start;margin-top:.4rem">Open leaderboard</a></div></section>
     <section class="card s6"><h3>Trophy case <span class="note">${badges.filter(b => b[1]).length} of ${badges.length} earned</span></h3><div class="badges">${badges.map(([e, on, t]) => `<span class="${on ? '' : 'off'}" title="${esc(t)}${on ? '' : ' (locked)'}" aria-label="${esc(t)}">${e}</span>`).join('')}</div></section>
     <section class="card s6"><h3>Recent victories</h3>${recent.length ? `<div class="list">${recent.map(m => `<div class="item"><span><span class="chip ${catChip(m.cat)}">${m.id}</span> ${esc(m.name)}</span><span class="mono" style="color:var(--amber)">+${m.xp} XP</span></div>`).join('')}</div>` : '<p class="note">No victories yet. Your first operation awaits, recruit.</p>'}</section>
@@ -483,9 +504,9 @@ const catChip = c => c === 'Offensive' ? 'r' : c === 'Defensive' ? 'b' : c === '
 // dashboard tiles: same course records and access rules as the Courses page
 function courseCard(c) {
   const col = { 'Offensive Security and Ethical Hacking': '248,113,113', 'Defensive Security and SOC': '91,140,255', 'Governance, Risk and Compliance (GRC)': '57,217,138', 'Cybersecurity Fundamentals': '167,139,250' }[c.category] || '91,140,255';
-  const tag = c.state === 'enrolled' ? '<span class="chip g" style="justify-self:start">Enrolled</span>' : c.access === 'free' ? '<span class="chip g" style="justify-self:start">Free</span>' : '<span class="chip a" style="justify-self:start"><svg class="i"><use href="#i-lock"/></svg>Needs enrolment</span>';
+  const tag = c.state === 'enrolled' ? '<span class="chip g" style="justify-self:start">Enrolled</span>' : '<span class="chip a" style="justify-self:start"><svg class="i"><use href="#i-lock"/></svg>Needs enrolment</span>';
   return `<a class="course" href="#/courses/${encodeURIComponent(c.slug)}" style="text-decoration:none;color:inherit"><div class="cv" style="background:radial-gradient(circle at 80% 30%,rgba(${col},.55),transparent 60%),repeating-linear-gradient(120deg,rgba(${col},.12) 0 2px,transparent 2px 12px),linear-gradient(135deg,rgba(${col},.3),#05080F)"><span class="chip">${esc(c.category)}</span></div>
-    <div class="bd"><b>${esc(c.title)}</b><span class="note">${[c.level, c.duration, c.access === 'free' ? 'Free' : 'Paid'].filter(Boolean).map(esc).join(' · ')}</span>${tag}</div></a>`;
+    <div class="bd"><b>${esc(c.title)}</b><span class="note">${[c.level, c.duration, 'Paid'].filter(Boolean).map(esc).join(' · ')}</span>${tag}</div></a>`;
 }
 function myWeekRank() { return boardRows('week').findIndex(r => r.me) + 1; }
 function endsIn() { const n = new Date(), d = (7 - n.getDay()) % 7, h = 23 - n.getHours(); return `${d}d ${h}h`; }
@@ -539,9 +560,11 @@ function questList(short) {
   const q = questState();
   return `<div class="list">${QUESTS.map(([k, t, xp]) => `<div class="item ${q.paid[k] ? 'done' : ''}"><span>${q[k] ? '✅' : '⬜'} ${t}</span>${q.paid[k] ? '<span class="chip g">Claimed</span>' : q[k] ? `<button class="btn btn-sm btn-primary" data-claim="${k}">Claim +${xp} XP</button>` : `<span class="mono note">+${xp} XP</span>`}</div>`).join('')}</div>${short ? '' : '<p class="note" style="margin-top:.8rem">Quests reset daily at midnight IST. Progress comes only from verified events; each reward is paid once.</p>'}`;
 }
-function bindQuests() { $$('[data-claim]').forEach(b => b.addEventListener('click', () => { const q = questState(), k = b.dataset.claim; if (q.paid[k]) return; q.paid[k] = true; addXp(QUESTS.find(x => x[0] === k)[2]); earnStreak(); saveDb(); toast('Quest reward claimed'); route(); })); }
+function bindQuests() { $$('[data-claim]').forEach(b => b.addEventListener('click', () => { const q = questState(), k = b.dataset.claim; if (q.paid[k]) return; q.paid[k] = true; window.YojoCities && YojoCities.add('patch', q.day + ':' + k); addXp(QUESTS.find(x => x[0] === k)[2]); earnStreak(); saveDb(); toast('Quest reward claimed'); route(); })); }
+function dkeyWeek() { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.toISOString().slice(0, 10); }  // Monday of this week
 function fieldOps() {
   const s = me.stats, ops = [['Clear 3 labs this week', Math.min(3, s.cleared.length), 3, 150], ['Keep a 5-day streak', Math.min(5, s.streak), 5, 100], ['Claim 10 daily patches', Math.min(10, Object.keys(questState().paid).length + 4), 10, 80]];
+  if (window.YojoCities) YojoCities.fieldOps(ops.map(([t, n, of, xp]) => ({ id: t, title: t, done: n >= of, xp })), 'demo:' + dkeyWeek());
   return `<div class="fops">${ops.map(([t, n, of, xp]) => `<div class="item" style="display:grid;gap:.45rem"><div class="row"><b>${t}</b><span class="mono note">${n}/${of} · +${xp} XP</span></div><div class="bar"><i style="width:${100 * n / of}%"></i></div></div>`).join('')}</div>`;
 }
 
@@ -631,13 +654,12 @@ const csLink = c => '#/courses/' + encodeURIComponent(c.slug);
 function csActs(c, inDetail) {
   const view = { label: 'View Course', href: csLink(c) };
   if (c.state === 'enrolled') return [{ label: c.done ? 'Continue Learning' : 'Start Learning', href: csLink(c) + (inDetail ? '' : '?go=next'), cls: 'pri' }];
-  if (c.state === 'free') return inDetail ? [] : [{ label: 'Explore Free Course', href: view.href, cls: 'pri' }];
   return (inDetail ? [] : [view]).concat(c.plan === 'paid' ? [{ label: 'Enroll Now', act: 'enrol', id: c.id, cls: inDetail ? 'pri' : 'amb' }] : [{ label: 'View Plans', act: 'plans', cls: 'amb' }]);
 }
-const csAccess = c => c.state === 'enrolled' ? 'You are enrolled in a batch that runs this course, so all its published lessons, labs and assessments are open to you.'
-  : c.state === 'free' ? `This is a free course. Every published lesson is open to you on the ${c.plan === 'paid' ? 'Paid' : 'Free'} plan.`
-  : `This course needs enrolment. ${c.plan === 'paid' ? 'Your Paid plan does not unlock it on its own: send an enrolment request and an admin adds you to a batch.' : 'On the Free plan you can read the outline and FAQs and open any preview lessons. Upgrade and enrol to unlock it.'}`;
-function lessonBtn(c, l) { return l.open ? `<button type="button" class="cx-btn sm ${l.done ? '' : 'pri'}" data-cx="lesson" data-id="${esc(c.id + '|' + l.id)}">${l.done ? 'Open again' : l.preview && c.state === 'locked' ? 'Preview' : 'Open'}</button>` : '<span class="cx-note">🔒 Locked</span>'; }
+// LIVE: academy-live.js sets window.YojoCsAccess (price, purchase and approval state from the API).
+const csAccess = c => window.YojoCsAccess ? window.YojoCsAccess(c) : c.state === 'enrolled' ? 'You are enrolled in a batch that runs this course, so all its published lessons, labs and assessments are open to you.'
+  : `This course needs enrolment. ${c.plan === 'paid' ? 'Your Paid plan does not unlock it on its own: send an enrolment request and an admin adds you to a batch.' : 'On the Free plan you can read the outline and FAQs. Upgrade and enrol to unlock it. For a course demo, contact Yojo.'}`;
+function lessonBtn(c, l) { return l.open ? `<button type="button" class="cx-btn sm ${l.done ? '' : 'pri'}" data-cx="lesson" data-id="${esc(c.id + '|' + l.id)}">${l.done ? 'Open again' : 'Open'}</button>` : '<span class="cx-note">🔒 Locked</span>'; }
 function vCourses(slug) {
   slug = slug ? decodeURIComponent(slug.split('?')[0]) : '';
   const all = myCatalog(), plan = all[0] ? all[0].plan : 'free';
@@ -650,10 +672,10 @@ function vCourses(slug) {
   } else {
     const mine = all.filter(c => c.state === 'enrolled'), others = all.filter(c => c.state !== 'enrolled'), req = me.stats.paidRequest;
     $('#view').innerHTML = `<div id="acRoot" class="cx"><section class="ac-hero"><div><span class="eyebrow">Cyber Arsenal · Courses</span><h1>Build real cyber skills with <span class="grad-text">trainer-led campaigns</span></h1>
-        <p class="note">Your plan: <b>${plan === 'paid' ? 'Paid' : 'Free'}</b>. ${plan === 'paid' ? 'Courses open once you are enrolled in them.' : 'Free courses and preview lessons are open to you.'}</p></div></section>
+        <p class="note">Your plan: <b>${plan === 'paid' ? 'Paid' : 'Free'}</b>. ${plan === 'paid' ? 'Courses open once you are enrolled in them.' : 'Labs stay open to you. Courses open once you buy and enrol in them.'}</p></div></section>
       ${mine.length ? `<section class="ac-sec"><h2>My courses <span class="note">${mine.length} enrolled</span></h2><div class="cx-grid">${mine.map(c => myCourseCard(c)).join('')}</div></section>` : plan === 'paid' ? '<section class="ac-sec"><div class="cx-empty">You are on the Paid plan but not enrolled in a course yet. Pick a course below and send an enrolment request.</div></section>' : ''}
       <section class="ac-sec"><h2>${mine.length ? 'Explore more courses' : 'All courses'}</h2><p class="note" style="margin:-.3rem 0 .8rem">Open <b>FAQs</b> on any card for answers about that course.</p><div id="csGrid"></div></section>
-      <section class="ac-sec" id="plans"><h2>Plans</h2><div class="grid g12"><section class="card s6"><h3>Free</h3><ul class="note"><li>Free courses and preview lessons</li><li>Labs, XP, streak and leaderboard</li><li>Daily Patches and Intel</li></ul>${plan === 'paid' ? '' : '<span class="chip g">Your plan</span>'}</section>
+      <section class="ac-sec" id="plans"><h2>Plans</h2><div class="grid g12"><section class="card s6"><h3>Free</h3><ul class="note"><li>Labs, XP, streak and leaderboard</li><li>Daily Patches and Intel</li></ul>${plan === 'paid' ? '' : '<span class="chip g">Your plan</span>'}</section>
       <section class="card s6" style="border-color:rgba(255,176,0,.4)"><h3>Paid <span class="chip a">Premium</span></h3><ul class="note"><li>Enrol in trainer-led courses (an admin adds you to the batch)</li><li>Mentor and placement track</li><li>Certificates where a course offers one</li></ul>
         ${plan === 'paid' ? '<span class="chip g">Your plan</span>' : req ? '<span class="chip a">Payment verification pending · admin approval</span>' : '<button class="btn btn-amber btn-sm" id="goPaid">Request paid access</button>'}<p class="note" style="margin-top:.6rem">The price is set by an admin.</p></section></div></section></div>`;
     CourseUI.catalog($('#csGrid'), opts({ courses: others }));
@@ -677,7 +699,9 @@ function vCourses(slug) {
         const ov = modal(`<div class="row"><h2>${esc(l.title)}</h2><button class="btn btn-sm" data-close>Close</button></div><p class="note">${esc(l.type)}</p>
           ${l.url ? `<p><a class="btn btn-sm" href="${esc(l.url)}">Open ${esc(l.type.toLowerCase())}</a></p>` : ''}${l.file ? `<p>File: <b>${esc(l.file.name)}</b> (${l.file.sizeMB} MB)${l.dl ? ' · downloadable' : ''}</p><p class="note">The player opens here in the full build.</p>` : ''}
           <button class="btn btn-primary btn-sm" id="lsDone">Mark as complete</button>`);
-        $('#lsDone').addEventListener('click', () => { try { YojoCourses.complete(me.email, cid, lid); ov.remove(); toast('Lesson marked complete.'); vCourses(slug); } catch (x) { toast(x.message); } });
+        $('#lsDone').addEventListener('click', () => { try { YojoCourses.complete(me.email, cid, lid); ov.remove(); toast('Lesson marked complete.');
+          if (window.YojoCities) { YojoCities.add('lesson', cid + '|' + lid); const cc = YojoCourses.forStudent(me.email).find(x => x.id === cid); if (cc && cc.pct >= 100) YojoCities.add('course_done', cid); }
+          vCourses(slug); } catch (x) { toast(x.message); } });
       } catch (x) { toast(x.message); } }
   });
 }
@@ -722,7 +746,7 @@ function liveBoot() {
 }
 function demoBoot() {
   if (!me) { $('#gate').hidden = false; if (sess && !me) $('#gateMsg').textContent = 'This area is for students only.'; return; }
-  if (!me.category && !me.provisional) { $('#gate').hidden = false; $('#gateMsg').textContent = 'Finish the 18-question questionnaire first to unlock your Academy.'; return; }
+  if (!me.category && !me.provisional) { $('#gate').hidden = false; $('#gateMsg').textContent = 'Finish the path quiz (real-life scenarios) first to unlock your Academy.'; return; }
   initStats(me); streakInit(me.stats); saveDb();
   $('#app').hidden = false; document.title = `${first()} · Student Academy | Yojo Cyber Academy`;
   route(); streakCheck();
@@ -730,7 +754,9 @@ function demoBoot() {
 addEventListener('storage', e => { if (e.key === SHARED_KEY && !e.newValue) location.href = 'index.html'; });
 </script>
 <script src="academy-game.js"></script>
-<script src="academy-mission1.js"></script>
+<script src="academy-unlock.js"></script><script src="academy-upgrade.js"></script><script src="resume-builder.js"></script>
+<script src="academy-mission1.js?v=20261109c"></script>
+<script src="academy-cities.js?v=20261109c"></script>
 <script src="academy-story.js"></script>
 <script src="insight-core.js"></script><script src="insight-sdk.js"></script>
 </body>

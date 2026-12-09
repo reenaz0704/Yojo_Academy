@@ -1,16 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import {
-  ArrayMaxSize,
-  IsArray,
-  IsEmail,
-  IsIn,
-  IsUUID,
-  IsOptional,
-  IsString,
-  MaxLength,
-  MinLength,
-  ValidateIf,
-} from 'class-validator';
+import { ArrayMaxSize, IsArray, IsEmail, IsIn, IsOptional, IsString, IsUUID, Length, Matches, MaxLength, MinLength, ValidateIf } from 'class-validator';
 
 export class CreateInviteDto {
   @ApiProperty() @IsEmail() @MaxLength(254) email!: string;
@@ -29,6 +18,11 @@ export class CreateInviteDto {
   @ArrayMaxSize(20)
   @IsUUID('all', { each: true })
   batchIds?: string[];
+  // Owner, 20 Nov 2026: trainer details entered by the admin, copied to the trainer's profile when they accept.
+  @ApiPropertyOptional() @IsOptional() @IsString() @Length(2, 100) name?: string;
+  @ApiPropertyOptional() @IsOptional() @Matches(/^[0-9+ -]{8,16}$/) phone?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(80) designation?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(120) speciality?: string;
 }
 
 /** The invitee email comes from the stored request; role fields are needed only to approve. */

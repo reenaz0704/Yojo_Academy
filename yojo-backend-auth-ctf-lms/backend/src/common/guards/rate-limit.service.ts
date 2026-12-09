@@ -18,11 +18,14 @@ export const RATE_CLASSES: Record<string, { limit: number; windowSec: number }> 
   general_user: { limit: 300, windowSec: 60 },
   // Public website forms and subscriptions (per IP, and per email or phone hash).
   public_form_ip: { limit: 10, windowSec: 3600 },
+  job_match_ip: { limit: 20, windowSec: 3600 },
   public_form_contact: { limit: 5, windowSec: 3600 },
   subscribe_ip: { limit: 10, windowSec: 3600 },
   unsubscribe_ip: { limit: 30, windowSec: 3600 },
   // Student ↔ trainer messages, per user.
   message_user: { limit: 30, windowSec: 3600 },
+  // City campaign sync (pulls lab results from mission-api, pays city bonuses), per user.
+  campaign_sync_user: { limit: 120, windowSec: 3600 },
   // Trainer desk: remarks and admin requests; lab nudges; student feedback on trainers.
   trainer_note_user: { limit: 40, windowSec: 3600 },
   nudge_user: { limit: 40, windowSec: 3600 },
@@ -31,6 +34,10 @@ export const RATE_CLASSES: Record<string, { limit: number; windowSec: number }> 
   mission_submit_user: { limit: 30, windowSec: 600 },
   // Intel comments and content reports, per user.
   comment_user: { limit: 20, windowSec: 3600 },
+  // Course checkout: order creation and payment starts, per IP (double clicks are absorbed by idempotency).
+  checkout_ip: { limit: 60, windowSec: 3600 },
+  // Payment provider webhooks, per IP (Razorpay retries bursts after an outage).
+  webhook_ip: { limit: 600, windowSec: 60 },
 };
 
 @Injectable()

@@ -168,7 +168,7 @@
      Each course carries its public listing fields next to its curriculum. Only fields set here are ever shown:
      an empty value means the page leaves that detail out. Labs listed come from the Yojo training-programme PDF. */
   const CATALOG_FIELDS = {
-    'C-FND': { slug: 'cyber-foundations', category: 'Cybersecurity Fundamentals', format: ['Instructor-led', 'Self-paced'], access: 'free', featured: true, prerequisites: 'None', audience: 'Beginners starting in cybersecurity.', overview: 'Networks, Linux and the security mindset. The starting point for every Yojo path.' },
+    'C-FND': { slug: 'cyber-foundations', category: 'Cybersecurity Fundamentals', format: ['Instructor-led', 'Self-paced'], access: 'paid', featured: true, prerequisites: 'None', audience: 'Beginners starting in cybersecurity.', overview: 'Networks, Linux and the security mindset. The starting point for every Yojo path.' },
     'C-SOC': { slug: 'soc-analyst', category: 'Defensive Security and SOC', format: ['Instructor-led', 'Lab-based'], access: 'paid', featured: true, certificate: 'Yojo completion certificate', previewLessons: ['SIEM fundamentals'],
       labs: ['Wazuh/Splunk SIEM deployment', 'Real-time alert triage simulation', 'Forensic timeline with Autopsy and Volatility', 'Ransomware IR war room'] },
     'C-OPS': { slug: 'offensive-ops', category: 'Offensive Security and Ethical Hacking', format: ['Instructor-led'], access: 'paid', certificate: 'Yojo completion certificate' },
@@ -239,14 +239,15 @@
       desc: 'Four warm-up Capture the Flag challenges you can solve in the browser.', outcomes: ['Decode Base64 and hex data', 'Recognise ROT13', 'Read HTTP response headers'],
       modules: [{ id: 'M1', title: 'Warm-up flags', lessons: [['Crypto-100: Not encryption'], ['Forensics-100: Hex dump'], ['OSINT-100: Thirteen steps'], ['Web-100: Check the headers']].map(([t], k) => ({ id: 'LS-ctf' + k, title: t, type: 'Lab', concept: false, status: 'Published', file: null, url: 'index.html#ctf', release: null, batchOnly: false, dl: false })) }],
       versions: [{ v: 1, status: 'Published', author: 'Content Admin', at: T - 5 * DAY, summary: 'Listed in the catalog' }],
-      slug: 'ctf-starter', category: 'Capture the Flag (CTF)', format: ['Lab-based', 'Self-paced'], access: 'free', featured: false, labs: [], certificate: '', prerequisites: 'None', audience: 'Anyone curious about CTFs.', addedAt: T - 5 * DAY, faqs: [] });
+      slug: 'ctf-starter', category: 'Capture the Flag (CTF)', format: ['Lab-based', 'Self-paced'], access: 'paid', featured: false, labs: [], certificate: '', prerequisites: 'None', audience: 'Anyone curious about CTFs.', addedAt: T - 5 * DAY, faqs: [] });
     const IMG = { 'C-FND': 'cyber-foundations', 'C-SOC': 'soc-analyst', 'C-OPS': 'offensive-ops', 'C-CEH': 'ceh-v13', 'C-VAPT': 'vapt', 'C-IR': 'incident-response', 'C-SIEM': 'siem', 'C-CISM': 'cism', 'C-GRC': 'grc', 'C-CTF': 'ctf-starter', 'C-CISA': 'cisa', 'C-CCNA': 'ccna', 'C-NET': 'networking' }; // course banners in assets/courses
     d.courses.forEach(c => { if (!c.image && IMG[c.id]) c.image = 'assets/courses/' + IMG[c.id] + '.jpg'; });
     d.courses.forEach(c => { const f = CATALOG_FIELDS[c.id];
       if (f && !c.slug) { Object.assign(c, { labs: [], certificate: '', faqs: [], featured: false, ...f }); if (f.previewLessons) c.modules.forEach(m => m.lessons.forEach(l => { if (f.previewLessons.includes(l.title)) l.preview = true; })); delete c.previewLessons; }
       if (!c.slug) c.slug = String(c.title || c.id).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
       if (!c.category) c.category = c.track || 'Cybersecurity Fundamentals';
-      if (!c.access) c.access = 'paid'; c.format = c.format || []; c.labs = c.labs || []; c.faqs = c.faqs || [];
+      // Owner, 6 Nov: no free courses and no preview (demo) lessons; Yojo gives course demos directly.
+      c.access = 'paid'; c.modules.forEach(m => m.lessons.forEach(l => { delete l.preview; })); c.format = c.format || []; c.labs = c.labs || []; c.faqs = c.faqs || [];
       if (!c.addedAt) c.addedAt = ((c.versions || []).slice(-1)[0] || {}).at || T - 60 * DAY; });
   }
   tidy(db);
@@ -575,7 +576,7 @@
   /* ---------------- course catalog API (public pages + student LMS) ----------------
      The server decides what each caller may see. Public calls get listing fields and the curriculum outline
      (titles only). Lesson files, links, labs and assessments come only from lesson(), which checks entitlement:
-     a free course, a preview lesson, or enrolment in a batch the course runs in. A Paid plan alone is not enrolment. */
+     enrolment in a batch the course runs in. There are no free courses or preview lessons (owner, 6 Nov). */
   const PLAN_LABEL = { free: 'Free', paid: 'Paid' };
   const pubLessons = c => c.modules.map(m => ({ id: m.id, title: m.title, lessons: m.lessons.filter(l => l.status === 'Published').map(l => ({ id: l.id, title: l.title, type: l.type, preview: !!l.preview })) })).filter(m => m.lessons.length || c.modules.length === 1);
   function courseFaqs(c) { // answers are built only from what the course record says; owner-written FAQs are added on top
@@ -588,8 +589,7 @@
     add('Is the course self-paced or instructor-led?', c.format.length ? c.format.join(' and ') + '.' : '');
     add('Are hands-on labs included?', labs.length ? 'Yes: ' + labs.join(', ') + '.' : '');
     add('How long does the course take?', c.duration || '');
-    add('What access does my current plan provide?', c.access === 'free' ? 'This is a free course. Every published lesson is open to any signed-in student, on the Free or the Paid plan.'
-      : 'This course is part of the paid programme. Full lessons, labs and assessments open once you are enrolled in a batch that runs it. A Paid plan does not unlock every course on its own.' + (lessons.some(l => l.preview) ? ' Preview lessons are open to every signed-in student.' : ''));
+    add('What access does my current plan provide?', 'This course is part of the paid programme. Full lessons, labs and assessments open once you are enrolled in a batch that runs it. A Paid plan does not unlock every course on its own. For a course demo, contact Yojo.');
     add('Is a certificate available?', c.certificate ? c.certificate + ' when you complete the course.' : '');
     (c.faqs || []).filter(f => f.q && f.a).forEach(f => { const i = out.findIndex(x => x.q.toLowerCase() === f.q.trim().toLowerCase()); const row = { q: f.q.trim(), a: f.a.trim(), src: 'owner' }; if (i >= 0) out[i] = row; else out.push(row); });
     return out;
@@ -607,8 +607,7 @@
   function entitlement(c, email) { // server-side: the plan and the batch come from the stored records, never from the page
     const u = userRec(email); if (!u || u.role !== 'student') return { state: 'guest', plan: '' };
     const plan = u.stats && u.stats.plan === 'paid' ? 'paid' : 'free', s = studentFor(email);
-    if (s && c.batches.includes(s.batch) && (c.access === 'free' || plan === 'paid')) return { state: 'enrolled', plan, sid: s.id };
-    if (c.access === 'free') return { state: 'free', plan, sid: s && s.id };
+    if (s && c.batches.includes(s.batch) && plan === 'paid') return { state: 'enrolled', plan, sid: s.id };
     return { state: 'locked', plan, sid: s && s.id };
   }
   const Courses = {
@@ -616,9 +615,9 @@
     get(slug) { reload(); const c = published().find(x => x.slug === slug || x.id === slug); return c ? pub(c) : null; },
     categories() { reload(); return [...new Set(published().map(c => c.category))]; },
     forStudent(email) { reload(); return published().map(c => { const e = entitlement(c, email), p = pub(c), done = e.sid ? (db.progress || {})[e.sid] || {} : (db.publicProgress || {})[email] || {};
-      const open = e.state === 'enrolled' || e.state === 'free';
+      const open = e.state === 'enrolled';
       p.state = e.state; p.plan = e.plan;
-      p.modules.forEach(m => m.lessons.forEach(l => { l.open = open || l.preview; l.done = !!done[l.id]; }));
+      p.modules.forEach(m => m.lessons.forEach(l => { l.open = open; l.done = !!done[l.id]; }));
       p.done = p.modules.reduce((a, m) => a + m.lessons.filter(l => l.done).length, 0); p.pct = p.lessonCount ? Math.round(100 * p.done / p.lessonCount) : 0;
       return p; }); },
     lesson(email, courseId, lessonId) { // the only call that returns lesson content
@@ -626,7 +625,7 @@
       if (!c || !l) throw Object.assign(new Error('Lesson not found.'), { code: 404 });
       const e = entitlement(c, email);
       if (e.state === 'guest') throw Object.assign(new Error('Sign in as a student to open lessons.'), { code: 401 });
-      if (!(e.state === 'enrolled' || e.state === 'free' || l.preview)) throw Object.assign(new Error(c.access === 'paid' ? 'This lesson opens after you enrol in this course.' : 'Not available.'), { code: 403 });
+      if (e.state !== 'enrolled') throw Object.assign(new Error('This lesson opens after you enrol in this course.'), { code: 403 });
       return { id: l.id, title: l.title, type: l.type, url: l.url || '', file: l.file ? { name: l.file.name, sizeMB: l.file.sizeMB } : null, dl: !!l.dl };
     },
     complete(email, courseId, lessonId) { Courses.lesson(email, courseId, lessonId); const e = entitlement(db.courses.find(x => x.id === courseId), email);

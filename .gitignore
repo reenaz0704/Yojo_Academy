@@ -39,6 +39,7 @@ openapi.json
 
 # ---- local backups and older copies (kept on the laptop only) ----
 _backup-*/
+backups/
 yojo-backend-m1/
 
 # ---- OS and editor files ----

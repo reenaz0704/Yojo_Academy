@@ -1,0 +1,182 @@
+# KVM 2 (200.97.177.82): yojoacademy.com, www.yojoacademy.com, api.yojoacademy.com
+# Only Traefik publishes ports (80, 443). Postgres and Redis sit on an internal network with persistent volumes.
+# Secrets come from .env next to this file (copy .env.example; never commit .env).
+name: yojo
+
+x-backend-env: &backend-env
+  NODE_ENV: production
+  APP_ENV: production
+  PORT: "3000"
+  LOG_LEVEL: info
+  DATABASE_URL: postgresql://yojo_app:${YOJO_APP_PASSWORD:?}@postgres:5432/yojo?schema=public
+  REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379/0
+  FIELD_ENCRYPTION_KEY: ${FIELD_ENCRYPTION_KEY:?}
+  FIELD_ENCRYPTION_KEY_ID: ${FIELD_ENCRYPTION_KEY_ID:-prod-1}
+  OTP_HMAC_SECRET: ${OTP_HMAC_SECRET:?}
+  PUBLIC_APP_URL: https://yojoacademy.com
+  CORS_DISABLED: "false"
+  CORS_ALLOWED_ORIGINS: https://yojoacademy.com,https://www.yojoacademy.com,https://api.yojoacademy.com
+  STAFF_EMAIL_DOMAINS: ${STAFF_EMAIL_DOMAINS:-yojosolutions.com}
+  SESSION_COOKIE_SECURE: "true"
+  TRUST_PROXY_HOPS: "1"
+  SWAGGER_ENABLED: "false"
+  MAIL_DRIVER: ${MAIL_DRIVER:-zeptomail}
+  MAIL_FROM: ${MAIL_FROM:?}
+  ZEPTOMAIL_TOKEN: ${ZEPTOMAIL_TOKEN:-}
+  ZEPTOMAIL_API_URL: ${ZEPTOMAIL_API_URL:-https://api.zeptomail.in/v1.1/email}
+  ENQUIRY_NOTIFY_EMAIL: ${ENQUIRY_NOTIFY_EMAIL:-}
+  PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-none}
+  RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+  RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+  RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
+  PAYMENT_AUTO_APPROVE: ${PAYMENT_AUTO_APPROVE:-false}
+  PAYMENT_SUPPORT_EMAIL: ${PAYMENT_SUPPORT_EMAIL:-}
+  LAB_PROVIDER_URL: https://labs.yojoacademy.com
+  MISSION_SERVICE_SECRET: ${MISSION_SERVICE_SECRET:?}
+  ADZUNA_APP_ID: ${ADZUNA_APP_ID:-}
+  ADZUNA_APP_KEY: ${ADZUNA_APP_KEY:-}
+  GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+
+services:
+  traefik:
+    image: traefik:v3.6
+    restart: unless-stopped
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --providers.docker.network=yojo_edge
+      - --entrypoints.web.address=:80
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+      - --entrypoints.websecure.address=:443
+      - --entrypoints.websecure.http.tls.certresolver=le
+      - --certificatesresolvers.le.acme.email=${ACME_EMAIL:?}
+      - --certificatesresolvers.le.acme.storage=/letsencrypt/acme.json
+      - --certificatesresolvers.le.acme.httpchallenge.entrypoint=web
+      - --api.dashboard=false
+      - --log.level=WARN
+      - --accesslog=true
+    ports: ["80:80", "443:443"]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - letsencrypt:/letsencrypt
+    networks: [edge]
+    security_opt: ["no-new-privileges:true"]
+
+  frontend:
+    image: ${REGISTRY:?}/yojo-frontend:${TAG:-latest}
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [edge]
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.site.rule=Host(`yojoacademy.com`)
+      - traefik.http.routers.site.entrypoints=websecure
+      - traefik.http.services.site.loadbalancer.server.port=8080
+      # www -> apex (one canonical origin, so session cookies always match)
+      - traefik.http.routers.www.rule=Host(`www.yojoacademy.com`)
+      - traefik.http.routers.www.entrypoints=websecure
+      - traefik.http.routers.www.middlewares=www-to-apex
+      - traefik.http.middlewares.www-to-apex.redirectregex.regex=^https://www\.yojoacademy\.com/(.*)
+      - traefik.http.middlewares.www-to-apex.redirectregex.replacement=https://yojoacademy.com/$${1}
+      - traefik.http.middlewares.www-to-apex.redirectregex.permanent=true
+
+  migrate:
+    image: ${REGISTRY:?}/yojo-api:${TAG:-latest}
+    restart: "no"
+    command: ["npx", "prisma", "migrate", "deploy"]
+    environment:
+      DATABASE_URL: postgresql://yojo_owner:${YOJO_OWNER_PASSWORD:?}@postgres:5432/yojo?schema=public
+    networks: [data]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    image: ${REGISTRY:?}/yojo-api:${TAG:-latest}
+    restart: unless-stopped
+    environment: *backend-env
+    volumes: [storage:/data/storage]
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [edge, data]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    labels:
+      - traefik.enable=true
+      # Same-origin API for the pages (yojoacademy.com/api/...) and the api. subdomain.
+      - traefik.http.routers.api.rule=Host(`api.yojoacademy.com`) || (Host(`yojoacademy.com`) && PathPrefix(`/api/`))
+      - traefik.http.routers.api.entrypoints=websecure
+      - traefik.http.routers.api.priority=100
+      - traefik.http.services.api.loadbalancer.server.port=3000
+      # readiness is for the operator only
+      - traefik.http.routers.api-ready.rule=Path(`/api/v1/health/ready`)
+      - traefik.http.routers.api-ready.entrypoints=websecure
+      - traefik.http.routers.api-ready.priority=200
+      - traefik.http.routers.api-ready.middlewares=deny-all
+      - traefik.http.middlewares.deny-all.ipallowlist.sourcerange=127.0.0.1/32
+
+  worker:
+    image: ${REGISTRY:?}/yojo-api:${TAG:-latest}
+    restart: unless-stopped
+    command: ["node", "dist/worker.js"]
+    environment: *backend-env
+    volumes: [storage:/data/storage]
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [data, egress]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?}
+      POSTGRES_DB: postgres
+      YOJO_OWNER_PASSWORD: ${YOJO_OWNER_PASSWORD:?}
+      YOJO_APP_PASSWORD: ${YOJO_APP_PASSWORD:?}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
+    networks: [data]
+    shm_size: 256m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d yojo"]
+      interval: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?}", "--maxmemory-policy", "noeviction"]
+    volumes: [redisdata:/data]
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep PONG"]
+      interval: 5s
+      retries: 20
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
+
+networks:
+  edge:
+    name: yojo_edge
+  data:
+    internal: true   # no internet, not reachable from outside the host
+  egress: {}         # worker: outbound mail / Razorpay / lab service
+
+volumes:
+  pgdata:
+  redisdata:
+  storage:
+  letsencrypt:

@@ -20,6 +20,8 @@ export class LoginService {
   assertCanSignIn(user: Pick<User, 'status'>): void {
     if (user.status === 'suspended')
       throw new AppError(403, 'ACCOUNT_SUSPENDED', 'This account is suspended. Contact Yojo support.');
+    if (user.status === 'archived')
+      throw new AppError(403, 'ACCOUNT_ARCHIVED', 'This account is no longer active. Contact Yojo Solutions.');
     if (user.status === 'deleted')
       throw new AppError(403, 'ACCOUNT_UNAVAILABLE', 'This account is no longer available.');
   }

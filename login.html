@@ -75,7 +75,7 @@ header.site .wrap{max-width:1200px;margin:0 auto;padding:0 clamp(16px,4vw,32px);
 .logo{display:flex;align-items:center;gap:.65rem;text-decoration:none;color:var(--text)}
 .logo svg{width:40px;height:40px}
 .logo .wm{display:flex;flex-direction:column;line-height:1}
-.logo .wm b{font:700 1.2rem var(--f-display);letter-spacing:.06em}
+.logo .wm b{font:700 1.2rem "Space Grotesk","Segoe UI",Arial,sans-serif;letter-spacing:.06em}
 .logo .wm small{font:600 .6rem var(--f-mono);letter-spacing:.24em;color:var(--green);margin-top:.3em}
 .hdr-right{display:flex;gap:.6rem;align-items:center}
 
@@ -263,6 +263,7 @@ html.embed #yojoConsent{display:none!important} /* the public page shows its own
         <div class="seg sub" role="tablist" aria-label="Employee type">
           <button role="tab" id="tab-trainer" aria-selected="true" data-staff="trainer">Trainer</button>
           <button role="tab" id="tab-admin" aria-selected="false" data-staff="admin">Admin</button>
+          <button role="tab" id="tab-institution" aria-selected="false" data-staff="institution">Institution</button>
         </div>
         <div class="staff-banner"><svg class="i"><use href="#i-lock"/></svg>Restricted: authorised Yojo staff only</div>
       </div>
@@ -640,7 +641,7 @@ function viewSignup(prefill) {
       const u = { email, role: 'student', origin: inst ? 'institution' : 'new', institution: inst ? su.inst : '', profile: { ...p }, category: null, consent, google: su.google, status: 'active', id: 'U-' + (20420 + db.users.length) };
       db.users.push(u); save(); audit('student sign-up', email); window.YojoInsight&&YojoInsight.track('signup_completed',{feature:u.origin});
       S.ctx.signup = null;
-      sendMail(email, 'Welcome to Yojo Cyber Academy', `Your account ${u.id} is ready. Next: an 18-question puzzle quiz.`);
+      sendMail(email, 'Welcome to Yojo Cyber Academy', `Your account ${u.id} is ready. Next: a short quiz of real-life scenarios.`);
       startSession(u);
     };
     su.google ? create() : viewOtp(email, create, () => viewSignup());
@@ -707,31 +708,24 @@ function viewMissing(u) {
     routeStudent(u);  // under-18 DOB added now? guardian fields appear next
   });
 }
-/* ---- 18-question aptitude questionnaire (PDF 06A / 06B) ----
+/* ---- path questionnaire: 15 real-life scenarios, "this happens, what would you do?" (owner, 6 Nov) ----
    Demo note: the spec keeps answer keys and weights on the server. Here they live in the page. */
 const QBANK = [
-  // Block 1: logic and pattern puzzles (right / wrong)
-  { b: 'LOGIC PUZZLE', q: 'Which one is the odd one out?', o: ['Apple', 'Banana', 'Carrot', 'Mango'], key: 2, w: { D: .5, G: .5 } },
-  { b: 'LOGIC PUZZLE', q: 'What number comes next in this series?', sub: '3   6   11   18   ?', o: ['25', '27', '29', '31'], key: 1, w: { D: .6, G: .4 } },
-  { b: 'LOGIC PUZZLE', q: 'What number comes next?', sub: '1   1   2   3   5   8   ?', o: ['11', '12', '13', '15'], key: 2, w: { D: .6, O: .4 } },
-  { b: 'LOGIC PUZZLE', q: 'Order four files by these rules: C comes first, D comes last, B comes before A. What is the order?', o: ['C, A, B, D', 'C, B, A, D', 'B, C, A, D', 'C, B, D, A'], key: 1, w: { G: .7, D: .3 } },
-  // Block 2: riddles and lateral thinking (right, or partial for a good alternative)
-  { b: 'RIDDLE', q: 'What has keys but cannot open a single lock?', o: ['A piano', 'A map', 'A locksmith', 'A diary'], key: 0, part: [3], w: { O: .5, D: .5 } },
-  { b: 'RIDDLE', q: 'A man pushes his car up to a hotel, then tells its owner he is bankrupt. Why?', o: ['He is playing a board game', 'He lost his job that morning', 'The car was stolen from him', 'The hotel is closed'], key: 0, w: { O: .7, D: .3 } },
-  { b: 'RIDDLE', q: 'The more of these you take, the more you leave behind. What are they?', o: ['Photos', 'Footsteps', 'Notes', 'Breaths'], key: 1, part: [0], w: { O: .6, G: .4 } },
-  // Block 3: problem-solving scenarios (chosen path = 1, other paths = 0.5)
-  { b: 'SCENARIO', q: 'A new phone app asks for many permissions. What do you do first?', o: ['Deny each one and test what breaks', 'Check its reviews and watch its data usage', 'Read the privacy policy and company terms'], map: ['O', 'D', 'G'] },
-  { b: 'SCENARIO', q: 'Your office water bill doubles this month. What do you do first?', o: ['Compare the meter readings day by day', 'Shut valves one by one to test for a leak', 'Read the billing terms and raise a ticket with records'], map: ['D', 'O', 'G'] },
-  { b: 'SCENARIO', q: 'Things keep going missing from a shared cupboard. Your first move?', o: ['Work out every way someone could get in', 'Set up a simple log of who opens it and when', 'Propose a check-in and check-out rule for everyone'], map: ['O', 'D', 'G'] },
-  { b: 'SCENARIO', q: 'Your college fest has half the budget it needs. You:', o: ['Find a clever shortcut nobody has tried', 'Track every rupee daily to catch overspending early', 'Agree spending rules and approvals before anything is bought'], map: ['O', 'D', 'G'] },
-  { b: 'SCENARIO', q: 'A team shortcut saves a day but skips an agreed step. You:', o: ['Use it and see if anything breaks', 'Follow the step and report the delay', "Ask the rule owner's view and note the risk"], map: ['O', 'D', 'G'] },
-  // Block 4: psychometric (1 to 5 scale, score = (value - 1) / 4) and one forced choice
-  { b: 'PSYCHOMETRIC', q: 'I enjoy working out how something could be made to fail.', scale: 1, w: { O: 1 } },
-  { b: 'PSYCHOMETRIC', q: 'I stay calm and methodical when many things go wrong at once.', scale: 1, w: { D: 1 } },
-  { b: 'PSYCHOMETRIC', q: 'I like writing clear checklists and step-by-step procedures.', scale: 1, w: { G: 1 } },
-  { b: 'PSYCHOMETRIC', q: 'I like taking things apart to see how they work.', scale: 1, w: { O: 1 } },
-  { b: 'PSYCHOMETRIC', q: 'I notice small details that other people miss.', scale: 1, w: { D: 1 } },
-  { b: 'PSYCHOMETRIC', q: 'When I start something new, I usually...', o: ['Plan first, then act', 'Try things and adjust as I go'], forced: [{ G: 1, D: .5, O: 0 }, { O: 1, D: .5, G: 0 }] }
+  { b: 'SCENARIO', q: 'Your company is attacked by hackers right now. What would you do?', o: ['Stay calm, cut off the attack and get the systems running again.', 'Think like the attacker: find the exact weak spot they used to get in.', 'Make sure rules and terms are set beforehand, so no one can attack this way again.'], map: ['D', 'O', 'G'] },
+  { b: 'SCENARIO', q: 'Your phone suddenly shows: "Your files are locked. Pay to unlock them." What would you do?', o: ['Report it to the cyber crime cell and check what the law and your phone plan say.', 'Restore from a backup, reset the phone and lock it down.', 'Study how the lock works and whether it can be broken without paying.'], map: ['G', 'D', 'O'] },
+  { b: 'SCENARIO', q: 'Your college lets you test its new website before launch. What would you do first?', o: ['Try every trick to break in and list each weakness you find.', 'Write down who may see which student records and get it approved.', 'Set up alerts so the team knows the moment an attack starts.'], map: ['O', 'G', 'D'] },
+  { b: 'SCENARIO', q: 'A caller says they are from your bank and asks for the OTP on your phone. What would you do?', o: ['Hang up, block the number and alert the bank.', 'Keep them talking carefully to learn how their scam works.', 'Learn what the bank promises it will never ask for, and share that rule with your family.'], map: ['D', 'O', 'G'] },
+  { b: 'SCENARIO', q: 'Your friend says their social media account was hacked. What would you do?', o: ['Help them report it through the platform’s rules and set safer habits for the future.', 'Work out how the attacker got the password, step by step.', 'Change the password, turn on two-step login and sign out every other device.'], map: ['G', 'O', 'D'] },
+  { b: 'SCENARIO', q: 'At 2 AM the office system shows hundreds of failed logins on one account. What would you do?', o: ['Find out which tool the attacker is using and what it is trying.', 'Block the source, protect the account and keep watching for the next move.', 'Check the login policy: should accounts lock after a few failures, and who approves that?'], map: ['O', 'D', 'G'] },
+  { b: 'SCENARIO', q: 'A partner company wants to connect to your company’s network. What would you do?', o: ['Ask for a signed security agreement and what happens if they cause a breach.', 'Test their connection for weak points before it goes live.', 'Let them reach only what they need and monitor the connection closely.'], map: ['G', 'O', 'D'] },
+  { b: 'SCENARIO', q: 'A colleague plugs in a USB drive they found in the parking lot. What would you do?', o: ['Unplug it, scan the computer and keep it off the network until it is clean.', 'Make a rule against unknown USB drives and train everyone on it.', 'Examine the drive on a safe test machine to see what it was built to do.'], map: ['D', 'G', 'O'] },
+  { b: 'SCENARIO', q: 'Your company’s customer data appears on a website online. What would you do?', o: ['Recreate how the data could have been pulled out, to find the hole.', 'Inform customers and the authorities as the law requires, and fix the data policy.', 'Find the leak, stop it and reset every exposed password.'], map: ['O', 'G', 'D'] },
+  { b: 'SCENARIO', q: 'Your team keeps using passwords like "Welcome@123". What would you do?', o: ['Turn on two-step login and block common passwords in the system.', 'Show them in a test how fast such passwords can be cracked.', 'Write a password policy, get it approved and check that teams follow it.'], map: ['D', 'O', 'G'] },
+  { b: 'SCENARIO', q: 'Your company website goes down in the middle of a big sale. What would you do?', o: ['Bring up the backup servers and filter out the flood of bad traffic.', 'Check the hosting contract and the incident plan, and keep customers informed.', 'Figure out exactly how the attackers flooded the site.'], map: ['D', 'G', 'O'] },
+  { b: 'SCENARIO', q: 'You notice a door in your office building that does not lock properly. What would you do?', o: ['Wonder how many other doors have the same flaw and how someone could use it.', 'Tell security and make sure a camera covers that door until it is fixed.', 'Ask whether there is a rule for checking doors, and who is responsible for it.'], map: ['O', 'D', 'G'] },
+  { b: 'SCENARIO', q: 'Management asks you: "Are we safe from attacks?" What would you do?', o: ['Show the attacks we caught this quarter and how fast we stopped them.', 'Present our top risks, how likely each one is, and the plan for each.', 'Run a fresh attack simulation against our systems and show the results.'], map: ['D', 'G', 'O'] },
+  { b: 'SCENARIO', q: 'A new app at work asks for access to every employee’s files. What would you do?', o: ['Test what the app can really reach once it is installed.', 'Give it only the access it needs and watch what it does.', 'Read its terms and privacy policy, and get approval before anyone installs it.'], map: ['O', 'D', 'G'] },
+  { b: 'SCENARIO', q: 'A cyber attack hits a hospital in your city and you are called in to help. What would you do?', o: ['Help restore the systems so patient care keeps running.', 'Make sure it is reported correctly and that new rules stop it happening again.', 'Take the attack apart to find a flaw that could stop it.'], map: ['D', 'G', 'O'] }
 ];
 const CAT = { O: 'Offensive', D: 'Defensive', G: 'GRC' };
 const FIRST_MISSIONS = { Offensive: ['OFF-01 Recon Basics', 'OFF-02 Cookie Monster'], Defensive: ['DEF-01 SOC Day One', 'DEF-02 Log Detective'], GRC: ['GRC-01 Policy Primer', 'GRC-02 Asset Register'] };
@@ -752,7 +746,7 @@ function scoreQuiz(ans) {
   const score = Object.fromEntries(['O', 'D', 'G'].map(c => [CAT[c], den[c] ? Math.round(100 * num[c] / den[c]) : 0]));
   const acc = c => puz[c][1] ? puz[c][0] / puz[c][1] : 0;
   const order = ['O', 'D', 'G'].sort((a, b) => { const d = score[CAT[b]] - score[CAT[a]]; return Math.abs(d) > 3 ? d : acc(b) - acc(a) || d; });
-  const provisional = answered < 15 || Object.values(cnt).some(n => n < 3);
+  const provisional = answered < QBANK.length - 3 || Object.values(cnt).some(n => n < 3);
   const conf = v => v >= 70 ? 'High' : v >= 50 ? 'Medium' : 'Low';
   return { scores: score, primary: CAT[order[0]], secondary: CAT[order[1]], provisional, answered, confidence: conf(score[CAT[order[0]]]) };
 }
@@ -762,10 +756,10 @@ function viewQuizGate(u) {
   const st = quizState(u);
   if (st.i >= 0) return viewQuestion(u);
   flow().innerHTML = `
-    <div class="card-head"><svg><use href="#logo-mark"/></svg><div><h2>Find your path</h2><p class="note">Puzzles, riddles and quick choices</p></div></div>
+    <div class="card-head"><svg><use href="#logo-mark"/></svg><div><h2>Find your path</h2><p class="note">Real-life scenarios: what would you do?</p></div></div>
     <div style="display:grid;gap:1rem">
       <ul class="note" style="margin:0;padding-left:1.1rem;display:grid;gap:.3rem">
-        <li><b style="color:var(--text)">18 questions</b>, about 15 to 20 minutes</li>
+        <li><b style="color:var(--text)">${QBANK.length} real-life scenarios</b>, about 5 minutes</li>
         <li><b style="color:var(--text)">No cyber knowledge</b>, nothing to study or revise</li>
         <li><b style="color:var(--text)">No pass or fail</b>, a starting point, not a test</li>
         <li><b style="color:var(--text)">Skip up to 3</b>, answers save as you go</li>
@@ -782,19 +776,19 @@ function viewQuestion(u) {
   flow().innerHTML = `
     <div class="otp-meta"><span>Calibrating your mission board...</span><span style="color:var(--green)">✓ Saved</span></div>
     <div class="steps" aria-hidden="true" style="margin-top:.5rem">${QBANK.map((_, k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('')}</div>
-    <p class="note mono" id="qNum">Question ${i + 1} of 18 · <span style="color:var(--amber)">${q.b}</span></p>
+    <p class="note mono" id="qNum">Question ${i + 1} of ${QBANK.length} · <span style="color:var(--amber)">${q.b}</span></p>
     <h2 style="font-size:1.25rem;margin:.4rem 0 ${q.sub ? '.4rem' : '1rem'}" id="qText">${esc(q.q)}</h2>
     ${q.sub ? `<p class="mono" style="font-size:1.3rem;letter-spacing:.1em;margin-bottom:1rem;color:var(--quantum)">${esc(q.sub)}</p>` : ''}
     <div class="choice qopts" role="radiogroup" aria-labelledby="qText" style="grid-template-columns:${q.scale ? 'repeat(5,1fr)' : q.forced ? '1fr 1fr' : '1fr'}">
       ${opts.map(k => `<button type="button" role="radio" data-a="${k}" aria-pressed="${a === k}" aria-checked="${a === k}">${q.scale ? `<b style="text-align:center">${k}</b>` : `<span style="color:var(--text);font-size:.95rem">${q.map ? String.fromCharCode(65 + k) + '. ' : ''}${esc(q.o[k])}</span>`}</button>`).join('')}
     </div>
     ${q.scale ? '<div class="otp-meta" style="margin-top:.3rem"><span>Not at all</span><span>Very much</span></div>' : ''}
-    ${q.map ? '<p class="note" style="margin-top:.5rem">Choose the best first move. No option is "wrong".</p>' : ''}
+    ${q.map ? '<p class="note" style="margin-top:.5rem">Pick what you would really do. No option is "wrong".</p>' : ''}
     <div id="qErr" style="margin-top:.6rem"></div>
     <div style="display:flex;gap:.5rem;justify-content:space-between;margin-top:1rem;flex-wrap:wrap">
       <button class="btn btn-sm" type="button" id="qBack" ${i === 0 ? 'disabled' : ''}>Back</button>
       <button class="btn btn-sm btn-ghost" type="button" id="qSkip" ${left <= 0 || a === 'skip' ? 'disabled' : ''}>Skip (${left} left)</button>
-      <button class="btn btn-sm btn-primary" type="button" id="qNext">${i === 17 ? 'See my result' : 'Next'}</button>
+      <button class="btn btn-sm btn-primary" type="button" id="qNext">${i === QBANK.length - 1 ? 'See my result' : 'Next'}</button>
     </div>`;
   $$('[data-a]').forEach(b => b.addEventListener('click', () => {
     if (st.ans[i] === 'skip') st.skips--;
@@ -802,12 +796,12 @@ function viewQuestion(u) {
     $$('[data-a]').forEach(x => { x.setAttribute('aria-pressed', String(x === b)); x.setAttribute('aria-checked', String(x === b)); });
     $('#qErr').innerHTML = ''; $('#qSkip').textContent = `Skip (${3 - st.skips} left)`;
   }));
-  const go = d => { st.i = Math.max(0, Math.min(17, i + d)); save(); viewQuestion(u); };
+  const go = d => { st.i = Math.max(0, Math.min(QBANK.length - 1, i + d)); save(); viewQuestion(u); };
   $('#qBack').addEventListener('click', () => go(-1));
-  $('#qSkip').addEventListener('click', () => { if (st.skips >= 3) return; if (st.ans[i] !== 'skip') { st.skips++; st.ans[i] = 'skip'; } save(); i === 17 ? finishQuiz(u) : go(1); });
+  $('#qSkip').addEventListener('click', () => { if (st.skips >= 3) return; if (st.ans[i] !== 'skip') { st.skips++; st.ans[i] = 'skip'; } save(); i === QBANK.length - 1 ? finishQuiz(u) : go(1); });
   $('#qNext').addEventListener('click', () => {
     if (st.ans[i] == null) { $('#qErr').innerHTML = alertBox('info', left > 0 ? 'Pick an answer, or use Skip.' : 'Pick an answer to continue. No skips left.'); return; }
-    i === 17 ? finishQuiz(u) : go(1);
+    i === QBANK.length - 1 ? finishQuiz(u) : go(1);
   });
 }
 function finishQuiz(u) {
@@ -824,10 +818,10 @@ function viewResult(u) {
   landingMode(false); $('#tabsWrap').hidden = true;
   const col = { Offensive: 'var(--off)', Defensive: 'var(--def)', GRC: 'var(--grc)' }, team = { Offensive: 'Red Team', Defensive: 'Blue Team', GRC: 'Green Team' };
   flow().innerHTML = `
-    <div class="card-head"><svg><use href="#logo-mark"/></svg><div><h2>All 18 answered</h2><p class="note">Your cyber profile is ready</p></div></div>
+    <div class="card-head"><svg><use href="#logo-mark"/></svg><div><h2>All ${QBANK.length} answered</h2><p class="note">Your cyber profile is ready</p></div></div>
     <div style="display:grid;gap:1rem">
       <div id="resPrimary"><p class="note">Primary path</p><h2 style="font-size:1.6rem;color:${col[u.category]}">${esc(u.category)} (${team[u.category]})</h2><p class="note">Secondary: ${esc(u.secondary || '-')} · Confidence: ${esc(u.confidence || '-')}</p></div>
-      ${u.provisional ? alertBox('warn', 'Provisional result: fewer than 15 answers, or too few per path. We recommend the Cyber Foundations path first. You can retake after 30 days or 5 labs.') : ''}
+      ${u.provisional ? alertBox('warn', 'Provisional result: more than 3 scenarios skipped, or too few per path. We recommend the Cyber Foundations path first. You can retake after 30 days or 5 labs.') : ''}
       <div class="meters">${['Offensive', 'Defensive', 'GRC'].map(k => `<div class="meter"><div class="otp-meta"><span>${k}</span><span>${u.scores[k]} / 100</span></div><div class="bar"><i style="width:${u.scores[k]}%;background:${col[k]}"></i></div></div>`).join('')}</div>
       <div><p class="lbl">Recommended first missions</p><p class="note">${(u.provisional ? ['Cyber Foundations: start here'] : FIRST_MISSIONS[u.category]).join(' · ')}</p></div>
       <p class="note">A recommendation, not a lock-in. You can explore every path.</p>
@@ -840,16 +834,40 @@ const ACADEMY_URL = 'academy.html?portal=1';
 // portals open in a new tab (owner, 29 Oct); if the browser blocks it, the "Open …" button below does it
 function openTab(url) { const w = window.open(url, '_blank'); if (w) { try { w.opener = null; } catch {} } return !!w; }
 function openAcademy() { return openTab(ACADEMY_URL); }
+// Checkout sends visitors here with ?next=checkout.html?course=… so the chosen course survives sign-in or sign-up.
+// Only that one page and its own parameters are accepted (no open redirect).
+function checkoutNext() {
+  let n = new URLSearchParams(location.search).get('next');
+  try { n = n || sessionStorage.getItem('yojo_checkout_next'); } catch {}
+  return n && /^checkout\.html\?(course=[a-z0-9][a-z0-9-]{1,79}|order=[0-9a-f-]{36})(&from=(site|academy))?$/.test(n) ? n : '';
+}
+// Owner, 13 Nov: when this page runs inside the website's login pop-up (an iframe), the Academy, the course page
+// and checkout open in the full browser window, never inside the pop-up.
+function goTop(url, replace) {
+  let w = window;
+  try { if (window.top && window.top !== window && window.top.location.origin === location.origin) w = window.top; } catch { w = window; }
+  if (replace) w.location.replace(url); else w.location.assign(url);
+}
 function landStudent(u, auto = true) {
+  const nx = checkoutNext();
+  if (nx) {
+    try { sessionStorage.removeItem('yojo_checkout_next'); } catch {}
+    // Owner, 13 Nov: a student who came for a course enters the Academy through the portal and lands on that course's
+    // page (Orbi waits until they pay or go to the dashboard). An order link still goes straight to its checkout result.
+    const cm = nx.match(/^checkout\.html\?course=([a-z0-9][a-z0-9-]{1,79})/);
+    goTop(cm ? 'academy.html?portal=1&course=' + cm[1] : nx, true); return;
+  }
+  // Owner, 13 Nov: students go into the Academy in this same tab, not a new tab or pop-up.
+  if (auto) { goTop(ACADEMY_URL); return; }
   landingMode(false); $('#tabsWrap').hidden = true;
-  const opened = auto ? openAcademy() : false;
+  const opened = false;
   const team = { Offensive: 'Red Team', Defensive: 'Blue Team', GRC: 'Green Team' };
   flow().innerHTML = `
     <div class="card-head"><svg><use href="#logo-mark"/></svg><div><h2>Welcome back, ${esc((u.profile.name || '').split(' ')[0])}</h2><p class="note">Profile complete · Category set</p></div></div>
     <div style="display:grid;gap:1rem">
       <div class="alert ok" id="landPath">Your path: <b style="margin-left:.3rem">${esc(u.category)} (${team[u.category] || ''})</b></div>
-      <p class="note" id="landMsg">${opened ? 'Your Student Academy opened in a new tab.' : 'Open your Student Academy in a new tab.'}</p>
-      <a class="btn btn-primary btn-block" href="${ACADEMY_URL}" target="_blank" rel="noopener" id="openAcademy">Open Student Academy</a>
+      <p class="note" id="landMsg">Open your Student Academy.</p>
+      <a class="btn btn-primary btn-block" href="${ACADEMY_URL}" target="_top" id="openAcademy">Open Student Academy</a>
       <button class="btn btn-ghost btn-sm" type="button" data-logout>Log out</button>
     </div>`;
   bindLogout();

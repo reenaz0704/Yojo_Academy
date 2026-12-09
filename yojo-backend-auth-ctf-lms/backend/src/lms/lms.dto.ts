@@ -63,6 +63,9 @@ export class ProvisionStudentDto {
   studentNumber?: string;
   @ApiPropertyOptional() @IsOptional() @IsUUID() institutionId?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @Length(2, 150) institutionName?: string;
+  // Owner, 20 Nov 2026: details of offline joiners entered by the admin.
+  @ApiPropertyOptional() @IsOptional() @Matches(/^[0-9+ -]{8,16}$/) phone?: string;
+  @ApiPropertyOptional() @IsOptional() @IsString() @Length(2, 80) city?: string;
   @ApiProperty() @IsString() @MinLength(5) @MaxLength(500) reason!: string;
 }
 

@@ -165,13 +165,13 @@ describe('Student Academy: XP, streaks, patches, ops, trophies, league', () => {
     const st = await makeStudent(ctx);
     const q = await st.client.get('/student/onboarding');
     expect(q.body.done).toBe(false);
-    expect(q.body.questions).toHaveLength(18);
+    expect(q.body.questions).toHaveLength(15);
     expect(JSON.stringify(q.body.questions)).not.toMatch(/"(key|w|map|forced|part)":/);
-    const tooManySkips = Array(18)
+    const tooManySkips = Array(15)
       .fill(0)
-      .map((_, i) => (i < 4 ? 'skip' : 1));
+      .map((_, i) => (i < 4 ? 'skip' : 0));
     expect((await st.client.post('/student/onboarding/quiz', { answers: tooManySkips })).status).toBe(400);
-    const answers = [2, 1, 2, 1, 0, 0, 1, 1, 0, 1, 1, 1, 3, 5, 3, 2, 5, 0];
+    const answers = [2,  1,  0,  0,  2,  1,  2,  0,  2,  0,  0,  1,  0,  1,  0]; // mostly the Defensive answer
     const r = await st.client.post('/student/onboarding/quiz', { answers });
     expect(r.status).toBe(201);
     expect(r.body.primary).toBe('Defensive');

@@ -62,8 +62,9 @@ export class StaffAdminService {
   /** Creates a single-use 72-hour invite; any earlier open invite for the same email is revoked. */
   async invite(dto: CreateInviteDto, actor: Actor): Promise<{ id: string; email: string; expiresAt: Date }> {
     const email = normEmail(dto.email);
-    if (!isStaffEmail(this.cfg, email))
-      throw new AppError(400, 'STAFF_DOMAIN_REQUIRED', 'Staff must use an organisation email address.', {
+    // Owner, 20 Nov 2026: trainers may use any email (personal email is fine); admins keep the organisation domain.
+    if (dto.role === 'admin' && !isStaffEmail(this.cfg, email))
+      throw new AppError(400, 'STAFF_DOMAIN_REQUIRED', 'Admins must use an organisation email address.', {
         field: 'email',
       });
     const target = this.targetRole(dto);
@@ -85,6 +86,10 @@ export class StaffAdminService {
           email,
           ...target,
           batchIds,
+          displayName: dto.name?.trim() || null,
+          phone: dto.phone?.trim() || null,
+          title: dto.designation?.trim() || null,
+          speciality: dto.speciality?.trim() || null,
           tokenHash: sha256(token),
           expiresAt: new Date(Date.now() + INVITE_TTL_MS),
           createdById: actor.userId,

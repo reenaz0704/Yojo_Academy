@@ -140,7 +140,17 @@ export class StudentCoursesController {
 @Controller('admin')
 @Roles('admin')
 export class AdminCoursesController {
-  constructor(private readonly admin: CoursesAdminService) {}
+  constructor(
+    private readonly admin: CoursesAdminService,
+    private readonly trainerCourses: TrainerCoursesService,
+  ) {}
+
+  /** Read-only report of the students in a course (owner, 11 Nov: admins view, trainers edit). */
+  @Get('courses/:id/students')
+  @RequirePermission('courses')
+  students(@Param('id', new ParseUUIDPipe()) id: string) {
+    return this.trainerCourses.allStudents(id);
+  }
 
   @Get('courses')
   @RequirePermission('courses')

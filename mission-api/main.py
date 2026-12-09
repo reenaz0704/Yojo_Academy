@@ -36,7 +36,13 @@ MISSIONS = {  # slug -> config. Mission ids and XP rules are server-side constan
 FLAG_DIGITS = min(12, max(4, int(os.environ.get("MISSION4_FLAG_DIGITS", "6"))))
 EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,190}$")
 
-app = FastAPI(title="Yojo Academy Mission 1")
+PRODUCTION = os.environ.get("MISSION_ENV", "") == "production"
+if PRODUCTION:
+    # Production: only the Academy API may act for a user, tokens must survive restarts, and no public API docs.
+    if len(SERVICE_SECRET) < 32 or len(os.environ.get("MISSION_API_SECRET", "")) < 32:
+        raise SystemExit("MISSION_ENV=production needs MISSION_SERVICE_SECRET and MISSION_API_SECRET (32+ chars each)")
+    INTERNAL_ONLY = True
+app = FastAPI(title="Yojo Academy Mission 1", **({"docs_url": None, "redoc_url": None, "openapi_url": None} if PRODUCTION else {}))
 app.add_middleware(CORSMiddleware, allow_origins=ORIGINS, allow_methods=["GET", "POST"], allow_headers=["Authorization", "Content-Type"])
 db.init()
 

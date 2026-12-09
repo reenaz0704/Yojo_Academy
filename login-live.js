@@ -218,6 +218,23 @@
           $('#otpErr').innerHTML = alertBox('info', 'A new code was sent. Older codes no longer work.'); tick();
         }, function (e) { show('#otpErr', e); });
       });
+      // Owner, 13 Nov (LOCAL DEMO ONLY, remove before production): emails are not sent yet, so a student signing up
+      // with any address sees the demo one-time code here and can fill it with one click. Only when the local demo
+      // service answers (GET /dev/demo/code); on a real server the box never appears.
+      if (DEMO && !staffNote) {
+        var showDemo = function (tries) {
+          api.get('/dev/demo/code?email=' + encodeURIComponent(email)).then(function (r) {
+            if (!document.body.contains($('#otpForm'))) return;
+            if (!r || !r.code) { if (tries < 8) setTimeout(function () { showDemo(tries + 1); }, 500); return; }
+            var box = $('#demoOtp') || document.createElement('div'); box.id = 'demoOtp';
+            box.innerHTML = alertBox('info', 'Demo one-time code: <b class="mono" style="letter-spacing:.2em;font-size:1.1em">' + esc(r.code) + '</b> <button type="button" class="linkbtn" id="demoFill">Use this code</button>');
+            $('#otpErr').before(box);
+            $('#demoFill').addEventListener('click', function () { r.code.split('').forEach(function (d, i) { ins[i].value = d; }); $('#otpGo').click(); });
+          }, function () {});
+        };
+        showDemo(0);
+        $('#resend').addEventListener('click', function () { setTimeout(function () { showDemo(0); }, 600); });
+      }
       LIVE_SUBMIT.otpForm = function (form) {
         var code = ins.map(function (x) { return x.value; }).join('');
         if (!/^\d{6}$/.test(code)) { $('#otpErr').innerHTML = alertBox('err', 'Enter all 6 digits.'); return; }
@@ -300,6 +317,21 @@
       // The server has no institution list yet: every learner types an institution name (see OPEN-ITEMS).
       // "New Yojo learner | Institution student" stays as in the prototype; the institution is sent by name.
       if (S.ctx.signup && S.ctx.signup.ticket) $('#f-email').readOnly = true; // already verified by OTP
+      // Owner, 20 Nov: students pick their college (partner institutions list from the server). The pick links the
+      // student to that college, whose management head can then see the student's academic progress (read-only).
+      (function addCollegePicker() {
+        var form = $('#suForm'); if (!form || form.elements.collegeId) return;
+        var wrap = document.createElement('div'); wrap.className = 'field';
+        wrap.innerHTML = '<label for="f-college">Your college <span class="note">(partner colleges)</span></label><select id="f-college" name="collegeId"><option value="">Not listed / not a college student</option></select>' +
+          '<p class="note" style="margin:.3rem 0 0">If you pick your college, its management can see your academic progress (attendance, labs, assessments, placement). Not your fees or contact details.</p>';
+        var anchor = $('#suErr', form) || form.lastElementChild; form.insertBefore(wrap, anchor);
+        api.get('/public/institutions').then(function (list) {
+          var sel = $('#f-college', form); if (!sel) return;
+          (list || []).forEach(function (i) { var o = document.createElement('option'); o.value = i.id; o.textContent = i.name + (i.city ? ' (' + i.city + ')' : ''); sel.appendChild(o); });
+          if (!list || !list.length) wrap.hidden = true;
+          sel.addEventListener('change', function () { var t = form.elements.institution; if (t && sel.value && !t.readOnly) t.value = sel.options[sel.selectedIndex].text.replace(/\s*\([^)]*\)\s*$/, ''); });
+        }, function () { wrap.hidden = true; });
+      })();
       var g = $('#gBtn'); if (g) g.addEventListener('click', googleUnavailable('#suErr', 'student'), true);
       LIVE_SUBMIT.suForm = function (form) {
         var su = S.ctx.signup, p = su.p, fd = new FormData(form), errs = [];
@@ -317,10 +349,12 @@
         var marketing = form.elements.marketing.checked;
         var create = function (ticket) {
           var body = {
-            signupTicket: ticket, name: p.name, institutionName: p.institution || instPicked(form), city: p.city || undefined, dob: p.dob || undefined,
+            signupTicket: ticket, name: p.name, city: p.city || undefined, dob: p.dob || undefined,
             consents: { terms: true, privacy: true, aup: true, marketing: marketing, parental: minor ? true : undefined },
             guardian: minor ? { name: p.gName, relation: p.gRel, phone: phone(p.gPhone) } : undefined,
           };
+          var col = form.elements.collegeId && form.elements.collegeId.value;
+          if (col) body.institutionId = col; else body.institutionName = p.institution || instPicked(form);
           return api.student.signup(body).then(function () {
             var prof = { phone: phone(p.phone), eduLevel: p.eduLevel || undefined, stream: p.stream || undefined, objective: p.objective || undefined };
             if (/^\d{4}$/.test(p.gradYear)) prof.gradYear = +p.gradYear;
@@ -371,6 +405,8 @@
           return api.get('/student/career-quiz').then(function (q) {
             u.category = q.path; save();
             // A new (self-signed-up) student with no quiz and no team yet: quiz or skip, then the team, once (server flag).
+            // On the way to checkout (Enroll Now / Buy Now) the student goes straight there; the Academy asks later.
+            // Owner, 13 Nov: a visitor who picked a course also completes the quiz/team first; the Academy then opens on that course.
             if (q.required) return liveQuizGate(u, q);
             landStudent(u, true);
             if (!q.path) { var lp = $('#landPath'); if (lp) lp.innerHTML = 'Your path: not chosen yet. You can pick it, or take the career quiz, from your Academy.'; }
@@ -417,6 +453,35 @@
         api.post('/student/career-quiz', { answers: answers }).then(function (r) { liveTeam(u, r); }, function (e) { liveQuestion(u, q, answers, i); show('#qErr', e); });
       });
     }
+    // Shown on the team cards when the student skips the quiz, so they can choose with the full picture.
+    var TEAM_INFO = {
+      Offensive: {
+        about: 'You think like an attacker. Red Team members test websites, networks and apps the way real hackers would, with permission, and report the weak spots so they can be fixed before anyone abuses them.',
+        roles: ['Penetration Tester', 'Ethical Hacker', 'Red Team Operator', 'Bug Bounty Hunter', 'Application Security Tester'],
+        skills: 'Web and network attacks, Linux, scripting, Burp Suite, Nmap, Metasploit',
+        future: 'Strong demand as every company now needs its systems tested. Grows into Red Team lead, exploit researcher or security consultant. Certifications to aim for: CEH, eJPT, OSCP.'
+      },
+      Defensive: {
+        about: 'You protect and respond. Blue Team members watch systems around the clock, spot suspicious activity, investigate alerts and stop attacks before they cause damage.',
+        roles: ['SOC Analyst', 'Incident Responder', 'Threat Hunter', 'Security Engineer', 'Digital Forensics Analyst'],
+        skills: 'Log analysis, SIEM tools (Splunk, Wazuh), networking, malware basics, incident handling',
+        future: 'The largest number of cybersecurity jobs, with many entry-level openings in SOCs. Grows into SOC lead, threat intelligence, cloud security or security architect. Certifications to aim for: CompTIA Security+, CySA+, BTL1.'
+      },
+      GRC: {
+        about: 'You build the rules and the plan. GRC (Governance, Risk and Compliance) members write security policies, assess risks, run audits and make sure the organisation meets laws and standards.',
+        roles: ['GRC Analyst', 'Risk Analyst', 'IT Auditor', 'Compliance Officer', 'Data Privacy Analyst'],
+        skills: 'ISO 27001, risk assessment, audits, policy writing, data-protection law (DPDP Act, GDPR)',
+        future: 'Growing fast as new privacy laws and audits become mandatory, and a good fit if you prefer less coding. Grows into GRC manager, privacy officer or CISO. Certifications to aim for: ISO 27001 Lead Auditor, CISA, CRISC.'
+      }
+    };
+    function teamDetail(k) {
+      var t = TEAM_INFO[k];
+      return '<span class="note" style="display:grid;gap:.35rem;margin-top:.5rem;text-align:left;line-height:1.45">' +
+        '<span>' + esc(t.about) + '</span>' +
+        '<span><span style="color:var(--text);font-weight:600;font-size:inherit">Career roles:</span> ' + esc(t.roles.join(', ')) + '</span>' +
+        '<span><span style="color:var(--text);font-weight:600;font-size:inherit">Key skills:</span> ' + esc(t.skills) + '</span>' +
+        '<span><span style="color:var(--text);font-weight:600;font-size:inherit">Future opportunities:</span> ' + esc(t.future) + '</span></span>';
+    }
     function liveTeam(u, r) {
       var pick = r && r.suggested ? r.suggested : null;
       flow().innerHTML = '<div class="card-head"><svg><use href="#logo-mark"/></svg><div><h2>' + (r ? 'Your cyber profile is ready' : 'Choose your team') + '</h2><p class="note">' + (r ? 'Suggested from your answers. You choose.' : 'Pick the team you are most interested in.') + '</p></div></div>' +
@@ -424,7 +489,7 @@
         (r ? '<div class="meters">' + ['Offensive', 'Defensive', 'GRC'].map(function (k) { return '<div class="meter"><div class="otp-meta"><span>' + k + ' (' + TEAM[k][0] + ')</span><span>' + r.percentages[k] + '%</span></div><div class="bar"><i style="width:' + r.percentages[k] + '%;background:' + TEAM[k][1] + '"></i></div></div>'; }).join('') + '</div>' +
           '<p class="note">Suggested: <b style="color:var(--text)">' + esc(r.suggested) + ' (' + TEAM[r.suggested][0] + ')</b>' + (r.tiedWith && r.tiedWith.length ? ' · tied with ' + esc(r.tiedWith.join(', ')) : '') + '</p>' : '') +
         '<div class="choice" role="radiogroup" aria-label="Your team" style="grid-template-columns:1fr">' + ['Offensive', 'Defensive', 'GRC'].map(function (k) {
-          return '<button type="button" role="radio" data-team="' + k + '" aria-pressed="' + (pick === k) + '" aria-checked="' + (pick === k) + '"><b style="color:' + TEAM[k][1] + '">' + TEAM[k][0] + '</b><span class="note">' + esc(TEAM[k][2]) + '</span></button>';
+          return '<button type="button" role="radio" data-team="' + k + '" aria-pressed="' + (pick === k) + '" aria-checked="' + (pick === k) + '"><b style="color:' + TEAM[k][1] + '">' + TEAM[k][0] + '</b><span class="note">' + esc(TEAM[k][2]) + '</span>' + (r ? '' : teamDetail(k)) + '</button>';
         }).join('') + '</div><div id="tmErr"></div>' +
         '<button class="btn btn-primary btn-block" type="button" id="enterMain">Confirm team and enter Student Academy</button>' +
         '<p class="note">A starting point, not a lock-in. You can change your team later in your Academy.</p></div>';
@@ -433,12 +498,11 @@
       }); });
       $('#enterMain').addEventListener('click', function () {
         if (!pick) { $('#tmErr').innerHTML = alertBox('info', 'Pick a team to continue.'); return; }
-        var w = openTab(ACADEMY_URL); // in the click itself, so the browser allows the new tab
+        // Owner, 13 Nov: the Academy opens in this same tab (no new tab or pop-up).
         busy(flow(), true);
         api.post('/student/career-path', { path: pick }).then(function () {
-          u.category = pick; save(); landStudent(u, false);
-          var m = $('#landMsg'); if (m) m.textContent = w ? 'Your Student Academy opened in a new tab.' : 'Open your Student Academy in a new tab.';
-        }, function (e) { busy(flow(), false); show('#tmErr', e); if (w) try { w.close(); } catch (x) {} });
+          u.category = pick; save(); landStudent(u, true);
+        }, function (e) { busy(flow(), false); show('#tmErr', e); });
       });
     }
 
@@ -465,7 +529,26 @@
     }
 
     /* ======================= STAFF ======================= */
+    // Owner, 20 Nov: Employee → Institution. College management heads sign in with the email and password Yojo
+    // created for them, then land on the Institution console (their own students, read-only).
+    function viewInstitutionLogin() {
+      setHead('Institution access', 'College management login');
+      flow().innerHTML = '<form id="inForm" novalidate><p class="note" style="margin:0 0 .8rem">For partner colleges only. Your login is created by Yojo Solutions.</p>' +
+        '<div class="field"><label for="in-mail">College email</label><input id="in-mail" type="email" autocomplete="username" placeholder="principal@yourcollege.edu.in"></div>' +
+        '<div class="field"><label for="in-pw">Password</label><input id="in-pw" type="password" autocomplete="current-password"></div>' +
+        '<div id="inErr"></div><button class="btn btn-primary btn-block" type="submit">Sign in</button></form>' +
+        '<p class="note" style="margin-top:1rem">Need access for your college? Contact Yojo Solutions.</p>';
+      $('#inForm').addEventListener('submit', function (e) {
+        e.preventDefault(); var f = e.target, em = lc($('#in-mail').value.trim()), pw = $('#in-pw').value;
+        if (!isEmail(em) || !pw) { $('#inErr').innerHTML = alertBox('err', 'Enter your college email and password.'); return; }
+        busy(f, true);
+        api.post('/auth/institution/login', { email: em, password: pw }).then(function () {
+          if (typeof goTop === 'function') goTop('institution.html'); else location.assign('institution.html');
+        }, function (er) { busy(f, false); show('#inErr', er); });
+      });
+    }
     viewStaffLogin = function () {
+      if (S.staff === 'institution') return viewInstitutionLogin();
       if (!DEMO) return realStaffLogin();
       var tr = S.staff === 'trainer';
       setHead('Staff console access', tr ? 'Trainer login' : 'Admin login');

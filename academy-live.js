@@ -43,6 +43,50 @@
   function install(u, data) {
     var L = { dash: null, notes: null, missions: null, user: u }, batchName = null, STORY_KEY = 'yojo_story_' + u.id;
     var errMsg = function (e) { return (e && e.message) || 'Something went wrong. Try again.'; };
+    /* Mission outcome screen (owner, 9 Dec): "MISSION COMPLETE" on a clear, "GAME OVER / better luck next time" when the
+       attempt runs out of answers, a short "missed shot" when tries are left. Theme colours, text only (no HTML injection). */
+    var outcome = function (win, o) {
+      o = o || {};
+      if (!document.getElementById('yoOutcomeCss')) {
+        var css = document.createElement('style'); css.id = 'yoOutcomeCss';
+        css.textContent = '.yo-out{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;background:rgba(7,13,24,.82);backdrop-filter:blur(4px);animation:yoF .25s ease}' +
+          '.yo-out .box{max-width:min(460px,92vw);text-align:center;padding:2rem 1.6rem;border-radius:18px;background:var(--surface,#111C30);border:1px solid var(--c);box-shadow:0 0 40px var(--g),inset 0 0 30px var(--g);animation:yoP .45s cubic-bezier(.2,1.4,.4,1)}' +
+          '.yo-out .tag{font:600 .7rem/1 var(--f-mono,monospace);letter-spacing:.3em;color:var(--c)}.yo-out h2{margin:.6rem 0 .3rem;font-size:2rem;letter-spacing:.06em;color:var(--c);text-shadow:0 0 18px var(--g)}' +
+          '.yo-out p{margin:.35rem 0;color:#c9d6ea}.yo-out .xp{font:700 1.4rem/1.2 var(--f-mono,monospace);color:var(--amber,#FFB000)}.yo-out button{margin-top:1rem}' +
+          '@keyframes yoF{from{opacity:0}}@keyframes yoP{from{transform:scale(.7);opacity:0}}';
+        document.head.appendChild(css);
+      }
+      var ov = document.createElement('div'); ov.className = 'yo-out'; ov.setAttribute('role', 'alertdialog'); ov.setAttribute('aria-live', 'assertive');
+      ov.style.setProperty('--c', win ? 'var(--green,#39D98A)' : o.over ? 'var(--red,#F87171)' : 'var(--amber,#FFB000)');
+      ov.style.setProperty('--g', win ? 'rgba(57,217,138,.25)' : o.over ? 'rgba(248,113,113,.25)' : 'rgba(255,176,0,.2)');
+      var box = document.createElement('div'); box.className = 'box';
+      var add = function (tag, cls, txt) { var el = document.createElement(tag); if (cls) el.className = cls; el.textContent = txt; box.appendChild(el); return el; };
+      add('div', 'tag', win ? '// OBJECTIVE SECURED //' : o.over ? '// CONNECTION TERMINATED //' : '// SHOT MISSED //');
+      add('h2', '', win ? 'MISSION COMPLETE' : o.over ? 'GAME OVER' : 'MISSED!');
+      if (win) {
+        add('p', '', (o.title ? o.title + ' cleared. ' : '') + 'Target neutralised, agent. GG!');
+        add('p', 'xp', o.xp ? '+' + o.xp + ' XP' : 'Replay run · 0 XP');
+        if (o.firstClear) add('p', '', 'Level up: the next mission is unlocked.');
+      } else if (o.over) {
+        add('p', '', 'Out of lives for this run. Better luck next time, agent!');
+        add('p', '', 'Respawn with a new attempt, use a hint, and go again.');
+      } else {
+        add('p', '', 'That answer did not land. Reload and try again.');
+        if (typeof o.left === 'number') add('p', 'xp', o.left + (o.left === 1 ? ' life' : ' lives') + ' left');
+      }
+      var b = add('button', 'btn ' + (win ? 'btn-primary' : 'btn-amber'), win ? 'Continue' : o.over ? 'Respawn' : 'Try again');
+      var close = function () { ov.remove(); document.removeEventListener('keydown', esc1); };
+      var esc1 = function (e) { if (e.key === 'Escape') close(); };
+      b.addEventListener('click', close); ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
+      document.addEventListener('keydown', esc1);
+      ov.appendChild(box); document.body.appendChild(ov); b.focus();
+      if (win) setTimeout(close, 6000);
+    };
+    var wrongOutcome = function (e) {
+      var pr = e && e.problem; if (!pr) return;
+      if (pr.code === 'NO_SUBMISSIONS_LEFT') return outcome(false, { over: true });
+      if (pr.code === 'WRONG_ANSWER') { var left = pr.details && pr.details.submissionsLeft; outcome(false, { over: left === 0, left: left }); }
+    };
     var when = function (t) { var d = new Date(t), m = Math.round((Date.now() - d) / 6e4); return m < 60 ? Math.max(1, m) + 'm' : m < 1440 ? Math.round(m / 60) + 'h' : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }); };
     var fmt = function (n) { return Number(n || 0).toLocaleString('en-IN'); };
     var sp = u.studentProfile || {};
@@ -130,11 +174,12 @@
       $$('[data-claim]').forEach(function (b) {
         b.addEventListener('click', function () {
           b.disabled = true;
-          post('/student/daily/' + b.dataset.claim + '/claim').then(function (r) { toast('Quest reward claimed' + (r && r.xp ? ': +' + r.xp + ' XP' : '')); rerender(); }, function (e) { b.disabled = false; toast(errMsg(e)); });
+          post('/student/daily/' + b.dataset.claim + '/claim').then(function (r) { if (window.YojoCities) YojoCities.add('patch', new Date().toISOString().slice(0, 10) + ':' + b.dataset.claim); toast('Quest reward claimed' + (r && r.xp ? ': +' + r.xp + ' XP' : '')); rerender(); }, function (e) { b.disabled = false; toast(errMsg(e)); });
         });
       });
     };
     fieldOps = function () {
+      if (window.YojoCities) YojoCities.fieldOps(L.dash.weekly.ops.map(function (o) { return { id: o.key || o.code || o.title, title: o.title, done: o.progress >= o.target, xp: o.xp }; }), 'live:' + (L.dash.weekly.endsAt || ''));
       return '<div class="fops">' + L.dash.weekly.ops.map(function (o) {
         return '<div class="item" style="display:grid;gap:.45rem"><div class="row"><b>' + esc(o.title) + '</b><span class="mono note">' + o.progress + '/' + o.target + ' · ' + (o.paid ? 'Paid' : '+' + o.xp + ' XP') + '</span></div><div class="bar"><i style="width:' + (100 * o.progress / o.target) + '%"></i></div></div>';
       }).join('') + '</div>';
@@ -151,7 +196,7 @@
         '<div class="grid g12">' +
         '<section class="card s12 hero" aria-label="Welcome" style="--faction-glow:' + FCOL[cat] + '55;--faction-col:' + FCOL[cat] + '"><div class="prof"><div class="av">' + esc(first()[0]) + '</div><div>' +
           '<span class="callsign">AGENT // ' + esc(String(me.id || 'RECRUIT').toUpperCase()) + ' // ' + esc(FACTIONS[cat].toUpperCase()) + '</span><h1>Welcome back, ' + esc(first()) + '</h1>' +
-          '<div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.45rem;align-items:center"><span class="pathbadge ' + (cat === 'Foundations' ? 'GRC' : cat) + '" id="pathBadge">Your path: ' + esc(PATHS[cat]) + ' · ' + esc(FACTIONS[cat]) + (me.provisional ? ' (provisional)' : '') + '</span><span class="chip b" style="display:inline-flex;align-items:center;gap:.4rem">' + insignia(r.name) + esc(r.name) + '</span></div></div></div>' +
+          '<div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.45rem;align-items:center"><span class="pathbadge ' + (cat === 'Foundations' ? 'GRC' : cat) + '" id="pathBadge">Your path: ' + esc(PATHS[cat]) + ' · ' + esc(FACTIONS[cat]) + (me.provisional ? ' (provisional)' : '') + '</span><span class="chip b" style="display:inline-flex;align-items:center;gap:.4rem">' + insignia(r.name) + '🔐 ' + esc(clearanceOf(s.xp).name) + '</span></div></div></div>' +
           '<div style="min-width:min(320px,100%);flex:1;max-width:420px"><div class="row note"><span>' + fmt(s.xp) + ' XP</span><span>' + (r.next ? fmt(r.next.xp) + ' XP to ' + esc(r.next.name) : 'Top rank') + '</span></div>' +
           '<div class="bar" style="margin:.35rem 0 .8rem"><i style="width:' + r.progressPct + '%"></i></div>' + (op ? '<a class="btn btn-primary" href="#/academy/missions">▶ Continue mission: ' + esc(op.title) + '</a>' : '') + '</div>' + emblem(cat) + '</section>' +
         '<section class="s12 tiles" aria-label="Stats"><div class="tile"><span class="note">⚡ Total XP</span><b>' + fmt(x.tiles.totalXp) + '</b></div><div class="tile"><span class="note">🔥 Win streak</span><b>' + x.tiles.streakDays + ' ' + (x.tiles.streakDays === 1 ? 'day' : 'days') + '</b></div>' +
@@ -161,7 +206,7 @@
         '<section class="card s6"><h3>Daily patches <span class="note">Reset at midnight IST</span></h3>' + questList(true) + '</section>' +
         '<section class="card s12"><h3>Weekly field ops <span class="note">Ends in ' + endsAt(x.weekly.endsAt) + '</span></h3>' + fieldOps() + '</section>' +
         '<section class="card s4"><h3>Streak · last 28 days</h3><div class="cal">' + s.days.map(function (d) { return '<i class="' + (d ? 'on' : '') + '"></i>'; }).join('') + '</div><p class="note" style="margin-top:.6rem">Current ' + s.streak + ' · Longest ' + s.longest + (x.streak.graceEndsAt && !x.streak.todayCounts ? ' · keep it by ' + new Date(x.streak.graceEndsAt).toLocaleString('en-IN', { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : '') + '</p></section>' +
-        '<section class="card s4"><h3>Power levels <a class="note" href="#/academy/career">Career path &gt;</a></h3>' + ['Offensive', 'Defensive', 'GRC'].map(function (k) { var v = me.scores[k] || 0; return '<div class="meter"><div class="row note"><span>' + k + (me.category === k ? ' · primary' : '') + '</span><span>' + v + '</span></div><div class="bar"><i class="' + k + '" style="width:' + v + '%"></i></div></div>'; }).join('') + '</section>' +
+        powerCard(s.xp, cat) +
         '<section class="card s4"><h3>Weekly league</h3><div style="display:grid;gap:.3rem"><b style="font:700 1.4rem var(--f-display);color:var(--amber)">' + (DIV[x.league.division] || esc(x.league.division)) + (x.league.rank ? ' #' + x.league.rank : '') + '</b><span class="note">' + fmt(x.league.weekXp) + ' XP this week · Ends in ' + endsAt(x.league.endsAt) + '</span><a class="btn btn-sm" href="#/academy/leaderboard">Rankings</a></div></section>' +
         '<section class="card s6"><h3>Trophy case <span class="note">' + x.trophies.earned + ' of ' + x.trophies.total + ' earned</span></h3><div class="badges">' + x.trophies.items.map(function (t) { return '<span class="' + (t.earned ? '' : 'off') + '" title="' + esc(t.title) + (t.earned ? '' : ' (locked)') + '" aria-label="' + esc(t.title) + '">' + esc(t.icon) + '</span>'; }).join('') + '</div></section>' +
         '<section class="card s6"><h3>Recent victories</h3>' + (recent.length ? '<div class="list">' + recent.map(function (v) { return '<div class="item"><span>' + esc(v.title) + '</span><span class="mono" style="color:var(--amber)">+' + v.xp + ' XP</span></div>'; }).join('') + '</div>' : '<p class="note">No victories yet. Clear a lab to earn your first.</p>') + '</section>' +
@@ -207,6 +252,9 @@
       }, function (e) { $('#view').innerHTML = '<p class="note">' + esc(errMsg(e)) + '</p>'; });
     };
 
+    // Missions page (owner, 9 Nov): show the missions page exactly as the labs zip has it, also when signed in live.
+    // ZIP_MISSIONS = false brings back the server catalog, the demo labels and the lab-page redirect below.
+    var ZIP_MISSIONS = true, zipVMissions = vMissions, zipDrawMissions = drawMissions, zipOpenMission = openMission;
     /* ---- missions: the server catalog; XP and hint charges only through the server ---- */
     var CAT = function (c) { return c === 'Foundations' ? 'p' : catChip(c); };
     drawMissions = function () {
@@ -223,6 +271,7 @@
       // linked server to server. They talk to mission-api only; nothing they do reaches the XP ledger, streak or league.
       var demo = $('#mGrid'); if (demo) { demo.innerHTML = ''; if (window.M1) [window.M1, window.M2, window.M3, window.M4, window.M5, window.M6, window.M7, window.M8, window.M9].forEach(function (m) { if (m) m.card(); }); }
     };
+    if (!ZIP_MISSIONS) {
     var DEMO_CHIP = '<span class="chip a" data-demo-chip>Demo — XP not saved</span>';
     new MutationObserver(function () {
       $$('#mGrid > .mission').forEach(function (c) { var r = c.querySelector('.row'); if (r && !r.querySelector('[data-demo-chip]')) r.insertAdjacentHTML('beforeend', DEMO_CHIP); });
@@ -234,6 +283,7 @@
       var v = m.view;
       m.view = function () { var r = v.apply(this, arguments); var el = $('#view'); if (el && !el.querySelector('[data-demo-banner]')) el.insertAdjacentHTML('afterbegin', '<div class="card" data-demo-banner style="border-color:var(--amber);margin-bottom:1rem"><b>Practice mission (demo).</b> <span class="note">XP shown here is not saved to your Academy XP, streak, daily patches or league until the mission service is linked to the Academy server.</span></div>'); return r; };
     });
+    } // end demo labels (off while ZIP_MISSIONS)
     vMissions = function () {
       var off = !L.missions.providerAvailable && L.missions.items.some(function (m) { return m.provider !== 'native'; });
       $('#view').innerHTML = '<div class="row" style="flex-wrap:wrap;margin-bottom:.4rem"><div><h1>Incident Response</h1><p class="note">Drop into safe, isolated cyber ranges. XP is paid once, after the server verifies your answer.</p></div><span class="pathbadge ' + (path() === 'Foundations' ? 'GRC' : path()) + '">Your path: ' + esc(PATHS[path()]) + '</span></div>' +
@@ -269,8 +319,8 @@
         var f = $('#mF', ov); if (f) f.addEventListener('submit', function (e) {
           e.preventDefault(); var v = f.f.value.trim(); if (!v) return;
           post('/student/missions/' + encodeURIComponent(code) + '/submit', { flag: v }).then(function (r) {
-            ov.remove(); toast('Objective cleared' + (r.xp ? ': +' + r.xp + ' XP' : ' (replay, 0 XP)')); rerender();
-          }, function (e2) { err(e2); if (e2.status === 422) reload(); });
+            ov.remove(); toast('Objective cleared' + (r.xp ? ': +' + r.xp + ' XP' : ' (replay, 0 XP)')); outcome(true, { xp: r.xp, title: code }); rerender();
+          }, function (e2) { err(e2); wrongOutcome(e2); if (e2.status === 422) reload(); });
         });
       };
       var reload = function () { get('/student/missions/' + encodeURIComponent(code)).then(draw, function (e) { ov.querySelector('.modal').innerHTML = '<p class="note">' + esc(errMsg(e)) + '</p><button class="btn btn-sm" data-close>Close</button>'; }); };
@@ -288,12 +338,13 @@
       var d = labDetails[m.code], st = STATE[m.state] || ['', ''];
       var steps = d ? d.steps : [], done = steps.filter(function (s) { return s.done; }).length;
       var hints = d ? d.hints.used.length : 0, hmax = d ? Math.min(3, d.hints.available) : 0;
-      return '<div class="mission ' + (m.state === 'cleared' ? 'cleared' : '') + '" data-cat="' + esc(m.category) + '"><div class="row"><span class="chip ' + CAT(m.category) + '">' + esc(m.code) + '</span><span class="chip ' + st[1] + '">' + st[0] + '</span>' + (m.premium ? '<span class="chip a">Premium</span>' : '') + '</div>' +
+      var why = m.lockedReason === 'premium' ? 'Paid plan only' : m.lockedReason === 'sequence' ? '🔒 Clear ' + esc(m.unlocksAfter || 'the lab before') + ' first' : 'Clear earlier labs';
+      return '<div class="mission ' + (m.state === 'cleared' ? 'cleared' : m.state === 'locked' ? 'locked' : '') + '" data-cat="' + esc(m.category) + '" data-code="' + esc(m.code) + '"><div class="row"><span class="chip ' + CAT(m.category) + '">' + esc(m.code) + '</span><span class="chip ' + st[1] + '">' + st[0] + '</span>' + (m.premium ? '<span class="chip a">Premium</span>' : '') + '</div>' +
         '<b>' + esc(m.title) + '</b><span class="note">' + esc(m.description || '') + '</span>' +
         '<div class="row note"><span>' + esc(m.difficulty || '') + (m.estMinutes ? ' · ' + esc(m.estMinutes) + ' min' : '') + '</span><span class="mono" style="color:var(--amber)">' + (m.state === 'cleared' ? 'Cleared' : '+' + m.xp + ' XP') + '</span></div>' +
         (steps.length ? '<div class="bar" aria-label="Steps done"><i style="width:' + Math.round(100 * done / steps.length) + '%"></i></div><div class="row note"><span>Steps ' + done + '/' + steps.length + '</span><span>' + (hmax ? 'Hints ' + hints + '/' + hmax : 'No hints') + '</span></div>' : '') +
         (m.provider !== 'native' ? '<span class="note">' + (m.serviceAvailable ? 'Live lab environment' : 'Lab environment offline · answers still checked') + '</span>' : '') +
-        '<a class="btn btn-sm ' + (m.state === 'cleared' ? '' : 'btn-primary') + '" href="#/academy/lab/' + encodeURIComponent(m.code) + '"' + (m.state === 'locked' ? ' aria-disabled="true"' : '') + '>' + (m.state === 'cleared' ? 'Review' : m.state === 'in_progress' ? '▶ Continue' : m.state === 'locked' ? (m.lockedReason === 'premium' ? 'Paid plan only' : 'Clear earlier labs') : '▶ Open lab') + '</a></div>';
+        '<a class="btn btn-sm ' + (m.state === 'cleared' ? '' : 'btn-primary') + '" href="#/academy/lab/' + encodeURIComponent(m.code) + '"' + (m.state === 'locked' ? ' aria-disabled="true"' : '') + '>' + (m.state === 'cleared' ? 'Review' : m.state === 'in_progress' ? '▶ Continue' : m.state === 'locked' ? why : '▶ Open lab') + '</a></div>';
     };
     drawMissions = function () {
       var q = mSearch.toLowerCase(), list = L.missions.items.filter(function (m) { return (mFilter === 'All' || m.category === mFilter) && (!q || (m.title + m.description + m.code).toLowerCase().indexOf(q) >= 0); });
@@ -313,6 +364,7 @@
       Promise.all(L.missions.items.map(function (m) { return get('/student/missions/' + encodeURIComponent(m.code)).then(function (d) { labDetails[m.code] = d; }, function () {}); })).then(drawMissions);
     };
     openMission = function (code) { location.hash = '#/academy/lab/' + encodeURIComponent(code); };
+    if (ZIP_MISSIONS) { vMissions = zipVMissions; drawMissions = zipDrawMissions; openMission = zipOpenMission; } // keep the zip's missions page
 
     var vLab = function (code) {
       $('#view').innerHTML = '<p class="note">Loading lab…</p>';
@@ -351,7 +403,7 @@
       $('#view').innerHTML = '<div class="grid g12"><section class="card s12 hero"><div><a class="note" href="#/academy/missions">← All labs</a><span class="callsign" style="display:block;margin-top:.4rem">' + esc(m.code) + ' // ' + esc(m.category.toUpperCase()) + ' // ' + esc((m.difficulty || '').toUpperCase()) + '</span><h1>' + esc(m.title) + '</h1><p class="note">' + esc(m.description || '') + '</p>' +
           '<div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.5rem"><span class="chip ' + (STATE[m.state] || ['', ''])[1] + '">' + (STATE[m.state] || [m.state])[0] + '</span><span class="chip">' + (cleared ? 'Replay pays 0 XP' : 'Reward now +' + h.rewardIfClearedNow + ' XP') + '</span>' + (m.estMinutes ? '<span class="chip">' + esc(m.estMinutes) + ' min</span>' : '') + '</div></div>' +
           '<div style="min-width:min(280px,100%)"><div class="row note"><span>Progress</span><span>' + done + '/' + steps.length + ' steps</span></div><div class="bar" style="margin:.35rem 0 .8rem"><i style="width:' + Math.round(100 * done / Math.max(1, steps.length)) + '%"></i></div>' +
-          (active ? '' : m.state === 'locked' ? '<p class="note">' + (m.lockedReason === 'premium' ? 'This lab needs the paid plan.' : 'Clear the earlier labs first.') + '</p>' : '<button class="btn btn-primary" id="labStart">' + (cleared ? '↻ Replay (0 XP)' : done ? '▶ Continue' : '▶ Start lab') + '</button>') + '</div></section>' +
+          (active ? '' : m.state === 'locked' ? '<p class="note">' + (m.lockedReason === 'premium' ? 'This lab needs the paid plan.' : m.lockedReason === 'sequence' ? '🔒 Labs open one at a time. Clear <a href="#/academy/lab/' + encodeURIComponent(m.unlocksAfter || '') + '">' + esc(m.unlocksAfter || 'the lab before') + '</a> to unlock this one.' : 'Clear the earlier labs first.') + '</p>' : '<button class="btn btn-primary" id="labStart">' + (cleared ? '↻ Replay (0 XP)' : done ? '▶ Continue' : '▶ Start lab') + '</button>') + '</div></section>' +
         '<section class="card s8"><h3>Steps</h3><div class="list">' + steps.map(function (s) { return '<div class="item" style="display:block"><div class="row"><b>' + stepIcon(s) + ' Step ' + s.n + ': ' + esc(s.title) + '</b><span class="mono note">' + (s.done ? (s.xpAwarded ? '+' + s.xpAwarded + ' XP' : 'Done') : s.xp ? '+' + s.xp + ' XP' : '') + '</span></div><div style="margin-top:.6rem">' + stepPanel(s) + '</div></div>'; }).join('') + '</div><p class="note" id="labErr" style="color:var(--red)"></p></section>' +
         '<aside class="s4" style="display:grid;gap:1rem;align-content:start">' +
           (m.provider !== 'native' ? '<section class="card"><h3>Lab environment</h3>' + (!env || !env.available ? '<p class="note">Offline: the live lab service is not connected to the Academy server yet, so your own target cannot be started from here. Your answers are still checked on the server.</p>' :
@@ -361,7 +413,11 @@
             (h.used.length ? '<div class="list">' + h.used.map(function (x) { return '<div class="item" style="display:grid;gap:.2rem"><b>Hint ' + x.n + '</b><span>' + esc(x.text) + '</span><span class="note">Cost ' + x.pct + '%' + (x.xpCost ? ' · −' + x.xpCost + ' XP' : ' of the reward') + '</span></div>'; }).join('') + '</div>' : '') +
             (hmax ? (!cleared && active && cost ? '<button class="btn btn-sm" id="labHint">Reveal hint ' + (h.used.length + 1) + '…</button>' : '<p class="note">' + (cleared ? 'Lab cleared.' : !active ? 'Start the lab to use hints.' : 'No hints left.') + '</p>') + '<p class="note">Hint 1 costs 5%, hint 2 costs 10%, hint 3 costs 15%. A hint is charged once.</p>' : '<p class="note">This lab has no hints.</p>') + '</section></aside></div>';
       var err = function (e) { $('#labErr').textContent = errMsg(e); };
-      var after = function (r, msg) { toast(msg); if (r && r.cleared) toast('Lab cleared!'); refresh().then(renderHeader, function () {}); vLab(code); };
+      var after = function (r, msg) {
+        toast(msg); if (r && r.cleared && !(r.firstClear && window.YojoUnlock)) outcome(true, { xp: r.xp, title: m.title }); refresh().then(renderHeader, function () {}); vLab(code);
+        // first clear: the city is safe and the next lab unlocks (owner, 6 Nov)
+        if (r && r.cleared && r.firstClear && window.YojoUnlock) YojoUnlock.celebrate({ lab: { code: m.code, title: m.title }, city: r.city, next: r.unlocked });
+      };
       var st = $('#labStart'); if (st) st.addEventListener('click', function () { st.disabled = true; post('/student/missions/' + encodeURIComponent(code) + '/attempts').then(function () { vLab(code); }, function (e) { st.disabled = false; err(e); }); });
       $$('[data-read]').forEach(function (b) { b.addEventListener('click', function () { b.disabled = true; post('/student/missions/' + encodeURIComponent(code) + '/steps/' + b.dataset.read + '/read').then(function (r) { after(r, r.xp ? 'Step done: +' + r.xp + ' XP' : 'Step done'); }, function (e) { b.disabled = false; err(e); }); }); });
       steps.forEach(function (s) {
@@ -376,7 +432,7 @@
         });
         var af = $('#la' + s.n); if (af) af.addEventListener('submit', function (e) {
           e.preventDefault(); var v = af.a.value.trim(); if (!v) return;
-          post('/student/missions/' + encodeURIComponent(code) + '/steps/' + s.n + '/answer', { answer: v }).then(function (r) { after(r, 'Correct' + (r.xp ? ': +' + r.xp + ' XP' : '')); }, function (e2) { err(e2); if (e2.status === 422 && e2.problem && e2.problem.code === 'WRONG_ANSWER') setTimeout(function () { vLab(code); }, 1200); });
+          post('/student/missions/' + encodeURIComponent(code) + '/steps/' + s.n + '/answer', { answer: v }).then(function (r) { after(r, 'Correct' + (r.xp ? ': +' + r.xp + ' XP' : '')); }, function (e2) { err(e2); wrongOutcome(e2); if (e2.status === 422 && e2.problem && e2.problem.code === 'WRONG_ANSWER') setTimeout(function () { vLab(code); }, 1200); });
         });
       });
       var le = $('#labEnv'); if (le) le.addEventListener('click', function () { le.disabled = true; le.textContent = 'Starting…'; post('/student/missions/' + encodeURIComponent(code) + '/lab/start').then(function () { toast('Lab environment running'); vLab(code); }, function (e) { le.disabled = false; le.textContent = '▶ Start lab environment'; err(e); }); });
@@ -462,7 +518,7 @@
         desc: c.summary || '', overview: c.overview || c.summary || '', image: c.imageUrl || '', addedAt: c.publishedAt, plan: plan,
         format: c.format || [], outcomes: c.outcomes || [], labs: c.labs || [], prerequisites: c.prerequisites || '', audience: c.audience || '', certificate: c.certificate ? c.certificate.name : '',
         faqs: (c.faqs || []).map(function (f) { return { q: f.question, a: f.answer, src: 'owner' }; }),
-        state: c.state === 'locked' ? 'locked' : c.state, done: done, lessonCount: lessons.length, moduleCount: c.modules.length, pct: lessons.length ? Math.round(100 * done / lessons.length) : 0, enrolled: 0,
+        access: 'paid', state: c.state === 'enrolled' ? 'enrolled' : 'locked', done: done, lessonCount: lessons.length, moduleCount: c.modules.length, pct: lessons.length ? Math.round(100 * done / lessons.length) : 0, enrolled: 0,
       });
     };
     var loadCatalog = function () {
@@ -474,9 +530,65 @@
     var demoCourses = vCourses;
     myCatalog = function () { return catalog; };
     vCourses = function (slug) {
+      if (slug === 'purchases') return vPurchases();
       $('#view').innerHTML = '<div class="cx"><p class="note">Loading courses…</p></div>';
-      loadCatalog().then(function () { demoCourses(slug); }, function (e) { $('#view').innerHTML = '<div class="cx"><div class="cx-empty" role="alert">' + esc(errMsg(e)) + '</div></div>'; });
+      Promise.all([loadCatalog(), loadCheckout()]).then(function () {
+        demoCourses(slug);
+        var hero = !slug && $('#acRoot .ac-hero > div');
+        if (hero) hero.insertAdjacentHTML('beforeend', '<p style="margin-top:.6rem"><a class="btn btn-sm" href="#/courses/purchases">My purchases</a></p>');
+      }, function (e) { $('#view').innerHTML = '<div class="cx"><div class="cx-empty" role="alert">' + esc(errMsg(e)) + '</div></div>'; });
     };
+
+    /* ---- Buying a course: Buy Now opens the shared checkout (checkout.html) for this signed-in student ---- */
+    var checkoutCfg = null;
+    var loadCheckout = function () { return checkoutCfg ? Promise.resolve(checkoutCfg) : get('/checkout/config').then(function (c) { checkoutCfg = c; return c; }, function () { checkoutCfg = { enabled: false }; return checkoutCfg; }); };
+    var inr = function (p) { return '₹' + (p / 100).toLocaleString('en-IN', { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 }); };
+    var buyHref = function (c) { return 'checkout.html?course=' + encodeURIComponent(c.slug) + '&from=academy'; };
+    var orderHref = function (p) { return 'checkout.html?order=' + p.orderId + '&from=academy'; };
+    var held = function (p) { return p && ['paid', 'refund_pending', 'partially_refunded'].indexOf(p.status) >= 0 && p.approval !== 'rejected'; };
+    csActs = function (c, inDetail) {
+      var view = { label: 'View Course', href: csLink(c) }, out = inDetail ? [] : [view], p = c.purchase;
+      if (c.state === 'enrolled') return [{ label: c.done ? 'Continue Learning' : 'Start Learning', href: csLink(c) + (inDetail ? '' : '?go=next'), cls: 'pri' }];
+      if (held(p)) return out.concat([{ label: p.approval === 'awaiting_approval' ? 'Paid · awaiting approval' : 'Purchased · awaiting batch', href: orderHref(p), cls: 'amb' }]);
+      if (p && p.status === 'processing') return out.concat([{ label: 'Payment pending', href: orderHref(p), cls: 'amb' }]);
+      // Owner, 13 Nov: paid-plan students also buy each course, so Buy Now shows whenever the course still needs payment.
+      if (c.pendingReason === 'payment' && checkoutCfg && checkoutCfg.enabled)
+        return out.concat([{ label: p && ['created', 'pending', 'failed'].indexOf(p.status) >= 0 ? 'Complete payment' : 'Buy Now', href: buyHref(c), cls: 'pri' }]);
+      return out;
+    };
+    window.YojoCsAccess = function (c) {
+      var p = c.purchase, price = c.pricePaise ? 'Price: <b>' + inr(c.pricePaise) + '</b>. ' : 'No price is published for this course yet. ';
+      if (c.state === 'enrolled') return 'You are enrolled in a batch that runs this course, so all its published lessons, labs and assessments are open to you.';
+      if (held(p)) return 'You bought this course (' + esc(p.code) + '). ' + (p.approval === 'awaiting_approval' ? 'An admin is approving your verified payment; then you are added to a batch and the lessons open.' : 'Your access is approved. The lessons open when an admin adds you to a batch that runs this course.') + ' <a href="' + orderHref(p) + '">Order status</a>';
+      if (p && p.status === 'processing') return 'A payment for this course is being verified (' + esc(p.code) + '). Do not pay again. <a href="' + orderHref(p) + '">Check status</a>';
+      if (c.pendingReason === 'prerequisite') return 'Finish the prerequisite course first. ' + price;
+      if (c.pendingReason === 'batch_assignment' || c.pendingReason === 'approval') return 'Your plan includes paid access. An admin adds you to a batch for this course.';
+      return price + (checkoutCfg && checkoutCfg.enabled ? '<b>Buy Now</b> to ' + (c.pricePaise ? 'pay securely online. ' : 'open checkout (it shows the price once it is published). ') : 'Online purchase is not available for this course yet. ') +
+        'Buying unlocks this course only: lessons open once ' + (checkoutCfg && checkoutCfg.approval === 'manual' ? 'an admin approves the payment and ' : '') + 'you are added to a batch. For a course demo, contact Yojo.';
+    };
+    /* ---- My purchases: the student's own orders (the API returns no one else's) ---- */
+    var OST = { created: ['Not paid', ''], pending: ['Waiting for payment', 'a'], processing: ['Verifying payment', 'a'], paid: ['Paid', 'g'], failed: ['Payment failed', 'r'], cancelled: ['Cancelled', ''], expired: ['Expired', ''], refund_pending: ['Refund in progress', 'a'], refunded: ['Refunded', ''], partially_refunded: ['Partly refunded', 'b'] };
+    function vPurchases() {
+      $('#view').innerHTML = '<div class="cx"><p class="note">Loading your purchases…</p></div>';
+      get('/student/purchases').then(function (r) {
+        var rows = r.items;
+        var access = function (o) {
+          if (o.access.state === 'enrolled') return '<span class="chip g">Course open</span>';
+          if (o.approval === 'awaiting_approval') return '<span class="chip a">Awaiting approval</span>';
+          if (o.approval === 'approved') return '<span class="chip a">Awaiting batch</span>';
+          if (o.approval === 'rejected') return '<span class="chip r">Not approved</span>';
+          return '<span class="chip">Not active</span>';
+        };
+        $('#view').innerHTML = '<div id="acRoot" class="cx"><section class="ac-hero"><div><span class="eyebrow">Cyber Arsenal · Purchases</span><h1>My purchases</h1><p class="note">Every course order you placed, its payment status and your access. Receipts open from the order page.</p><p style="margin-top:.6rem"><a class="btn btn-sm" href="#/courses">Back to courses</a></p></div></section>' +
+          (rows.length ? '<section class="ac-sec"><div class="list">' + rows.map(function (o) {
+            var st = OST[o.status] || [o.status, ''];
+            return '<section class="card" style="display:grid;gap:.45rem"><div class="row" style="flex-wrap:wrap;gap:.5rem"><b>' + esc(o.course.title) + '</b><span class="chip ' + st[1] + '">' + st[0] + '</span>' + (o.status === 'paid' || o.status === 'partially_refunded' ? access(o) : '') + (o.testMode ? '<span class="chip r">Test payment</span>' : '') + '</div>' +
+              '<div class="note">Order <span class="mono">' + esc(o.code) + '</span> · ' + new Date(o.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) + ' · <b>' + inr(o.totalPaise) + '</b>' + (o.payment && o.payment.reference && o.paidAt ? ' · Transaction <span class="mono">' + esc(o.payment.reference) + '</span>' : '') + (o.receiptNumber ? ' · Receipt ' + esc(o.receiptNumber) : '') + '</div>' +
+              '<div class="row" style="justify-content:flex-start;gap:.5rem;flex-wrap:wrap"><a class="btn btn-sm ' + (o.receiptNumber ? '' : 'btn-primary') + '" href="checkout.html?order=' + o.id + '&from=academy">' + (o.receiptNumber ? 'Order and receipt' : ['created', 'pending', 'failed'].indexOf(o.status) >= 0 ? 'Complete payment' : 'Order status') + '</a>' +
+              (o.access.state === 'enrolled' ? '<a class="btn btn-sm btn-primary" href="#/courses/' + encodeURIComponent(o.course.slug) + '">Open course</a>' : '') + '</div></section>';
+          }).join('') + '</div></section>' : '<section class="ac-sec"><div class="cx-empty">You have not bought a course yet. Paid courses show <b>Buy Now</b> in <a href="#/courses">Cyber Arsenal</a>.</div></section>') + '</div>';
+      }, function (e) { $('#view').innerHTML = '<div class="cx"><div class="cx-empty" role="alert">' + esc(errMsg(e)) + '</div></div>'; });
+    }
     var PENDING = { prerequisite: 'Finish the prerequisite course first.', payment: 'This course needs the paid plan.', approval: 'Your paid access is waiting for admin approval.', batch_assignment: 'An admin will add you to a batch for this course.' };
     document.addEventListener('click', function (e) {
       if (!/^#\/courses/.test(location.hash)) return;
@@ -496,14 +608,16 @@
           (l.completion === 'manual' ? '<button class="btn btn-primary btn-sm" id="lsDone">Mark as complete</button>' : '<p class="note">This lesson completes when the server records your ' + esc(l.completion) + ' result.</p>') + '<p class="note" id="lsErr" style="color:var(--red)"></p>');
         var d = $('#lsDone', ov); if (d) d.addEventListener('click', function () {
           d.disabled = true;
-          post('/student/lessons/' + lid + '/complete').then(function () { ov.remove(); toast('Lesson marked complete.'); refresh().then(renderHeader, function () {}); vCourses(slug); }, function (er) { d.disabled = false; $('#lsErr', ov).textContent = errMsg(er); });
+          post('/student/lessons/' + lid + '/complete').then(function () { ov.remove(); toast('Lesson marked complete.'); refresh().then(renderHeader, function () {}); vCourses(slug);
+            if (window.YojoCities) { YojoCities.add('lesson', lid);  // city campaign: lesson +, and the whole course when it is finished
+              get('/student/courses?view=mine').then(function (r) { (r.items || []).forEach(function (c) { var p = c.progress; if ((c.slug === slug || c.id === slug) && p && p.total && p.done >= p.total) YojoCities.add('course_done', slug); }); }, function () {}); } }, function (er) { d.disabled = false; $('#lsErr', ov).textContent = errMsg(er); });
         });
       }, function (er) { toast(er && er.problem && er.problem.details && PENDING[er.problem.details.pendingReason] || errMsg(er)); });
     }, true);
 
     /* ---- Training Grid (academy-lms.js): every page reads the server; actions write to it ---- */
     if (window.PAGES_LMS_READY !== false && typeof vLms === 'function' && typeof PAGES === 'object') {
-      var demoLms = vLms, grid = null;
+      var demoLms = vLms, grid = null, DEMO_PAGES = Object.assign({}, PAGES);  // the sample pages, kept for the demo-data fallback
       var istDay = function (off) { return new Date(Date.now() + 5.5 * 36e5 + (off || 0) * 864e5).toISOString().slice(0, 10); };
       var dt = function (t) { return new Date(t).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); };
       var dd = function (t) { return new Date(t).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }); };
@@ -663,41 +777,73 @@
             el.innerHTML = '<div class="ov-stats">' + [['To do', r.counts.pending, 'a'], ['Due soon', r.counts.due_soon, 'r'], ['Submitted', r.counts.submitted, 'b'], ['Completed', r.counts.completed, 'g']].map(function (x) { return '<div class="ov-stat ' + x[2] + '"><div><span class="ov-lbl">' + x[0] + '</span><b>' + x[1] + '</b></div></div>'; }).join('') + '</div>' +
               '<section class="card">' + (r.items.length ? '<div class="list">' + r.items.map(function (a) {
                 var st = ST[a.status] || [a.status, ''];
-                return '<div class="item"><span><b>' + esc(a.title) + '</b> <span class="note">' + esc(a.kind) + (a.course ? ' · ' + esc(a.course) : '') + (a.dueAt ? ' · due ' + dt(a.dueAt) : '') + (a.dueSoon ? ' · due soon' : '') + '</span>' + (a.score !== null ? '<br><span class="note">Score ' + a.score + '/' + a.maxMarks + (a.passed ? ' · passed' : ' · not passed') + '</span>' : '') + '</span><span class="chip ' + st[1] + '">' + st[0] + '</span><button class="btn btn-xs btn-primary" data-asm="' + a.id + '">Open</button></div>';
+                return '<div class="item"><span><b>' + esc(a.title) + '</b> <span class="note">' + esc(a.kind) + (a.course ? ' · ' + esc(a.course) : '') + (a.dueAt ? ' · due ' + dt(a.dueAt) : '') + (a.dueSoon ? ' · due soon' : '') + '</span>' + (a.score !== null ? '<br><span class="note">Score ' + a.score + '/' + a.maxMarks + (a.passed ? ' · passed' : ' · not passed') + '</span>' : '') + '</span><span class="chip ' + st[1] + '">' + st[0] + '</span><button class="btn btn-xs btn-primary" data-asm="' + a.id + '">' + (a.status === 'pending' || a.status === 'returned' ? '▶ Start challenge' : a.status === 'in_progress' ? '▶ Continue' : 'Open') + '</button></div>';
               }).join('') + '</div>' : '<p class="note">No assessments for your courses yet.</p>') + '<p class="note" style="margin-top:.6rem">Due soon means ' + esc(r.dueSoonRule) + '. Scores appear when your trainer releases results.</p></section>';
             $$('[data-asm]', el).forEach(function (b) { b.addEventListener('click', function () { openAssessment(b.dataset.asm); }); });
           }, fail(el));
         });
       };
+      // Start challenge → a short pop-up → Begin opens the challenge's own page (owner, 6 Nov): quiz and exam questions,
+      // the lab challenge with its labs, or the written assignment / practical. The attempt starts on the server at Begin.
+      var KINDN = { quiz: 'Quiz', exam: 'Exam', lab_challenge: 'Lab challenge', practical: 'Practical', assignment: 'Assignment' };
+      var KINDI = { quiz: '📝', exam: '🎓', lab_challenge: '🧪', practical: '🛠️', assignment: '📄' };
+      var canBegin = function (a) { return ['pending', 'in_progress', 'returned'].indexOf(a.status) >= 0; };
       var openAssessment = function (id) {
         get('/student/assessments/' + id).then(function (a) {
-          var canStart = ['pending', 'in_progress', 'returned'].indexOf(a.status) >= 0;
-          var ov = modal('<div class="row"><h2>' + esc(a.title) + '</h2><button class="btn btn-sm" data-close>Close</button></div><p class="note">' + esc(a.kind) + ' · ' + a.maxMarks + ' marks, pass ' + a.passMarks + (a.durationMin ? ' · ' + a.durationMin + ' min' : '') + (a.dueAt ? ' · due ' + dt(a.dueAt) : '') + ' · attempts ' + a.attempts.length + '/' + a.attemptsAllowed + '</p>' +
+          if (a.status === 'in_progress') { location.hash = '#/lms/challenge/' + encodeURIComponent(id); return; }
+          var ov = modal('<div class="row"><h2>' + (KINDI[a.kind] || '') + ' ' + esc(a.title) + '</h2><button class="btn btn-sm" data-close>Close</button></div><p class="note">' + esc(KINDN[a.kind] || a.kind) + ' · ' + a.maxMarks + ' marks, pass ' + a.passMarks + (a.durationMin ? ' · ' + a.durationMin + ' min' : '') + (a.dueAt ? ' · due ' + dt(a.dueAt) : '') + ' · attempts ' + a.attempts.length + '/' + a.attemptsAllowed + '</p>' +
             (a.instructions ? '<p>' + esc(a.instructions) + '</p>' : '') +
             (a.attempts.length ? '<div class="list">' + a.attempts.map(function (x) { return '<div class="item" style="display:grid;gap:.2rem"><span>Attempt ' + x.number + ' · ' + esc(x.status) + (x.late ? ' · late' : '') + (x.score !== null ? ' · ' + x.score + '/' + a.maxMarks : '') + '</span>' + (x.feedback ? '<span class="note">Feedback: ' + esc(x.feedback) + '</span>' : '') + '</div>'; }).join('') + '</div>' : '') +
-            '<div id="aBody"></div><p class="note" id="aErr" style="color:var(--red)"></p>' + (canStart ? '<button class="btn btn-primary btn-sm" id="aStart">' + (a.status === 'in_progress' ? 'Resume' : 'Start attempt') + '</button>' : ''));
+            (canBegin(a) ? '<p class="note">' + (a.durationMin ? 'The ' + a.durationMin + '-minute timer starts when you begin.' : 'Your attempt starts when you begin.') + '</p>' : '') +
+            '<p class="note" id="aErr" style="color:var(--red)"></p>' + (canBegin(a) ? '<button class="btn btn-primary btn-sm" id="aStart">Begin</button>' : ''));
           var st = $('#aStart', ov); if (st) st.addEventListener('click', function () {
             st.disabled = true;
-            post('/student/assessments/' + id + '/attempts').then(function (t) {
-              st.remove();
-              var body = $('#aBody', ov);
-              body.innerHTML = '<form id="aF" style="display:grid;gap:.8rem;margin-top:.6rem">' + (t.format === 'questions' ? t.questions.map(function (q, i) {
+            post('/student/assessments/' + id + '/attempts').then(function () { ov.remove(); location.hash = '#/lms/challenge/' + encodeURIComponent(id); }, function (e) { st.disabled = false; $('#aErr', ov).textContent = errMsg(e); });
+          });
+        }, function (e) { toast(errMsg(e)); });
+      };
+      PAGES.challenge = function (id) {
+        var back = '<a class="btn btn-sm" href="#/lms/assessments">← All challenges</a>';
+        return head('Incoming Challenges', '📝 Challenge') + slot('lmsChal', function (el) {
+          get('/student/assessments/' + id).then(function (a) {
+            var h2 = $('.lms-main .ov-head h2'); if (h2) h2.textContent = (KINDI[a.kind] || '📝') + ' ' + a.title;
+            var meta = '<div class="ch-meta"><span><small class="ov-lbl">Type</small><b>' + esc(KINDN[a.kind] || a.kind) + '</b></span>' + (a.course ? '<span><small class="ov-lbl">Course</small><b>' + esc(a.course) + '</b></span>' : '') + (a.durationMin ? '<span><small class="ov-lbl">Duration</small><b>' + a.durationMin + ' min</b></span>' : '') + '<span><small class="ov-lbl">Marks</small><b>' + a.maxMarks + ' (pass ' + a.passMarks + ')</b></span>' + (a.dueAt ? '<span><small class="ov-lbl">Deadline</small><b>' + dt(a.dueAt) + '</b></span>' : '') + '</div>';
+            if (a.status !== 'in_progress') {
+              el.innerHTML = '<section class="card ch-page" data-kind="' + esc(a.kind) + '">' + meta + (a.instructions ? '<p style="margin-top:.8rem">' + esc(a.instructions) + '</p>' : '') +
+                (canBegin(a) ? '<div class="row" style="justify-content:flex-start;gap:.5rem;margin-top:.8rem"><button class="btn btn-primary btn-sm" id="chBegin">Begin</button>' + back + '</div><p class="note" id="chErr" style="color:var(--red)"></p>' : '<p class="note" style="margin-top:.8rem">' + (a.score !== null && a.score !== undefined ? 'Score ' + a.score + '/' + a.maxMarks + '. ' : '') + 'This challenge is ' + esc(String(a.status).replace('_', ' ')) + '.</p>' + back) + '</section>';
+              var bg = $('#chBegin', el); if (bg) bg.addEventListener('click', function () { bg.disabled = true; post('/student/assessments/' + id + '/attempts').then(function () { vLms('challenge'); }, function (e) { bg.disabled = false; $('#chErr', el).textContent = errMsg(e); }); });
+              return;
+            }
+            // resumes the open attempt (the server returns the same attempt; nothing new is created)
+            return post('/student/assessments/' + id + '/attempts').then(function (t) {
+              var timer = t.expiresAt ? '<span class="chip a ch-timer" data-ends="' + new Date(t.expiresAt).getTime() + '">⏱ <b>' + Math.max(0, Math.ceil((new Date(t.expiresAt) - Date.now()) / 60000)) + '</b> min left</span>' : '';
+              var body;
+              if (t.format === 'questions') body = t.questions.map(function (q, i) {
                 var opts = q.options || [];
-                return '<fieldset class="card"><legend>' + (i + 1) + '. ' + esc(q.prompt) + ' <span class="note">(' + q.marks + ')</span></legend>' + (q.kind === 'short_text' ? '<input name="q-' + q.id + '" maxlength="500">' : opts.map(function (o, k) { return '<label class="note" style="display:flex;gap:.4rem"><input type="' + (q.kind === 'multi' ? 'checkbox' : 'radio') + '" name="q-' + q.id + '" value="' + k + '"> ' + esc(o) + '</label>'; }).join('')) + '</fieldset>';
-              }).join('') : t.format === 'lab_result' ? '<label>Lab you cleared (code)<input name="lab" maxlength="50" placeholder="e.g. INT-01"></label>' : '<label>Your answer<textarea name="txt" rows="8" maxlength="20000"></textarea></label>') +
-                (t.expiresAt ? '<p class="note">Time ends ' + dt(t.expiresAt) + '.</p>' : '') + '<button class="btn btn-primary btn-sm">Submit</button></form>';
-              $('#aF', ov).addEventListener('submit', function (e) {
+                return '<fieldset class="item" style="display:grid;gap:.35rem"><legend><b>' + (i + 1) + '. ' + esc(q.prompt) + '</b> <span class="note">(' + q.marks + ' marks)</span></legend>' + (q.kind === 'short_text' ? '<input name="q-' + q.id + '" maxlength="500">' : opts.map(function (o, k) { return '<label class="note" style="display:flex;gap:.45rem"><input type="' + (q.kind === 'multi' ? 'checkbox' : 'radio') + '" name="q-' + q.id + '" value="' + k + '"> ' + esc(o) + '</label>'; }).join('')) + '</fieldset>';
+              }).join('');
+              else if (t.format === 'lab_result') {
+                var cleared = L.missions.items.filter(function (m) { return m.state === 'cleared'; }), open = L.missions.items.filter(function (m) { return m.state !== 'cleared' && m.state !== 'locked'; });
+                body = '<h3>Your labs</h3><p class="note">Clear the lab this challenge asks for, then pick it below. The server checks that you really cleared it.</p>' +
+                  '<div class="list">' + open.map(function (m) { return '<div class="item"><span><span class="chip">' + esc(m.code) + '</span> ' + esc(m.title) + '</span><a class="btn btn-sm btn-primary" href="#/academy/lab/' + encodeURIComponent(m.code) + '">▶ Open lab</a></div>'; }).join('') + '</div>' +
+                  '<label>Lab you cleared<select name="lab"><option value="">Choose a cleared lab</option>' + cleared.map(function (m) { return '<option value="' + esc(m.code) + '">' + esc(m.code + ' · ' + m.title) + '</option>'; }).join('') + '</select></label>';
+              } else body = '<label>Your answer<textarea name="txt" rows="10" maxlength="20000"></textarea></label>';
+              el.innerHTML = '<section class="card ch-page" data-kind="' + esc(a.kind) + '"><div class="row" style="flex-wrap:wrap">' + meta + timer + '</div>' + (a.instructions ? '<p style="margin-top:.8rem">' + esc(a.instructions) + '</p>' : '') +
+                '<form id="aF" style="display:grid;gap:.8rem;margin-top:1rem">' + body + '<div class="row"><span class="note" id="chErr" style="color:var(--red)"></span><button class="btn btn-primary">Submit</button></div></form></section>';
+              var tm = $('.ch-timer', el); if (tm) { var iv = setInterval(function () { if (!document.body.contains(tm)) return clearInterval(iv); var m = Math.max(0, Math.ceil((+tm.dataset.ends - Date.now()) / 60000)); tm.querySelector('b').textContent = m; if (!m) tm.classList.replace('a', 'r'); }, 15000); }
+              $('#aF', el).addEventListener('submit', function (e) {
                 e.preventDefault(); var f = e.target, payload = {};
                 if (t.format === 'questions') { payload.answers = {}; t.questions.forEach(function (q) {
                   if (q.kind === 'short_text') { var v = f['q-' + q.id].value.trim(); if (v) payload.answers[q.id] = v; }
                   else { var ch = $$('input[name="q-' + q.id + '"]:checked', f).map(function (x) { return +x.value; }); if (ch.length) payload.answers[q.id] = q.kind === 'multi' ? ch : ch[0]; }
                 }); }
-                else if (t.format === 'lab_result') payload.labRef = f.lab.value.trim(); else payload.text = f.txt.value;
-                post('/student/attempts/' + t.attemptId + '/submit', payload).then(function (res) { ov.remove(); toast(res && res.status === 'graded' && res.score !== null && res.score !== undefined ? 'Submitted. Score ' + res.score + '.' : 'Submitted. Your trainer will grade it.'); rerender(); }, function (er) { $('#aErr', ov).textContent = errMsg(er); });
+                else if (t.format === 'lab_result') { payload.labRef = f.lab.value; if (!payload.labRef) { $('#chErr', el).textContent = 'Pick the lab you cleared.'; return; } }
+                else payload.text = f.txt.value;
+                post('/student/attempts/' + t.attemptId + '/submit', payload).then(function (res) { if (window.YojoCities) YojoCities.add('challenge', 'att:' + t.attemptId); toast(res && res.status === 'graded' && res.score !== null && res.score !== undefined ? 'Submitted. Score ' + res.score + '.' : 'Submitted. Your trainer will grade it.'); location.hash = '#/lms/assessments'; }, function (er) { $('#chErr', el).textContent = errMsg(er); });
               });
-            }, function (e) { st.disabled = false; $('#aErr', ov).textContent = errMsg(e); });
-          });
-        }, function (e) { toast(errMsg(e)); });
+            });
+          }).catch(fail(el));
+        });
       };
 
       // Resume built from the sign-up details (locked) and the career quiz / chosen team (owner, 29 Oct)
@@ -726,15 +872,23 @@
         w.document.close(); w.focus(); setTimeout(function () { w.print(); }, 300);
       };
       PAGES.resume = function () {
-        return head('My Resume', '📄 Built from your sign-up details') + slot('lmsRes', function (el) {
-          get('/student/resume').then(function (r) {
-            var rv = r.resume || r;
-            el.innerHTML = '<section class="card">' + resumeDoc(rv) +
-              '<form id="rhF" class="row" style="gap:.5rem;margin-top:.6rem;flex-wrap:wrap"><input name="h" placeholder="Headline, e.g. Aspiring SOC analyst" maxlength="120" value="' + esc(rv.headline || '') + '" style="flex:1;min-width:220px"><button class="btn btn-sm">Save headline</button></form>' +
-              '<p class="note" style="margin-top:.5rem">Your trainer reviews the resume from Placement Mission (Premium). PDF files need a PDF service, which is not connected yet; use Print / Save as PDF.</p></section>';
-            $('#rsPrint', el).addEventListener('click', function () { printResume(rv); });
-            $('#rhF', el).addEventListener('submit', function (e) { e.preventDefault(); act(put('/student/resume', { headline: e.target.h.value.trim() || undefined }), 'Headline saved.'); });
-          }, fail(el));
+        return head('My Resume', '📄 Pick a design, edit every section, add your portal work') + slot('lmsRes', function (el) {
+          var opt = function (pr) { return pr.then(null, function () { return null; }); };
+          var src = Promise.all([get('/student/resume'), opt(get('/student/portfolio')), opt(get('/student/courses?view=mine')), opt(get('/student/placement'))]).then(function (x) {
+            var rv = x[0].resume || x[0], pf = x[1] || {}, cs = x[2] || {}, pl = x[3] || {};
+            var arr = function (v) { return Array.isArray(v) ? v : (v && (v.items || v.projects || v.courses)) || []; };
+            return {
+              profile: { name: rv.name, email: rv.email, phone: rv.phone, city: rv.city, headline: rv.headline, objective: rv.objective, skills: rv.skills || [], certifications: rv.certifications || [], education: rv.education || {} },
+              courses: arr(cs).map(function (c) { return { title: c.title || c.course || '', done: c.progress >= 100 || c.status === 'completed', pct: c.progress }; }).filter(function (c) { return c.title; }),
+              labs: ((L.missions && L.missions.items) || []).filter(function (m) { return m.state === 'cleared'; }).map(function (m) { return { code: m.code, title: m.title }; }),
+              projects: arr(pf).map(function (p) { return { title: p.title, skills: p.skills || '', desc: p.description || p.desc || '', link: p.github || p.link || '', status: p.status }; }).filter(function (p) { return p.title; }),
+              internships: (pl.parts && pl.parts.internship && pl.parts.internship.title) ? [{ title: pl.parts.internship.title, org: pl.parts.internship.org, status: pl.parts.internship.status }] : [],
+              certificates: (rv.certifications || []).map(function (c) { return { title: c }; })
+            };
+          });
+          src.then(function () { el.innerHTML = ''; window.YojoResume.mount(el, { email: (L.user && (L.user.email || L.user.id)) || 'me', source: src, onSave: function (r) {
+            put('/student/resume', { headline: r.personal.headline || undefined, objective: r.summary || undefined, skills: r.skills, certifications: r.certifications.map(function (c) { return c.title; }).filter(Boolean) }).then(null, function () {});
+          } }); }, fail(el));
         });
       };
       PAGES.placement = function () {
@@ -759,12 +913,19 @@
             $('#pfF', el).addEventListener('submit', function (e) { e.preventDefault(); var f = e.target, b = { title: f.t.value.trim() }; if (f.d.value.trim()) b.description = f.d.value.trim(); if (f.u.value.trim()) b.repoUrl = f.u.value.trim(); act(post('/student/portfolio', b), 'Project added.'); });
             $$('[data-pfs]', el).forEach(function (b) { b.addEventListener('click', function () { act(post('/student/portfolio/' + b.dataset.pfs + '/submit'), 'Project sent for review.'); }); });
             $$('[data-ms]', el).forEach(function (b) { b.addEventListener('click', function () { var u = prompt('Link to your evidence (https://), or leave empty'); if (u === null) return; act(post('/student/milestones/' + b.dataset.ms + '/submit', u.trim() ? { evidenceUrl: u.trim() } : {}), 'Milestone sent to your trainer.'); }); });
+            // Job Hunter for the Placement Mission is added by academy-upgrade.js (same card on live and sample pages).
           }, fail(el));
         });
       };
+      // Demo data (owner, 9 Nov; LMS_DEMO_DATA in academy-lms.js): until the student is in a batch, the Training Grid
+      // shows the sample pages instead of empty ones. As soon as the server has a batch for the student, real data shows.
+      if (typeof LMS_DEMO_DATA !== 'undefined' && LMS_DEMO_DATA) ['attendance', 'calendar', 'trainer', 'week', 'learning', 'assessments', 'challenge', 'placement'].forEach(function (k) {
+        var live = PAGES[k], demo = DEMO_PAGES[k]; if (!live || !demo || live === demo) return;
+        PAGES[k] = function () { return grid && !grid.batches.length ? lmsDemoNote(false) + demo.apply(this, arguments) : live.apply(this, arguments); };
+      });
     }
 
-    /* ---- Career-path quiz (#/academy/career): optional 15 scenarios; the student always picks the path ---- */
+    /* ---- Career-path quiz (#/academy/career): optional 10 scenarios (9 + 1 tie-breaker); the student always picks the path ---- */
     var TRACK = { Offensive: ['Offensive (Red Team)', 'Find weaknesses before attackers do'], Defensive: ['Defensive (Blue Team)', 'Detect, respond and keep systems running'], GRC: ['GRC (Green Team)', 'Rules, risk and compliance that prevent attacks'] };
     var cq = { i: 0, answers: [] };
     var pathPicker = function (suggested, current) {
@@ -834,7 +995,7 @@
     var OLD_SLUG = { intro: 'INT-01', recon: 'REC-01', fingerprint: 'WEB-01', information: 'INFO-01', domain: 'DOM-01', subdomains: 'SUB-01', endpoints: 'END-01', directory: 'DIR-01', metadata: 'IMG-01' };
     route = function () { if (!me.category && u.origin === 'signup' && !/^#\/academy\/career/.test(location.hash)) { location.hash = '#/academy/career'; return; }
       var old = location.hash.match(/^#\/academy\/mission\/([a-z]+)/);
-      if (old && OLD_SLUG[old[1]] && (L.missions.providerAvailable || !LAB_DEMO[OLD_SLUG[old[1]]])) { location.replace('#/academy/lab/' + OLD_SLUG[old[1]]); return; } if (/^#\/academy\/lab\//.test(location.hash)) { var lc = decodeURIComponent((location.hash.match(/^#\/academy\/lab\/([^/?#]+)/) || [])[1] || ''); $$('[data-main]').forEach(function (a) { a.dataset.main === 'academy' ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); }); var sn = $('#subnav'); sn.hidden = false; sn.innerHTML = '<span class="crumb">Cyber Command &gt;</span>' + ACADEMY_TABS.map(function (t) { return '<a href="#/academy/' + t[0] + '"' + (t[0] === 'missions' ? ' aria-current="page"' : '') + '>' + t[1] + '</a>'; }).join(''); renderHeader(); scrollTo(0, 0); return vLab(lc); } if (/^#\/academy\/career/.test(location.hash)) { $$('[data-main]').forEach(function (a) { a.removeAttribute('aria-current'); }); renderHeader(); return vCareer(); } return demoRoute(); };
+      if (!ZIP_MISSIONS && old && OLD_SLUG[old[1]] && (L.missions.providerAvailable || !LAB_DEMO[OLD_SLUG[old[1]]])) { location.replace('#/academy/lab/' + OLD_SLUG[old[1]]); return; } if (/^#\/academy\/lab\//.test(location.hash)) { var lc = decodeURIComponent((location.hash.match(/^#\/academy\/lab\/([^/?#]+)/) || [])[1] || ''); $$('[data-main]').forEach(function (a) { a.dataset.main === 'academy' ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); }); var sn = $('#subnav'); sn.hidden = false; sn.innerHTML = '<span class="crumb">Cyber Command &gt;</span>' + ACADEMY_TABS.map(function (t) { return '<a href="#/academy/' + t[0] + '"' + (t[0] === 'missions' ? ' aria-current="page"' : '') + '>' + t[1] + '</a>'; }).join(''); renderHeader(); scrollTo(0, 0); return vLab(lc); } if (/^#\/academy\/career/.test(location.hash)) { $$('[data-main]').forEach(function (a) { a.removeAttribute('aria-current'); }); renderHeader(); return vCareer(); } return demoRoute(); };
     // academy.html registered the original route for hashchange; swap it so the path check runs on every navigation.
     removeEventListener('hashchange', demoRoute);
     addEventListener('hashchange', function () { route(); });

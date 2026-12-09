@@ -488,6 +488,46 @@ export class TrainerCoursesService {
     };
   }
 
+  /** Admin report (owner, 11 Nov): every student enrolled in this course across all batches, read only. */
+  async allStudents(id: string) {
+    const course = await this.prisma.course.findUnique({ where: { id }, select: { id: true } });
+    if (!course) throw new AppError(404, 'COURSE_NOT_FOUND', 'Course not found.');
+    const [rows, lessons] = await Promise.all([
+      this.prisma.enrolment.findMany({
+        where: { ...ENROLLED, batch: { courseId: id } },
+        orderBy: { createdAt: 'asc' },
+        select: {
+          status: true,
+          batch: { select: { code: true } },
+          student: { select: { id: true, code: true, displayName: true, email: true } },
+        },
+      }),
+      this.prisma.lesson.count({ where: { courseId: id, status: 'published' } }),
+    ]);
+    const prog = await this.prisma.lessonProgress.groupBy({
+      by: ['userId'],
+      where: { courseId: id, userId: { in: rows.map((r) => r.student.id) } },
+      _count: { completedAt: true },
+      _max: { lastAccessAt: true },
+    });
+    return {
+      rows: rows.map((r) => {
+        const p = prog.find((x) => x.userId === r.student.id);
+        return {
+          id: r.student.id,
+          code: r.student.code,
+          name: r.student.displayName,
+          email: r.student.email,
+          batch: r.batch.code,
+          status: r.status,
+          progress: lessons ? Math.round((100 * (p?._count.completedAt ?? 0)) / lessons) : 0,
+          lastActive: p?._max.lastAccessAt ?? null,
+        };
+      }),
+      publishedLessons: lessons,
+    };
+  }
+
   /* ---------------- modules, lessons and FAQs ---------------- */
 
   private async moduleCourse(id: string) {

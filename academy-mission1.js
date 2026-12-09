@@ -1,5 +1,13 @@
 /* Missions 1-3 front end. One engine, one config per mission. Uses academy.html globals: me, saveDb, $, $$, esc, toast, modal, addXp, renderHeader.
    All XP, quiz grading are decided by mission-api; this file only renders and relays. */
+/* Lab access (owner, 9 Nov). LAB_ACCESS 'all': every lab is open to everyone (now). 'one-per-category': only the first
+   lab of each category is open (planned after hosting). Set window.YOJO_LAB_ACCESS before this file loads to switch. */
+const LAB_ACCESS = window.YOJO_LAB_ACCESS || 'all';
+const SHOW_CLEARED_RIBBON = false;  // the diagonal "CLEARED" stamp on cleared cards (progress and XP are still kept)
+const LAB_ORDER = ['INT-01', 'REC-01', 'WEB-01', 'INFO-01', 'DOM-01', 'SUB-01', 'END-01', 'DIR-01', 'IMG-01'];
+const LAB_CATS = { 'INT-01': 'GRC', 'REC-01': 'Offensive', 'WEB-01': 'Offensive', 'INFO-01': 'Offensive', 'DOM-01': 'Defensive',
+  'SUB-01': 'Offensive', 'END-01': 'Offensive', 'DIR-01': 'Offensive', 'IMG-01': 'Offensive' };  // drives the Missions filters
+const labOpen = id => LAB_ACCESS !== 'one-per-category' || LAB_ORDER.find(x => LAB_CATS[x] === LAB_CATS[id]) === id;
 function makeMission(CFG) {
   const API = window.YOJO_M1_API || `http://${location.hostname}:8100`;
   let MAX = CFG.MAX;  // practical missions take the configured reward from the server
@@ -29,6 +37,7 @@ function makeMission(CFG) {
     const gain = p.xp - prev;
     if (gain > 0) { addXp(gain); s[XPK] = p.xp; }
     if (p.completed && !s.cleared.includes(ID)) s.cleared.push(ID);
+    if (p.completed) dispatchEvent(new CustomEvent('yojo:lab-done', { detail: { code: ID } }));  // city campaign (academy-cities.js)
     saveDb(); renderHeader();
     if (gain > 0) flashXp(gain);  // same tick as the header total, only after the server confirmed
   }
@@ -43,11 +52,12 @@ function makeMission(CFG) {
     chip.animate([{ boxShadow: '0 0 0 0 rgba(255,176,0,.7)' }, { boxShadow: '0 0 0 8px rgba(255,176,0,0)' }], { duration: 900 });
   }
   async function load() {
-    try {
-      const d = await http(BASE+'/mission'); st.mission = d; st.offline = false; MAX = d.max_xp || MAX; sync(d.progress);
-      if (!PRACTICAL && !st.answers.length) st.answers = Array(d.questions.length).fill(null);
-      if (PRACTICAL) st.sess = await http(BASE+'/session/current').catch(() => null);
-    } catch (e) { st.offline = true; }
+    let d;
+    try { d = await http(BASE+'/mission'); } catch (e) { st.offline = true; return; }  // only a failed request means offline
+    st.mission = d; st.offline = false; MAX = d.max_xp || MAX;
+    try { sync(d.progress); } catch (e) { st.prog = d.progress; }  // the local profile not being ready yet is not an outage
+    if (!PRACTICAL && !st.answers.length) st.answers = Array(d.questions.length).fill(null);
+    if (PRACTICAL) st.sess = await http(BASE+'/session/current').catch(() => null);
   }
   const todo = p => [!p.lesson_completed && 'finish the lesson', !p.quiz_scored && 'take the quiz'].filter(Boolean).join(', ') || 'nothing';
 
@@ -59,14 +69,21 @@ function makeMission(CFG) {
   }
   /* ---- mission card on the Missions page ---- */
   async function card() {
-    const grid = $('#mGrid'); if (!grid || (typeof mFilter !== 'undefined' && mFilter !== 'All')) return;
+    const CAT = LAB_CATS[ID] || 'Offensive', open = labOpen(ID);
+    const grid = $('#mGrid'); if (!grid || (typeof mFilter !== 'undefined' && mFilter !== 'All' && mFilter !== CAT)) return;
     const q = (typeof mSearch !== 'undefined' ? mSearch : '').toLowerCase();
     if (q && !KEYWORDS.includes(q)) return;
     const el = document.createElement('div'); el.id = CID+'Card'; grid.append(el); $$('#mGrid > p.note').forEach(x => x.remove());
     const draw = () => {
       const p = st.prog || {}, done = p.completed;
-      el.className = 'mission' + (done ? ' cleared' : '');
-      el.innerHTML = `<div class="row"><span class="chip b">${ID}</span><span class="chip g">Free &amp; Premium</span>${status()}</div><b>${TITLE}</b>
+      el.className = 'mission' + (done && SHOW_CLEARED_RIBBON ? ' cleared' : '') + (open ? '' : ' locked'); el.dataset.cat = CAT;
+      if (!open) {  // LAB_ACCESS 'one-per-category': only the first lab of each category can be started
+        el.innerHTML = `<div class="row"><span class="chip b">${ID}</span><span class="chip">${CAT}</span><span class="chip a">🔒 Locked</span></div><b>${TITLE}</b>
+          <span class="note">${DESC}</span><div class="row note"><span>${LEVEL} · ${MINS} min</span><span class="mono" style="color:var(--amber)">${MAX} XP</span></div>
+          <div class="row"><button class="btn btn-sm" disabled aria-disabled="true">🔒 Locked</button></div>`;
+        return;
+      }
+      el.innerHTML = `<div class="row"><span class="chip b">${ID}</span><span class="chip">${CAT}</span><span class="chip g">Free &amp; Premium</span>${status()}</div><b>${TITLE}</b>
         <span class="note">${DESC}</span>
         <div class="row note"><span>${LEVEL} · ${MINS} min</span><span class="mono" style="color:var(--amber)">${p.xp || 0}/${MAX} XP</span></div>
         <div class="bar" aria-label="Mission progress"><i style="width:${pct(p.xp)}%"></i></div>
@@ -79,7 +96,7 @@ function makeMission(CFG) {
       const sb = $('#'+CID+'Stop', el); if (sb) sb.onclick = () => stopSession(draw);
       $('#'+CID+'Info', el).onclick = info;
     };
-    draw(); if (!st.mission) { await load(); if (el.isConnected) draw(); }
+    draw(); if (!st.mission || st.offline) { await load(); if (el.isConnected) draw(); }
   }
   function info() {
     if (PRACTICAL) return modal(`<div class="row"><span class="chip b">${ID} · ${LEVEL}</span><button class="btn btn-sm" data-close>Close</button></div><h2>${TITLE}</h2>
@@ -96,23 +113,21 @@ function makeMission(CFG) {
       <p class="note">Open to free and premium learners. XP is paid once, by the server. Quiz retries are practice only.</p>`);
   }
   let counting = false;
-  const sleep = ms => new Promise(r => setTimeout(r, ms));
-  /* Start Lab: a visible 5→1 countdown, then open the lab in a new tab (opened on click so the browser allows it). */
+  /* Start Lab: open the new tab NOW on the real /lab-launching.html page (so the browser allows the popup and the
+     5→1 countdown shows IN that tab, never on the Academy page). Once the container is ready we post it the URL. */
   async function launchWithCountdown(redraw) {
     if (st.busy || counting) return; counting = true;
-    const tab = window.open('', '_blank', 'noopener');
-    const ov = document.createElement('div'); ov.className = 'overlay'; ov.setAttribute('role', 'status'); ov.setAttribute('aria-live', 'assertive');
-    ov.innerHTML = `<div class="modal" style="text-align:center;gap:.4rem;max-width:300px"><p class="note" style="margin:0;letter-spacing:.1em;text-transform:uppercase">Launching lab</p>
-      <div id="m1Count" style="font:700 4.5rem/1 var(--f-mono,monospace);color:var(--amber);background:var(--grad);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent">5</div>
-      <p class="note" id="m1CountMsg" style="margin:0">Preparing your container…</p></div>`;
-    document.body.appendChild(ov);
-    const started = startSession(redraw);  // provisions the container while the countdown runs
-    for (let n = 5; n >= 1; n--) { const el = $('#m1Count', ov); if (el) el.textContent = n; await sleep(1000); }
-    const msg = $('#m1CountMsg', ov); if (msg) msg.textContent = 'Almost ready…';
-    const ok = await started;
-    ov.remove(); counting = false;
-    if (ok && st.sess && st.sess.url) { if (tab && !tab.closed) tab.location = st.sess.url; else window.open(st.sess.url, '_blank', 'noopener'); }
-    else if (tab && !tab.closed) tab.close();
+    const tab = window.open('lab-launching.html', '_blank');  // same-origin countdown page; it runs the timer itself
+    const post = m => { try { tab && !tab.closed && tab.postMessage(m, location.origin); } catch (e) {} };
+    try {
+      const ok = await startSession(redraw);  // provisions the container while the tab counts down
+      if (ok && st.sess && st.sess.url) {
+        if (tab && !tab.closed) post({ yojoLabUrl: st.sess.url });
+        else window.open(st.sess.url, '_blank', 'noopener');  // popup was blocked: open directly
+      } else {
+        post({ yojoLabError: true });
+      }
+    } finally { counting = false; }
   }
   async function startSession(redraw) {
     if (st.busy) return false; st.busy = true; redraw && redraw(); let ok = false;
@@ -159,6 +174,8 @@ function makeMission(CFG) {
         const r = await post(BASE+'/submit', { session_id: st.sess.session_id, answer }); sync(r.progress);
         st.feedback = r.accepted ? (r.awarded ? `✅ ${esc(r.message)} Mission completed: +${r.awarded} XP.` : `✅ ${esc(r.message)} You already completed this mission, so no extra XP.`) : `❌ ${esc(r.message)} ${CFG.RETRY}`;
         if (r.accepted) st.answerText = '';
+        // city campaign pop-up: "city saved" or "try again" (academy-cities.js)
+        dispatchEvent(new CustomEvent('yojo:lab-result', { detail: { ok: !!r.accepted, first: !!(r.accepted && r.awarded), code: ID, title: TITLE, msg: r.message } }));
       } catch (x) {
         st.feedback = `⚠️ ${esc(failMsg(x))} Your answer is kept, you can retry.`;
         if (x && x.status === 410) { try { st.sess = await http(BASE+'/session/current'); } catch (_) {} }
@@ -228,8 +245,12 @@ function makeMission(CFG) {
     const a = $('#m1QP'), b = $('#m1QN'), s = $('#m1Sub');
     if (a) a.onclick = () => { st.qi--; drawQuiz(); }; if (b) b.onclick = () => { st.qi++; drawQuiz(); };
     if (s) s.onclick = async () => {
-      st.busy = true; drawQuiz();
-      try { st.result = await post(BASE+'/quiz/submit', { answers: st.answers }); sync(st.result.progress); st.offline = false; }
+      st.busy = true; drawQuiz(); const wasDone = !!(st.prog && st.prog.completed);
+      try { st.result = await post(BASE+'/quiz/submit', { answers: st.answers }); sync(st.result.progress); st.offline = false;
+        const q = st.result;  // city campaign pop-up: mission completed now, or a low score (academy-cities.js)
+        if (q.progress.completed && !wasDone) dispatchEvent(new CustomEvent('yojo:lab-result', { detail: { ok: true, first: true, code: ID, title: TITLE } }));
+        else if (q.total && q.score / q.total < 0.6) dispatchEvent(new CustomEvent('yojo:lab-result', { detail: { ok: false, code: ID, title: TITLE, msg: `You scored ${q.score}/${q.total}. You need at least 60% to hold the line.` } }));
+      }
       catch (e) { toast(failMsg(e) + ' Your answers are kept. Try again.'); }  // answers stay in st.answers
       st.busy = false; render();
     };
@@ -244,7 +265,9 @@ function makeMission(CFG) {
       <div class="row"><button class="btn btn-primary" id="m1Retry2">Practice again</button><a class="btn" href="#/academy/missions">Back to missions</a></div></section>`;
     $('#m1Retry2').onclick = () => { st.result = null; st.answers = Array(st.mission.questions.length).fill(null); st.qi = 0; render(); };
   }
-  return { card, view, LESSON };
+  /** the mission's progress from the server (loads it once); used by the city campaign on the dashboard */
+  async function progress() { if (!st.mission || st.offline) await load(); return st.prog; }
+  return { card, view, LESSON, progress };
 }
 
 /* ---- Mission 3 · Web Technology Fingerprinting (practical: lab target + backend-checked answer; the answer is never in this file) ---- */
@@ -455,4 +478,4 @@ window.M2 = makeMission({ ID: 'REC-01', BASE: '/api/m2', XPK: 'm2xp', MAX: 50, S
   ] });
 
 /* academy.html boots before this file loads: redraw if the first route needed a mission */
-if (/#\/academy\/mission/.test(location.hash) && window.route) route();
+if (/#\/academy\/mission\//.test(location.hash) && window.route && typeof me !== 'undefined' && me) route();  // a single mission page only, once signed in

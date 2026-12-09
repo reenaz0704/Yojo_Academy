@@ -90,6 +90,7 @@ export class MissionsService {
       this.entitlements.has(userId, PAID_KEY),
       this.providerAvailable(),
     ]);
+    const prevOf = await this.previousOf(paid);
     const act = new Set(active.map((a) => a.missionCode));
     return {
       providerAvailable: available,
@@ -99,10 +100,11 @@ export class MissionsService {
           ? 'cleared'
           : act.has(m.code)
             ? 'in_progress'
-            : this.locked(m, done, paid)
+            : this.locked(m, done, paid, prevOf)
               ? 'locked'
               : 'available',
-        lockedReason: done.has(m.code) ? null : this.locked(m, done, paid),
+        lockedReason: done.has(m.code) ? null : this.locked(m, done, paid, prevOf),
+        unlocksAfter: done.has(m.code) ? null : (prevOf.get(m.code) ?? null),
         replayXp: done.has(m.code) ? 0 : null,
         serviceAvailable: m.provider === 'native' ? true : available,
       })),
@@ -119,6 +121,7 @@ export class MissionsService {
       this.prisma.missionAttempt.findFirst({ where: { userId, missionCode: code, status: 'active' } }),
     ]);
     const rules = await this.game.rules();
+    const prevOf = await this.previousOf(paid);
     const usedTexts = new Map(
       (await this.prisma.missionHint.findMany({ where: { missionCode: code, n: { in: used.map((u) => u.n) } } })).map(
         (h) => [h.n, h.text],
@@ -129,8 +132,15 @@ export class MissionsService {
     return {
       ...this.card(m),
       steps,
-      state: done.has(code) ? 'cleared' : attempt ? 'in_progress' : this.locked(m, done, paid) ? 'locked' : 'available',
-      lockedReason: done.has(code) ? null : this.locked(m, done, paid),
+      state: done.has(code)
+        ? 'cleared'
+        : attempt
+          ? 'in_progress'
+          : this.locked(m, done, paid, prevOf)
+            ? 'locked'
+            : 'available',
+      lockedReason: done.has(code) ? null : this.locked(m, done, paid, prevOf),
+      unlocksAfter: done.has(code) ? null : (prevOf.get(code) ?? null),
       attempt: attempt
         ? {
             id: attempt.id,
@@ -156,12 +166,16 @@ export class MissionsService {
   async start(userId: string, code: string, meta: RequestMeta) {
     const m = await this.published(code);
     const [done, paid] = await Promise.all([this.completedCodes(userId), this.entitlements.has(userId, PAID_KEY)]);
-    const why = done.has(code) ? null : this.locked(m, done, paid);
+    const why = done.has(code) ? null : this.locked(m, done, paid, await this.previousOf(paid));
     if (why)
       throw new AppError(
         403,
         'MISSION_LOCKED',
-        why === 'premium' ? 'This mission needs the paid plan.' : 'Clear the earlier missions first.',
+        why === 'premium'
+          ? 'This mission needs the paid plan.'
+          : why === 'sequence'
+            ? 'This lab unlocks when you clear the lab before it.'
+            : 'Clear the earlier missions first.',
         { details: { reason: why } },
       );
     const steps = await this.prisma.missionObjective.count({ where: { missionCode: code } });
@@ -290,7 +304,24 @@ export class MissionsService {
       ip: meta.ip,
       requestId: meta.requestId,
     });
-    return { cleared: true, firstClear, xp: reward, hintCutPct: cut };
+    return { cleared: true, firstClear, xp: reward, hintCutPct: cut, ...(await this.clearedNews(userId, m, firstClear)) };
+  }
+
+  /**
+   * What a first clear means for the story (owner, 6 Nov): the city this lab protected and the next lab in the
+   * sequence that has just unlocked. Labs open one at a time, in sortOrder.
+   */
+  private async clearedNews(userId: string, m: Mission, firstClear: boolean) {
+    if (!firstClear) return { city: null, unlocked: null };
+    const order = await this.ordered();
+    const i = order.findIndex((x) => x.code === m.code);
+    let city: { code: string; name: string; country: string } | null = null;
+    const cities = await this.prisma.city.findMany({ orderBy: { sortOrder: 'asc' } });
+    const c = (m.cityCode && cities.find((x) => x.code === m.cityCode)) || (cities.length ? cities[Math.max(0, i) % cities.length] : null);
+    if (c) city = { code: c.code, name: c.name, country: c.country };
+    const paid = await this.entitlements.has(userId, PAID_KEY);
+    const next = order.slice(i + 1).find((x) => !(x.premium && !paid));
+    return { city, unlocked: next ? { code: next.code, title: next.title } : null };
   }
 
   // ───────────── lab steps (objectives) ─────────────
@@ -372,7 +403,7 @@ export class MissionsService {
     ]);
     if (done < total) return { stepDone: true, xp, cleared: false };
     const c = await this.complete(userId, m, attemptId, meta, true);
-    return { stepDone: true, xp, cleared: true, firstClear: c.firstClear };
+    return { stepDone: true, xp, cleared: true, firstClear: c.firstClear, city: c.city, unlocked: c.unlocked };
   }
 
   async readStep(userId: string, code: string, n: number, meta: RequestMeta) {
@@ -690,6 +721,47 @@ export class MissionsService {
     });
   }
 
+  /** Admin report (owner, 11 Nov): every student who started this lab, one row each, with their best result. */
+  async labStudents(code: string) {
+    const rows = await this.prisma.missionAttempt.findMany({
+      where: { missionCode: code },
+      orderBy: { startedAt: 'desc' },
+      take: 2000,
+      select: { userId: true, status: true, submissions: true, startedAt: true, completedAt: true, xpAwarded: true },
+    });
+    const by = new Map<string, { attempts: number; completedAt: Date | null; lastAt: Date; xp: number; status: string; wrong: number }>();
+    for (const r of rows) {
+      const cur = by.get(r.userId) ?? { attempts: 0, completedAt: null, lastAt: r.startedAt, xp: 0, status: r.status, wrong: 0 };
+      cur.attempts += 1;
+      cur.wrong += r.submissions;
+      cur.xp += r.xpAwarded ?? 0;
+      if (r.completedAt && (!cur.completedAt || r.completedAt < cur.completedAt)) cur.completedAt = r.completedAt;
+      if (r.status === 'completed') cur.status = 'completed';
+      by.set(r.userId, cur);
+    }
+    const users = await this.prisma.user.findMany({
+      where: { id: { in: [...by.keys()] } },
+      select: { id: true, code: true, email: true, displayName: true },
+    });
+    return users
+      .map((u) => {
+        const x = by.get(u.id)!;
+        return {
+          id: u.id,
+          code: u.code,
+          name: u.displayName,
+          email: u.email,
+          status: x.status,
+          attempts: x.attempts,
+          submissions: x.wrong,
+          xp: x.xp,
+          completedAt: x.completedAt,
+          lastStartedAt: x.lastAt,
+        };
+      })
+      .sort((a, b) => +b.lastStartedAt - +a.lastStartedAt);
+  }
+
   cityList() {
     return this.prisma.city.findMany({ orderBy: { sortOrder: 'asc' } });
   }
@@ -711,9 +783,40 @@ export class MissionsService {
     return new Set(rows.map((r) => r.missionCode));
   }
 
-  private locked(m: Mission, done: Set<string>, paid: boolean): 'premium' | 'prerequisite' | null {
+  /** Published labs in the order students meet them. */
+  private ordered() {
+    return this.prisma.mission.findMany({
+      where: { status: 'published' },
+      orderBy: [{ sortOrder: 'asc' }, { code: 'asc' }],
+      select: { code: true, title: true, premium: true, cityCode: true },
+    });
+  }
+
+  /**
+   * Sequential unlocking (owner, 6 Nov): only the first lab is open at the start; each lab opens when the lab before
+   * it is cleared. "Before it" skips paid-plan labs a free student cannot open, so they never block the sequence.
+   */
+  private async previousOf(paid: boolean) {
+    const order = await this.ordered();
+    const prev = new Map<string, string | null>();
+    let last: string | null = null;
+    for (const x of order) {
+      prev.set(x.code, last);
+      if (!(x.premium && !paid)) last = x.code;
+    }
+    return prev;
+  }
+
+  private locked(
+    m: Mission,
+    done: Set<string>,
+    paid: boolean,
+    prevOf: Map<string, string | null>,
+  ): 'premium' | 'prerequisite' | 'sequence' | null {
     if (m.premium && !paid) return 'premium';
     if (m.prerequisites.some((p) => !done.has(p))) return 'prerequisite';
+    const prev = prevOf.get(m.code);
+    if (prev && !done.has(prev)) return 'sequence';
     return null;
   }
 

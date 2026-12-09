@@ -12,7 +12,8 @@ export interface MailMessage {
     | 'submission_staff_alert'
     | 'submission_assigned'
     | 'subscription_confirmed'
-    | 'academy_notification';
+    | 'academy_notification'
+    | 'payment_receipt';
   subject: string;
   text: string;
 }

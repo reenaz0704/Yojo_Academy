@@ -16,14 +16,12 @@ const ok = (name, cond, extra = '') => { results.push([cond ? 'PASS' : 'FAIL', n
 
 
   const popups = []; ctx.on('page', pg => popups.push(pg));
-  // answer all 18 questions leaning to one path: puzzles correct, scenarios pick that path, scale 5 for that path else 1
+  // answer all 15 scenario questions with the option that leans to one path (the map of each question in login.html QBANK)
   const doQuiz = async cat => {
-    const KEYS = [2, 1, 2, 1, 0, 0, 1], MAP = [['O','D','G'],['D','O','G'],['O','D','G'],['O','D','G'],['O','D','G']], SCALE = ['O','D','G','O','D'], c = cat[0];
+    const MAP = ['DOG', 'GDO', 'OGD', 'DOG', 'GOD', 'ODG', 'GOD', 'DGO', 'OGD', 'DOG', 'DGO', 'ODG', 'DGO', 'ODG', 'DGO'], c = cat[0];
     await page.click('#qStart');
-    for (let i = 0; i < 18; i++) {
-      let a;
-      if (i < 7) a = KEYS[i]; else if (i < 12) a = MAP[i - 7].indexOf(c); else if (i < 17) a = SCALE[i - 12] === c ? 5 : 1; else a = c === 'O' ? 1 : 0;
-      await page.click(`[data-a="${a}"]`); await page.click('#qNext');
+    for (let i = 0; i < MAP.length; i++) {
+      await page.click(`[data-a="${MAP[i].indexOf(c)}"]`); await page.click('#qNext');
     }
     await page.waitForSelector('#enterMain');
   };

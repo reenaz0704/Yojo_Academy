@@ -22,4 +22,11 @@ process.env.LOG_LEVEL = 'fatal';
 // Prisma Client loads ./.env when imported and would otherwise fill these in from a developer's local file.
 process.env.LAB_PROVIDER_URL = '';
 process.env.MISSION_SERVICE_SECRET = '';
+// Payments run on the local test gateway (no network, no money); never on a developer's Razorpay keys.
+process.env.PAYMENT_PROVIDER = 'test';
+process.env.PAYMENT_TEST_SECRET = 'test-only-payment-gateway-secret-0123456789';
+process.env.PAYMENT_AUTO_APPROVE = 'false';
+process.env.RAZORPAY_KEY_ID = '';
+process.env.RAZORPAY_KEY_SECRET = '';
+process.env.RAZORPAY_WEBHOOK_SECRET = '';
 export {};

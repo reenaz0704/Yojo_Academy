@@ -14,6 +14,15 @@ const LMS_SECTIONS = [
   ['resume', '📄', 'My Resume', 'Built from your sign-up details', false]
 ];
 
+/* Demo data (owner, 9 Nov): until the Academy is hosted, every Training Grid section shows sample content so visiting
+   students see a full LMS, Premium sections included (as a preview). In the live Academy the sample content is used
+   only where the server has nothing yet (no batch); real data always wins. Set false (or window.YOJO_LMS_DEMO_DATA =
+   false before this file loads) to switch it off. */
+const LMS_DEMO_DATA = window.YOJO_LMS_DEMO_DATA !== false;
+function lmsDemoNote(premium) { return `<div class="lms-demo" role="note">🧪 <b>Demo data</b> <span>${premium ? 'Premium preview with sample content.' : 'Sample content'} shown until the Academy goes live. Your own batch, classes and grades replace it automatically.</span></div>`; }
+/* sidebar open/closed, remembered per browser */
+function lmsSideOpen() { try { return localStorage.getItem('yojo_lms_side') !== '0'; } catch (e) { return true; } }
+
 /* ---------- reference data (what the trainer / admin set up for the batch) ---------- */
 const LMS_REQUIRED = 75;
 const LMS_BATCH_START = new Date(2026, 7, 3); // 3 Aug 2026
@@ -40,15 +49,28 @@ const LMS_ENROLLED = [
 ];
 const LMS_ASSESS = [
   { id: 'a1', k: 'Quiz', t: 'Quiz 3: Log Analysis', c: 'SOC Analyst', diff: 'Easy', due: 2, min: 30, marks: 20 },
-  { id: 'a2', k: 'Lab challenge', t: 'Write a SIEM detection rule', c: 'SOC Analyst', diff: 'Medium', due: 1, min: 60, marks: 40 },
-  { id: 'a3', k: 'Assignment', t: 'Phishing case report', c: 'SOC Analyst', diff: 'Medium', due: 5, min: 90, marks: 50 },
-  { id: 'a4', k: 'Practical', t: 'Incident triage practical', c: 'Incident Response', diff: 'Hard', due: 9, min: 120, marks: 100 },
+  { id: 'a2', k: 'Lab challenge', t: 'Write a SIEM detection rule', c: 'SOC Analyst', diff: 'Medium', due: 1, min: 60, marks: 40, brief: 'Find the brute-force pattern in the authentication logs and write a detection rule that alerts on it.' },
+  { id: 'a3', k: 'Assignment', t: 'Phishing case report', c: 'SOC Analyst', diff: 'Medium', due: 5, min: 90, marks: 50, brief: 'Analyse the reported phishing email: headers, links and attachment. Write what happened, who is affected and what you recommend.' },
+  { id: 'a4', k: 'Practical', t: 'Incident triage practical', c: 'Incident Response', diff: 'Hard', due: 9, min: 120, marks: 100, brief: 'Triage the alert queue: rank each alert by severity, decide contain or close, and justify each decision.' },
   { id: 'a5', k: 'Exam', t: 'Module 4 exam', c: 'SOC Analyst', diff: 'Hard', due: 12, min: 90, marks: 100 },
   { id: 'a6', k: 'Assignment', t: 'Web recon report', c: 'Web Application Security', diff: 'Medium', due: -3, min: 60, marks: 50, st: 'submitted' },
   { id: 'a7', k: 'Quiz', t: 'Quiz 2: Networking basics', c: 'Cybersecurity Foundations', diff: 'Easy', due: -6, min: 20, marks: 20, st: 'completed', score: 18 }
 ];
+// demo questions for quizzes and exams; the live Academy takes questions from the server
+const LMS_QBANK = [
+  ['Which log shows repeated failed sign-ins on a Windows server?', ['Security event log (4625)', 'DNS cache', 'Browser history', 'Print spooler log'], 0],
+  ['What does a SIEM mainly do?', ['Collects and correlates logs to raise alerts', 'Encrypts hard disks', 'Blocks every email', 'Replaces the firewall'], 0],
+  ['An alert fires for a login from two countries within 5 minutes. This is called…', ['Impossible travel', 'Port scanning', 'Phishing', 'Patching'], 0],
+  ['Which port does SSH use by default?', ['22', '80', '443', '3389'], 0],
+  ['What is the first step of incident response?', ['Preparation', 'Lessons learned', 'Recovery', 'Eradication'], 0],
+  ['Which of these is a sign of password spraying?', ['One password tried on many accounts', 'Many passwords on one account', 'A single successful login', 'A software update'], 0],
+  ['What does SPF help check in an email?', ['Whether the sending server may send for that domain', 'Spelling', 'Attachment size', 'Reading time'], 0],
+  ['A false positive is…', ['An alert for activity that is actually harmless', 'An attack that was missed', 'A confirmed breach', 'A backup copy'], 0],
+  ['Which tool view shows events over time to find a spike?', ['A timeline / histogram', 'A password manager', 'A PDF reader', 'A VPN client'], 0],
+  ['What should you do with evidence during an incident?', ['Preserve it and record who handled it', 'Delete it quickly', 'Email it to everyone', 'Ignore it'], 0]
+];
 const LMS_QUEUE = [
-  { id: 'q-fnd', c: 'Cybersecurity Foundations', ic: '🔐', free: true, by: 'Vikram Rao', diff: 'Beginner', hrs: 20, pre: 'None', d: 'Networks, operating systems and the security mindset. The free starting point.' },
+  { id: 'q-fnd', c: 'Cybersecurity Foundations', ic: '🔐', by: 'Vikram Rao', diff: 'Beginner', hrs: 20, pre: 'None', d: 'Networks, operating systems and the security mindset. The starting point for every path.' },
   { id: 'q-jpt', c: 'Junior Penetration Tester', ic: '🗡️', by: 'Karan Mehta', diff: 'Intermediate', hrs: 45, pre: 'Cybersecurity Foundations', d: 'Recon, exploitation and reporting in isolated ranges.', start: 'Starts 3 Nov' },
   { id: 'q-grc', c: 'GRC Analyst', ic: '📋', by: 'Sai Varma', diff: 'Beginner', hrs: 30, pre: 'None', d: 'Policies, risk registers, ISO 27001 controls and audit readiness.' },
   { id: 'q-cloud', c: 'Cloud Security Essentials', ic: '☁️', by: 'Neha Pillai', diff: 'Intermediate', hrs: 24, pre: 'SOC Analyst module 3', d: 'Identity, logging and storage security on major cloud platforms.' },
@@ -97,7 +119,7 @@ function assessments() {
   const st = lmsState(), today = d0(new Date());
   return LMS_ASSESS.map(a => {
     const status = st.asg[a.id] || a.st || 'pending', due = addD(today, a.due), left = Math.round((due - today) / DAY);
-    return { ...a, status, dueDate: due, left, soon: (status === 'pending' || status === 'started') && left <= 3 };
+    return { ...a, status, score: a.score ?? (st.scores || {})[a.id], dueDate: due, left, soon: (status === 'pending' || status === 'started') && left <= 3 };
   });
 }
 function eventsOn(d) {
@@ -124,6 +146,18 @@ function monthStats(ref = new Date()) {
 function nextSession(types = ['class', 'lab', 'mentor', 'quiz']) {
   for (let i = 0; i < 21; i++) { const e = eventsOn(addD(new Date(), i)).find(x => types.includes(x.type) && x.status !== 'completed'); if (e) return e; }
   return null;
+}
+function demoResumeSource() {
+  const p = me.profile || {};
+  const titles = (window.YojoUnlock && YojoUnlock.ORDER) || [];
+  return {
+    profile: { name: p.name, email: me.email, phone: p.phone, city: p.city, headline: p.headline, objective: p.objective, skills: p.skills || [], certifications: p.certifications || [], education: p.education || { institution: p.institution || me.institution || '' } },
+    courses: LMS_ENROLLED.map(c => ({ title: c.c, done: c.done >= c.total, pct: Math.round(c.done / c.total * 100) })),
+    labs: ((me.stats && me.stats.cleared) || []).filter(c => titles.indexOf(c) >= 0).map(c => ({ code: c, title: (typeof LAB_TITLES !== 'undefined' && LAB_TITLES[c] && LAB_TITLES[c].t) || 'Cyber lab' })),
+    projects: portfolio().filter(x => x.title).map(x => ({ title: x.title, skills: x.skills, desc: x.desc, link: x.github })),
+    internships: [{ title: 'SOC Analyst Intern', org: 'Yojo Solutions', status: 'Placement mission' }],
+    certificates: LMS_ENROLLED.filter(c => c.done >= c.total).map(c => ({ title: c.c + ' certificate' }))
+  };
 }
 function portfolio() {
   if (!me.portfolio) me.portfolio = [
@@ -154,42 +188,51 @@ function lmsLock(title, what) {
   return `${head(title, title)}<section class="card lms-lock"><h3>${title} <span class="chip a">🔒 Premium</span></h3>
     <div class="lms-blur" aria-hidden="true"><div class="item"><span>████████████</span><span class="note">██████</span></div><div class="item"><span>██████████</span><span class="note">████</span></div><div class="item"><span>███████████████</span><span class="note">██████</span></div></div>
     <p class="note" style="margin:.8rem 0">${what} unlocks with the Premium Operative plan: a trainer-led batch, mentor, live classes and graded progress.</p>
-    <a class="btn btn-amber btn-sm" href="#/courses">See Premium plans</a></section>`;
+    <button type="button" class="btn btn-amber btn-sm" data-upgrade>⭐ Upgrade Plan: request paid access</button></section>`;
 }
 const UI = { cal: { view: 'month', cur: null, sel: null, f: { att: true, cls: true, lab: true, asg: true } }, weekOff: 0, weekMode: 'grid', camp: 'all', campTab: 'active', chal: 'pending', queue: 'all' };
 
 /* ---------- pages ---------- */
 const PAGES = {
   // demo mode: the live Academy (academy-live.js) replaces this with the server-built resume
+  // resume builder (owner, 6 Nov): professional templates, live editor, add courses / labs / projects from the portal
   resume() {
-    const p = (me && me.profile) || {};
-    return `<div class="lms-head"><div><h1>My Resume</h1><p class="note">Built from your sign-up details</p></div></div>
-      <section class="card"><b style="font-size:1.2rem">${esc(p.name || '')}</b><p class="note">${esc([me && me.email, p.phone, p.city].filter(Boolean).join(' · '))}</p>
-      ${p.objective ? `<p>${esc(p.objective)}</p>` : ''}${p.skills ? `<p class="note">Skills: ${esc(p.skills)}</p>` : ''}
-      ${me && me.category ? `<p class="note">Career path: ${esc(me.category)}</p>` : ''}</section>`;
+    setTimeout(() => { const el = document.getElementById('rbRoot'); if (el && window.YojoResume) YojoResume.mount(el, { email: me.email, source: demoResumeSource() }); });
+    return `<div class="lms-head"><div><h1>My Resume</h1><p class="note">Pick a design, edit every section, add your courses, labs and projects</p></div></div><div id="rbRoot"></div>`;
   },
   attendance() {
     const m = monthStats(), d = m.pct - LMS_REQUIRED, ok = m.pct >= LMS_REQUIRED;
     const stat = (cls, ic, lbl, v, of) => `<div class="ov-stat ${cls}"><span class="ov-ic">${ic}</span><div><span class="ov-lbl">${lbl}</span><b>${v}${of != null ? `<small> / ${of}</small>` : ''}</b></div></div>`;
-    const next = nextSession(), ch = assessments().filter(a => a.status === 'pending').sort((a, b) => a.left - b.left)[0], pl = placement();
-    const byType = {}; for (let i = 1; i <= new Date().getDate(); i++) sessionsOn(new Date(new Date().getFullYear(), new Date().getMonth(), i)).forEach(x => byType[x.type] = (byType[x.type] || 0) + 1);
+    const now = new Date(), byType = {}, log = [];
+    for (let i = 1; i <= now.getDate(); i++) sessionsOn(new Date(now.getFullYear(), now.getMonth(), i)).forEach(x => { byType[x.type] = (byType[x.type] || 0) + 1; if (x.att) log.push(x); });
+    // last three months, oldest first, so the trend reads left to right
+    const months = [2, 1, 0].map(k => { const ref = new Date(now.getFullYear(), now.getMonth() - k, 1), st = monthStats(ref); return { label: fmtD(ref, { month: 'short' }), pct: st.pct, n: st.total }; }).filter(x => x.n);
+    // longest present streak this month, and how many more sessions keep the student at the required level
+    let streak = 0, best = 0; log.forEach(x => { streak = x.att === 'absent' ? 0 : streak + 1; best = Math.max(best, streak); });
+    const canMiss = Math.max(0, Math.floor(m.attended * 100 / LMS_REQUIRED - m.total));
+    const needRun = ok ? 0 : Math.ceil((LMS_REQUIRED * m.total - 100 * m.attended) / (100 - LMS_REQUIRED));
+    const courses = Object.entries(m.byCourse), missed = log.filter(x => x.att === 'absent');
     return `${head('Deployment Record', '📅 Attendance Overview', `<span class="chip ${ok ? 'g' : 'r'}">● ${ok ? 'Above required' : 'Below required'}</span>`)}
       <div class="ov-stats">
         <div class="ov-stat hero ${ok ? '' : 'bad'}"><span class="ov-ic">%</span><div><span class="ov-lbl">This month</span><b>${m.pct}%</b></div><span class="ov-delta">${d >= 0 ? '▲ +' : '▼ '}${d} pts</span></div>
         ${stat('g', '👥', 'Present', m.present, m.total)}${stat('r', '✕', 'Absent', m.absent, m.total)}
         <div class="ov-stat b"><span class="ov-ic">🎯</span><div><span class="ov-lbl">Required</span><b>${LMS_REQUIRED}%</b><div class="bar ov-mini"><i style="width:${LMS_REQUIRED}%"></i></div></div></div>
       </div>
-      <section class="card ov-chart"><div class="ov-sum">${ring(m.pct, ok ? 'var(--green)' : 'var(--red)')}<div><b class="ov-big">${m.attended} / ${m.total} sessions</b><p class="note">attended in ${fmtD(new Date(), { month: 'long' })} so far</p><p class="ov-up" style="color:${ok ? 'var(--green)' : 'var(--red)'}">${d >= 0 ? '▲' : '▼'} ${Math.abs(d)} percentage points <span class="note">${d >= 0 ? 'above' : 'below'} target (${m.pct}% vs ${LMS_REQUIRED}% required)</span></p>
+      <section class="card ov-chart"><div class="ov-sum">${ring(m.pct, ok ? 'var(--green)' : 'var(--red)')}<div><b class="ov-big">${m.attended} / ${m.total} sessions</b><p class="note">attended in ${fmtD(now, { month: 'long' })} so far</p><p class="ov-up" style="color:${ok ? 'var(--green)' : 'var(--red)'}">${d >= 0 ? '▲' : '▼'} ${Math.abs(d)} percentage points <span class="note">${d >= 0 ? 'above' : 'below'} target (${m.pct}% vs ${LMS_REQUIRED}% required)</span></p>
           <div class="ov-month">${[['class', 'Live classes'], ['lab', 'Labs'], ['quiz', 'Quizzes'], ['mentor', 'Mentor']].map(([k, l]) => `<span><b>${byType[k] || 0}</b><small>${l}</small></span>`).join('')}</div></div></div>
         <div class="ov-bars"><span class="ov-lbl">Weekly attendance</span><div class="ov-cols">${m.weeks.map(w => `<div class="ov-col"><span>${w.pct}%</span><i style="height:${Math.max(6, w.pct - 25)}%" class="${w.pct < LMS_REQUIRED ? 'bad' : w.pct < 90 ? 'lo' : ''}"></i><small>${w.label}</small></div>`).join('') || '<p class="note">No sessions yet this month.</p>'}</div></div>
         <div class="ov-acts"><a class="btn btn-primary btn-sm" href="#/lms/calendar">📅 View full calendar</a><button class="btn btn-sm" data-do="report">⬇ Download report</button></div></section>
       <div class="ov-two">
-        <section class="card"><h3>This Week <a class="ov-link" href="#/lms/week">View all →</a></h3><div class="list">${weekEvents(0).filter(e => e.status !== 'completed' && e.type !== 'assessment').slice(0, 3).map(classRow).join('') || '<p class="note">No more sessions this week.</p>'}</div></section>
-        <section class="card"><h3>Active Campaigns <a class="ov-link" href="#/lms/learning">View all →</a></h3><div class="list">${LMS_ENROLLED.filter(c => c.done < c.total).map(c => `<a class="ov-course ${c.acc}" href="#/lms/learning"><span class="ov-ic">${c.ic}</span><span class="ov-what"><span class="row"><b>${c.c}</b><b class="ov-pct">${Math.round(100 * c.done / c.total)}%</b></span><small class="note">${c.done} / ${c.total} modules completed</small><span class="bar"><i style="width:${100 * c.done / c.total}%"></i></span></span></a>`).join('')}</div></section>
+        <section class="card" id="attStanding"><h3>Where you stand</h3><div class="list">
+          <div class="item"><span>${ok ? '✅ You are above the required ' + LMS_REQUIRED + '%.' : '⚠ You are below the required ' + LMS_REQUIRED + '%.'}</span><b>${m.pct}%</b></div>
+          <div class="item"><span>${ok ? 'Sessions you can still miss this month and stay at ' + LMS_REQUIRED + '%' : 'Sessions to attend in a row to get back to ' + LMS_REQUIRED + '%'}</span><b>${ok ? canMiss : needRun}</b></div>
+          <div class="item"><span>Longest present run this month</span><b>${best} session${best === 1 ? '' : 's'}</b></div>
+          <div class="item"><span>Missed sessions with a recording</span><b>${missed.length}</b></div></div></section>
+        <section class="card" id="attTrend"><h3>Monthly trend</h3><div class="list">${months.map(x => `<div class="item" style="display:grid;gap:.35rem"><div class="row"><b>${x.label}</b><span class="note">${x.pct}% · ${x.n} sessions</span></div><div class="bar"><i style="width:${x.pct}%;${x.pct < LMS_REQUIRED ? 'background:var(--red)' : ''}"></i></div></div>`).join('') || '<p class="note">No marked sessions yet.</p>'}</div></section>
       </div>
-      <section class="card ov-foot">${ch ? `<div class="ov-chal"><span class="ov-lbl" style="color:var(--amber)">⚡ Upcoming challenge</span><a class="ov-chal-row" href="#/lms/assessments"><span class="ov-ic">💻</span><span><b>${esc(ch.t)}</b><small class="note">${ch.k} · ${ch.c}</small></span><span class="ov-timer"><small class="note">Due in</small><b>${ch.left} day${ch.left === 1 ? '' : 's'}</b></span><span class="chip ${ch.diff === 'Hard' ? 'r' : ch.diff === 'Medium' ? 'a' : 'g'}">${ch.diff}</span></a></div>` : '<div class="note">No pending challenges.</div>'}
-        <a class="ov-place" href="#/lms/placement"><span><span class="ov-lbl">🎯 Placement Mission</span><small class="note">Readiness ${pl.overall}%. Get career-ready with these goals.</small></span>${pl.items.filter(x => x.k !== 'intern').map(x => `<span class="ov-pr">${ring(x.p, x.col, 64, 6)}<small>${x.t}</small></span>`).join('')}</a></section>
-      ${next ? `<p class="note">Next session: <b>${esc(next.title)}</b> · ${fmtD(next.date)} · ${hhmm(next.s)}</p>` : ''}`;
+      <section class="card" id="attCourses"><h3>Attendance by course · ${fmtD(now, { month: 'long' })}</h3><div class="list">${courses.map(([n, x]) => `<div class="item" style="display:grid;gap:.4rem"><div class="row"><b>${esc(n)}</b><span class="note">Trainer ${esc(x.who)} · ${Math.round(100 * x.att / x.all)}% (${x.att}/${x.all})</span></div><div class="bar"><i style="width:${100 * x.att / x.all}%"></i></div></div>`).join('') || '<p class="note">No sessions recorded this month.</p>'}</div></section>
+      <section class="card" id="attLog"><h3>Session log · ${fmtD(now, { month: 'long' })} <span class="note">${log.length} marked</span></h3><div class="list">${log.slice().reverse().map(x => `<div class="item"><span>${fmtD(x.date, { weekday: 'short', day: 'numeric', month: 'short' })} · ${hhmm(x.s)} · <b>${TYPE[x.type][0]} ${esc(x.title)}</b> <span class="note">${esc(x.course)} · ${esc(x.who)}</span></span><span class="row" style="gap:.4rem"><span class="chip ${x.att === 'absent' ? 'r' : 'g'}">${x.att === 'absent' ? 'Absent' : 'Present'}</span>${x.rec ? `<button class="btn btn-sm" data-do="rec" data-t="${esc(x.title)}">▶ Recording</button>` : ''}</span></div>`).join('') || '<p class="note">No marked sessions yet this month.</p>'}</div>
+        <p class="note" style="margin-top:.6rem">Attendance is marked Present or Absent by your trainer after each session. You need at least ${LMS_REQUIRED}% to stay eligible for certificates and placement.</p></section>`;
   },
   calendar() {
     const c = UI.cal; c.cur = c.cur || d0(new Date()); c.sel = c.sel || dkey(new Date());
@@ -241,8 +284,8 @@ const PAGES = {
     const evs = weekEvents(UI.weekOff), s = monStart(addD(new Date(), UI.weekOff * 7)), nx = nextSession();
     const days = Array.from({ length: 7 }, (_, i) => addD(s, i)), tk = dkey(new Date());
     const card = e => `<div class="wk-card t-${e.type} ${nx && e.id === nx.id ? 'next' : ''} ${e.status}">${nx && e.id === nx.id ? '<span class="wk-next">Next up</span>' : ''}<span class="note">${hhmm(e.s)} – ${hhmm(e.e)}</span><b>${TYPE[e.type][0]} ${esc(e.title)}</b><small class="note">${esc(e.course)} · ${esc(e.who)}</small><div class="row">${STATUS(e.status)}${e.status === 'live' || (nx && e.id === nx.id && e.type !== 'quiz') ? `<button class="btn btn-sm ${e.status === 'live' ? 'btn-primary' : ''}" data-do="join" data-t="${esc(e.title)}">${e.status === 'live' ? 'Join session' : 'Join link'}</button>` : ''}</div></div>`;
-    const paid = isPaid();
-    const body = !paid ? `<section class="card"><h3>This Week · self-paced</h3><div class="list"><div class="item"><span>🧪 Clear 1 free lab</span><a class="btn btn-sm" href="#/academy/missions">Go</a></div><div class="item"><span>📖 Read 1 blog in Intel</span><a class="btn btn-sm" href="#/academy/lore-vault">Go</a></div><div class="item"><span>📝 Take the practice quiz</span><span class="note">Free</span></div></div><div class="lms-blur-row"><span class="chip a">🔒 Premium</span><span class="note">Live classes, labs, mentor sessions and quizzes with your batch appear here on Premium.</span></div></section>`
+    const paid = isPaid() || LMS_DEMO_DATA;  // demo data: show the full sample week
+    const body = !paid ? `<section class="card"><h3>This Week · self-paced</h3><div class="list"><div class="item"><span>🧪 Clear 1 free lab</span><a class="btn btn-sm" href="#/academy/missions">Go</a></div><div class="item"><span>📖 Read 1 blog in Intel</span><a class="btn btn-sm" href="#/academy/lore-vault">Go</a></div></div><div class="lms-blur-row"><span class="chip a">🔒 Premium</span><span class="note">Live classes, labs, mentor sessions and quizzes with your batch appear here on Premium.</span></div></section>`
       : UI.weekMode === 'grid' ? `<div class="wk-grid">${days.map(d => { const k = dkey(d), ev = evs.filter(e => dkey(e.date) === k && e.type !== 'assessment'), hol = holidayOn(d); return `<section class="wk-day ${k === tk ? 'today' : ''}"><header><b>${fmtD(d, { weekday: 'short' })}</b><small>${fmtD(d, { day: 'numeric', month: 'short' })}</small></header>${hol ? `<div class="wk-card t-hol"><b>🎉 ${hol}</b><small class="note">No classes</small></div>` : ''}${ev.map(card).join('') || (hol ? '' : '<p class="note wk-empty">No sessions</p>')}</section>`; }).join('')}</div>`
         : `<section class="card"><div class="list">${evs.filter(e => e.type !== 'assessment').map(e => classRow(e)).join('') || '<p class="note">No sessions this week.</p>'}</div></section>`;
     return `${head('This Week', '🗓️ This Week · mission schedule', paid ? `<span class="chip b">Batch ${esc(me.stats.batch || 'SOC-B7')}</span>` : '')}
@@ -252,8 +295,8 @@ const PAGES = {
   learning() {
     const tabs = filters('camptab', [['active', '📘 My learning'], ['queued', '📦 Courses pending']], UI.campTab);
     if (UI.campTab === 'queued') return `${head('Campaigns', '📦 Campaigns · courses pending')}${tabs}${PAGES.pending(true)}`;
-    const paid = isPaid(), done = MISSIONS.filter(m => me.stats.cleared.includes(m.id)).length;
-    const list = paid ? LMS_ENROLLED : [{ id: 'fnd', c: 'Cybersecurity Foundations', ic: '🔐', acc: 'c', by: 'Self-paced with Orbi', diff: 'Beginner', done: Math.min(6, Math.floor(done / 2)), total: 6, mod: `${done} free labs cleared`, free: true }];
+    const paid = isPaid() || LMS_DEMO_DATA, done = MISSIONS.filter(m => me.stats.cleared.includes(m.id)).length;
+    const list = paid ? LMS_ENROLLED : []; // no free courses (owner, 6 Nov): labs stay open, courses need a purchase
     const f = UI.camp, shown = list.filter(c => f === 'all' || (f === 'done' ? c.done >= c.total : c.done < c.total));
     const cert = c => c.free ? '<span class="chip a">🎓 Certificate: Premium</span>' : c.done >= c.total ? '<span class="chip g">🎓 Certificate ready</span>' : `<span class="chip">🎓 Unlocks at 100%</span>`;
     const L = typeof trainerLink === 'function' && trainerLink();
@@ -268,8 +311,10 @@ const PAGES = {
     const all = assessments(), f = UI.chal;
     const pick = { pending: a => a.status === 'pending' || a.status === 'started', soon: a => a.soon, submitted: a => a.status === 'submitted', completed: a => a.status === 'completed' };
     const shown = all.filter(pick[f]).sort((a, b) => a.left - b.left);
-    const btn = a => a.status === 'pending' ? `<button class="btn btn-sm btn-primary" data-do="start" data-id="${a.id}">▶ Start challenge</button>` : a.status === 'started' ? `<button class="btn btn-sm btn-amber" data-do="submit" data-id="${a.id}">Continue</button>` : a.status === 'submitted' ? '<span class="chip b">Awaiting grade</span>' : `<span class="chip g">Score ${a.score} / ${a.marks}</span>`;
+    const btn = a => a.status === 'pending' ? `<button class="btn btn-sm btn-primary" data-do="start" data-id="${a.id}">▶ Start challenge</button>` : a.status === 'started' ? `<a class="btn btn-sm btn-amber" href="#/lms/challenge/${a.id}">▶ Continue</a>` : a.status === 'submitted' ? '<span class="chip b">Awaiting grade</span>' : `<span class="chip g">Score ${a.score} / ${a.marks}</span>`;
+    const up = all.filter(a => a.status === 'pending' || a.status === 'started').sort((a, b) => a.left - b.left)[0];
     return `${head('Incoming Challenges', '📝 Incoming Challenges', `<span class="chip ${all.some(a => a.soon) ? 'r' : 'g'}">${all.filter(a => a.soon).length} due soon</span>`)}
+      ${up ? `<section class="card ov-foot" id="chNext"><div class="ov-chal"><span class="ov-lbl" style="color:var(--amber)">⚡ Upcoming challenge</span><div class="ov-chal-row"><span class="ov-ic">${up.k === 'Lab challenge' ? '🧪' : up.k === 'Exam' ? '🎓' : '💻'}</span><span><b>${esc(up.t)}</b><small class="note">${up.k} · ${esc(up.c)}</small></span><span class="ov-timer"><small class="note">Due in</small><b>${up.left} day${up.left === 1 ? '' : 's'}</b></span>${btn(up)}</div></div></section>` : ''}
       ${filters('chal', [['pending', 'Pending', all.filter(pick.pending).length], ['soon', 'Due soon', all.filter(pick.soon).length], ['submitted', 'Submitted', all.filter(pick.submitted).length], ['completed', 'Completed', all.filter(pick.completed).length]], f)}
       <div class="mc-grid">${shown.map(a => `<section class="card ch-card ${a.soon ? (a.left <= 1 ? 'urgent' : 'soon') : ''}"><div class="mc-top"><span class="chip ${{ Quiz: 'b', Exam: 'p', Assignment: 'g', 'Lab challenge': 'c', Practical: 'a' }[a.k] || 'b'}">${a.k}</span><span class="chip ${a.diff === 'Hard' ? 'r' : a.diff === 'Medium' ? 'a' : 'g'}">${a.diff}</span></div>
         <b class="ch-t">${esc(a.t)}</b><small class="note">${esc(a.c)}</small>
@@ -277,16 +322,45 @@ const PAGES = {
         <div class="row">${a.soon ? `<span class="note lms-due ${a.left <= 1 ? 'urgent' : 'soon'}">⚠ ${a.left <= 1 ? 'Urgent' : 'Due soon'}</span>` : '<span></span>'}${btn(a)}</div></section>`).join('') || `<section class="card lms-empty"><b>🎉 Nothing here</b><p class="note">${f === 'pending' || f === 'soon' ? 'No assessments pending. Your trainer will post the next one here.' : 'Nothing in this list yet.'}</p></section>`}</div>`;
   },
   pending(inner) {
-    const paid = isPaid(), st = lmsState();
-    const items = LMS_QUEUE.map(q => { const locked = !paid && !q.free, status = locked ? 'locked' : st.queue[q.id] === 'started' || q.resume && paid ? 'progress' : 'new'; return { ...q, locked, status }; }).filter(q => paid ? q.id !== 'q-fnd' : true);
+    const paid = isPaid() || LMS_DEMO_DATA, st = lmsState();
+    const items = LMS_QUEUE.map(q => { const locked = !paid, status = locked ? 'locked' : st.queue[q.id] === 'started' || q.resume && paid ? 'progress' : 'new'; return { ...q, locked, status }; }).filter(q => paid ? q.id !== 'q-fnd' : true);
     const f = UI.queue, shown = items.filter(q => f === 'all' || q.status === f);
     const act = q => q.locked ? `<a class="btn btn-sm btn-amber" href="#/courses">⭐ Upgrade</a>` : q.status === 'progress' ? `<button class="btn btn-sm btn-primary" data-do="resume" data-t="${esc(q.c)}">▶ Resume course</button>` : `<button class="btn btn-sm btn-primary" data-do="startc" data-id="${q.id}">Start course</button>`;
     return `${inner ? '' : head('Campaigns', '📦 Courses pending')}
       ${filters('queue', [['all', 'All', items.length], ['new', 'Not started', items.filter(q => q.status === 'new').length], ['progress', 'In progress', items.filter(q => q.status === 'progress').length], ['locked', 'Locked', items.filter(q => q.status === 'locked').length]], f)}
-      <div class="mc-grid">${shown.map(q => `<section class="card mc-card q-card ${q.locked ? 'locked' : ''}"><div class="mc-top"><span class="mc-ic">${q.ic}</span><div><b>${q.c}</b><small class="note">Instructor: ${esc(q.by)}</small></div>${q.locked ? '<span class="chip a">🔒 Premium</span>' : q.free ? '<span class="chip g">Free</span>' : q.status === 'progress' ? '<span class="chip b">In progress</span>' : '<span class="chip">Enrolled · not started</span>'}</div>
+      <div class="mc-grid">${shown.map(q => `<section class="card mc-card q-card ${q.locked ? 'locked' : ''}"><div class="mc-top"><span class="mc-ic">${q.ic}</span><div><b>${q.c}</b><small class="note">Instructor: ${esc(q.by)}</small></div>${q.locked ? '<span class="chip a">🔒 Premium</span>' : q.status === 'progress' ? '<span class="chip b">In progress</span>' : '<span class="chip">Enrolled · not started</span>'}</div>
         <p class="note">${esc(q.d)}</p>
         <div class="ch-meta"><span><small class="ov-lbl">Difficulty</small><b>${q.diff}</b></span><span><small class="ov-lbl">Duration</small><b>${q.hrs} h</b></span><span><small class="ov-lbl">Prerequisites</small><b>${esc(q.pre)}</b></span></div>
         <div class="row"><button class="btn btn-sm" data-do="details" data-id="${q.id}">View details</button>${act(q)}</div></section>`).join('') || '<section class="card lms-empty"><p class="note">No courses in this list.</p></section>'}</div>`;
+  },
+  // One page per challenge, opened by Begin: quiz and exam (timed questions), lab challenge (lab + rule), assignment and practical (written answer).
+  challenge(id) {
+    const a = assessments().find(x => x.id === id), st = lmsState();
+    if (!a) return `${head('Incoming Challenges', '📝 Challenge')}<section class="card"><p class="note">This challenge is not available.</p><a class="btn btn-sm" href="#/lms/assessments">← All challenges</a></section>`;
+    const back = '<a class="btn btn-sm" href="#/lms/assessments">← All challenges</a>';
+    const meta = `<div class="ch-meta"><span><small class="ov-lbl">Type</small><b>${a.k}</b></span><span><small class="ov-lbl">Course</small><b>${esc(a.c)}</b></span><span><small class="ov-lbl">Duration</small><b>${a.min} min</b></span><span><small class="ov-lbl">Marks</small><b>${a.marks}</b></span><span><small class="ov-lbl">Deadline</small><b>${a.left < 0 ? fmtD(a.dueDate) : a.left === 0 ? 'Today' : a.left + ' day' + (a.left === 1 ? '' : 's')}</b></span></div>`;
+    if (a.status === 'submitted' || a.status === 'completed') return `${head('Incoming Challenges', '📝 ' + esc(a.t))}<section class="card ch-page" data-kind="${esc(a.k)}">${meta}<p style="margin-top:.8rem">${a.status === 'completed' ? `✅ Graded: <b>${a.score ?? st.scores?.[a.id] ?? '-'} / ${a.marks}</b>` : '📨 Submitted. Your trainer grades it and the score appears in Incoming Challenges.'}</p>${back}</section>`;
+    if (a.status === 'pending') return `${head('Incoming Challenges', '📝 ' + esc(a.t))}<section class="card ch-page">${meta}<p class="note" style="margin:.8rem 0">Start the challenge from Incoming Challenges.</p><button class="btn btn-primary btn-sm" data-do="start" data-id="${a.id}">▶ Start challenge</button> ${back}</section>`;
+    const begun = (st.begun || {})[a.id] || Date.now(), ends = begun + a.min * 60000;
+    const timer = `<span class="chip a ch-timer" data-ends="${ends}" aria-live="off">⏱ <b>${Math.max(0, Math.ceil((ends - Date.now()) / 60000))}</b> min left</span>`;
+    if (a.k === 'Quiz' || a.k === 'Exam') {
+      const n = a.k === 'Exam' ? 8 : 5, qs = LMS_QBANK.map((q, i) => ({ q, i })).sort((x, y) => hash(a.id + x.i) - hash(a.id + y.i)).slice(0, n);
+      const per = Math.round(a.marks / n);
+      return `${head('Incoming Challenges', (a.k === 'Exam' ? '🎓 ' : '📝 ') + esc(a.t), timer)}<section class="card ch-page" data-kind="${a.k}">${meta}
+        <form id="chQuiz" style="display:grid;gap:.8rem;margin-top:1rem">${qs.map(({ q, i }, k) => `<fieldset class="item" style="display:grid;gap:.35rem"><legend><b>${k + 1}. ${esc(q[0])}</b> <span class="note">(${per} marks)</span></legend>${q[1].map((o, j) => ({ o, j })).sort((x, y) => hash(a.id + i + x.j) - hash(a.id + i + y.j)).map(({ o, j }) => `<label class="note" style="display:flex;gap:.45rem"><input type="radio" name="q${i}" value="${j}"> ${esc(o)}</label>`).join('')}</fieldset>`).join('')}
+        <div class="row"><span class="note" id="chErr" style="color:var(--red)"></span><button class="btn btn-primary">Submit ${a.k.toLowerCase()}</button></div></form></section>`;
+    }
+    if (a.k === 'Lab challenge') {
+      const labs = (window.MISSIONS || []).length ? MISSIONS : [];
+      return `${head('Incoming Challenges', '🧪 ' + esc(a.t), timer)}<section class="card ch-page" data-kind="${a.k}">${meta}
+        <h3 style="margin-top:1rem">Your mission</h3><p>${esc(a.brief || 'Complete the lab objective and submit your result.')}</p>
+        <ol class="pm-steps"><li><b>Open the lab</b><span class="note">Your isolated lab runs in Incident Response. It has no internet access.</span></li><li><b>Find the evidence</b><span class="note">Work through the logs or target until you have the answer.</span></li><li><b>Submit your result below</b><span class="note">Paste your rule, flag or finding. Your trainer grades it.</span></li></ol>
+        <div class="row" style="justify-content:flex-start;gap:.5rem;margin:.6rem 0"><a class="btn btn-primary btn-sm" href="#/academy/missions" id="chOpenLab">▶ Open the lab</a></div>
+        <form id="chText" style="display:grid;gap:.6rem"><label class="note">Your result<textarea name="txt" rows="8" maxlength="20000" placeholder="Paste your detection rule, flag or finding"></textarea></label><div class="row"><span class="note" id="chErr" style="color:var(--red)"></span><button class="btn btn-primary">Submit result</button></div></form></section>`;
+    }
+    return `${head('Incoming Challenges', (a.k === 'Practical' ? '🛠️ ' : '📄 ') + esc(a.t), timer)}<section class="card ch-page" data-kind="${a.k}">${meta}
+      <h3 style="margin-top:1rem">Brief</h3><p>${esc(a.brief || 'Write your answer below.')}</p>
+      <form id="chText" style="display:grid;gap:.6rem"><label class="note">Your answer<textarea name="txt" rows="10" maxlength="20000"></textarea></label><label class="note">Link to your work (optional)<input name="url" placeholder="https://"></label><div class="row"><span class="note" id="chErr" style="color:var(--red)"></span><button class="btn btn-primary">Submit ${a.k.toLowerCase()}</button></div></form></section>`;
   },
   placement() {
     const pl = placement(), st = lmsState(), weak = 'Cloud logging and detection engineering';
@@ -349,18 +423,20 @@ function lmsAct(el) {
   if (k === 'start') {
     const a = LMS_ASSESS.find(x => x.id === el.dataset.id);
     const ov = modal(`<div class="row"><h2>${esc(a.t)}</h2><button class="btn btn-sm" data-close>Close</button></div><p class="note" style="margin:.6rem 0">${a.k} · ${a.min} minutes · ${a.marks} marks. The timer starts when you begin.</p><button class="btn btn-primary btn-sm" id="goA">Begin</button>`);
-    $('#goA', ov).addEventListener('click', () => { st.asg[a.id] = 'started'; lmsSave(); ov.remove(); toast('Challenge started. Continue any time before the deadline.'); rerender(); });
+    // Begin opens the challenge's own page: the quiz, the exam, the lab challenge or the assignment (owner, 6 Nov)
+    $('#goA', ov).addEventListener('click', () => { st.asg[a.id] = 'started'; (st.begun = st.begun || {})[a.id] = st.begun[a.id] || Date.now(); lmsSave(); ov.remove(); location.hash = '#/lms/challenge/' + a.id; });
     return;
   }
-  if (k === 'submit') {
+  if (k === 'submit') { location.hash = '#/lms/challenge/' + el.dataset.id; return; }
+  if (k === 'submit-old') {
     const a = LMS_ASSESS.find(x => x.id === el.dataset.id);
     const ov = modal(`<div class="row"><h2>${esc(a.t)}</h2><button class="btn btn-sm" data-close>Close</button></div><p class="note" style="margin:.6rem 0">In progress. Submit when you are done; your trainer grades it.</p><button class="btn btn-primary btn-sm" id="subA">Submit</button>`);
-    $('#subA', ov).addEventListener('click', () => { st.asg[a.id] = 'submitted'; lmsSave(); ov.remove(); toast('Submitted for grading.'); rerender(); });
+    $('#subA', ov).addEventListener('click', () => { st.asg[a.id] = 'submitted'; window.YojoCities && YojoCities.add('challenge', a.id); lmsSave(); ov.remove(); toast('Submitted for grading.'); rerender(); });
     return;
   }
   if (k === 'startc') { st.queue[el.dataset.id] = 'started'; lmsSave(); toast('Course started. Find it under In progress.'); return rerender(); }
   if (k === 'details') { const q = LMS_QUEUE.find(x => x.id === el.dataset.id); modal(`<div class="row"><h2>${q.ic} ${q.c}</h2><button class="btn btn-sm" data-close>Close</button></div><p style="margin:.6rem 0">${esc(q.d)}</p><p class="note">Instructor ${q.by} · ${q.diff} · ${q.hrs} hours · Prerequisites: ${q.pre}${q.start ? ' · ' + q.start : ''}</p>`); return; }
-  if (k === 'openresume') return showResume();
+  if (k === 'openresume') { location.hash = '#/lms/resume'; return; }
   if (k === 'editprof') return window.YojoSettings && window.YojoSettings.open('profile');
   if (k === 'pf-add') return pfEdit(-1);
   if (k === 'pf-edit') return pfEdit(+el.dataset.i);
@@ -465,13 +541,22 @@ function rerender() { vLms(location.hash.split('/')[2]); }
 function vLms(sub) {
   if (sub === 'pending') { UI.campTab = 'queued'; sub = 'learning'; } else if (sub === 'learning' && vLms._last !== 'learning') UI.campTab = 'active';
   vLms._last = sub;
-  const paid = isPaid(), key = LMS_SECTIONS.some(x => x[0] === sub) ? sub : 'attendance', sec = LMS_SECTIONS.find(x => x[0] === key);
-  const side = `<nav class="lms-side card" aria-label="Training Grid sections"><b class="lms-plan ${paid ? 'paid' : ''}">${paid ? '⭐ Premium Operative' : 'Free Operative'}</b>
-    ${LMS_SECTIONS.map(([k, ic, t, sm, prem]) => `<a href="#/lms/${k}" ${k === key ? 'aria-current="page"' : ''}><span class="ic">${ic}</span><span><b>${t}</b><small>${sm}</small></span>${prem && !paid ? '<span class="lk" title="Premium">🔒</span>' : '<span class="lk">›</span>'}</a>`).join('')}
-    ${paid ? '' : '<a class="btn btn-amber btn-sm lms-up" href="#/courses">⭐ Upgrade to Premium</a>'}</nav>`;
-  const body = sec[4] && !paid ? lmsLock(sec[2], sec[3]) : PAGES[key]();
-  $('#view').innerHTML = `<h1>Training Grid <span class="note" style="font-size:.8rem">· Student LMS</span></h1><p class="note" style="margin:.3rem 0 1rem">${paid ? (() => { const nx = nextSession(['class', 'lab', 'quiz']); return `Batch ${esc(me.stats.batch || 'SOC-B7')} · Mon-Fri 6:30-8:30 PM IST${nx ? ` · Next class: ${dkey(nx.date) === dkey(new Date()) ? 'Today' : fmtD(nx.date)} ${hhmm(nx.s)}` : ''}`; })() : 'Free plan: self-paced labs and the full LMS layout. Sections marked 🔒 unlock with Premium.'}</p>
-    <div class="lms">${side}<div class="lms-main" data-page="${key}">${body}</div></div>`;
+  const chal = sub === 'challenge' ? decodeURIComponent(location.hash.split('/')[3] || '') : null;
+  const paid = isPaid(), key = chal != null ? 'assessments' : LMS_SECTIONS.some(x => x[0] === sub) ? sub : 'attendance', sec = LMS_SECTIONS.find(x => x[0] === key);
+  const side = `<nav class="lms-side card" id="lmsSide" aria-label="Training Grid sections"><b class="lms-plan ${paid ? 'paid' : ''}">${paid ? '⭐ Premium Operative' : 'Free Operative'}</b>
+    ${LMS_SECTIONS.map(([k, ic, t, sm, prem]) => `<a href="#/lms/${k}" title="${t}" ${k === key ? 'aria-current="page"' : ''}><span class="ic">${ic}</span><span><b>${t}</b><small>${sm}</small></span>${prem && !paid ? `<span class="lk" title="Premium">${LMS_DEMO_DATA ? '⭐' : '🔒'}</span>` : '<span class="lk">›</span>'}</a>`).join('')}
+    ${paid ? '' : '<button type="button" class="btn btn-amber btn-sm lms-up" data-upgrade>⭐ Upgrade Plan</button>'}</nav>`;
+  // Owner, 19 Nov: the whole Training Grid is locked on the free plan (no previews); Upgrade Plan asks for paid access.
+  const preview = false;
+  const body = !paid ? lmsLock(sec[2], sec[3]) : (preview && !window.YojoAcademyLive ? lmsDemoNote(true) : '') + (chal != null ? PAGES.challenge(chal) : PAGES[key]());
+  const open = lmsSideOpen();
+  $('#view').innerHTML = `<h1>Training Grid <span class="note" style="font-size:.8rem">· Student LMS</span></h1><p class="note" style="margin:.3rem 0 1rem">${paid ? (() => { const nx = nextSession(['class', 'lab', 'quiz']); return `Batch ${esc(me.stats.batch || 'SOC-B7')} · Mon-Fri 6:30-8:30 PM IST${nx ? ` · Next class: ${dkey(nx.date) === dkey(new Date()) ? 'Today' : fmtD(nx.date)} ${hhmm(nx.s)}` : ''}`; })() : 'Free plan: self-paced labs and the full LMS layout. ' + (LMS_DEMO_DATA ? 'Sections marked ⭐ are Premium, shown here as a preview with demo data.' : 'Sections marked 🔒 unlock with Premium.')}</p>
+    <div class="row lms-bar"><button type="button" class="btn btn-sm lms-tog" id="lmsTog" aria-controls="lmsSide" aria-expanded="${open}">${open ? '⟨ Hide sections' : '☰ Show sections'}</button></div>
+    <div class="lms ${open ? '' : 'collapsed'}">${side}<div class="lms-main" data-page="${chal != null ? 'challenge' : key}">${body}</div></div>`;
+  $('#lmsTog').addEventListener('click', () => {
+    const now = !lmsSideOpen(); try { localStorage.setItem('yojo_lms_side', now ? '1' : '0'); } catch (e) {}
+    $('.lms').classList.toggle('collapsed', !now); const b = $('#lmsTog'); b.setAttribute('aria-expanded', now); b.textContent = now ? '⟨ Hide sections' : '☰ Show sections';
+  });
   const main = $('.lms-main');
   main.addEventListener('click', e => {
     const f = e.target.closest('[data-f]'); if (f) { const [n, v] = f.dataset.f.split(':'); if (n === 'calview') { UI.cal.view = v; if (v !== 'month') UI.cal.cur = fromKey(UI.cal.sel || dkey(new Date())); } else if (n === 'wkmode') UI.weekMode = v; else if (n === 'camptab') UI.campTab = v; else UI[n] = v; return rerender(); }
@@ -479,4 +564,17 @@ function vLms(sub) {
     const a = e.target.closest('[data-do]'); if (a) lmsAct(a);
   });
   main.addEventListener('change', e => { const c = e.target.closest('[data-calf]'); if (c) { UI.cal.f[c.dataset.calf] = c.checked; rerender(); } });
+  if (chal != null) bindChallenge(chal);
+}
+function bindChallenge(id) {
+  const st = lmsState(), a = LMS_ASSESS.find(x => x.id === id); if (!a) return;
+  const t = $('.ch-timer'); if (t) { clearInterval(bindChallenge.iv); bindChallenge.iv = setInterval(() => { if (!document.body.contains(t)) return clearInterval(bindChallenge.iv); const m = Math.max(0, Math.ceil((+t.dataset.ends - Date.now()) / 60000)); t.querySelector('b').textContent = m; if (!m) t.classList.replace('a', 'r'); }, 15000); }
+  const done = (score) => { st.asg[a.id] = score == null ? 'submitted' : 'completed'; window.YojoCities && YojoCities.add('challenge', a.id); if (score != null) (st.scores = st.scores || {})[a.id] = score; lmsSave(); toast(score == null ? 'Submitted. Your trainer grades it.' : `Submitted. Score ${score} / ${a.marks}.`); rerender(); };
+  const q = $('#chQuiz'); if (q) q.addEventListener('submit', e => {
+    e.preventDefault(); const sets = $$('fieldset', q), picked = sets.map(f => f.querySelector('input:checked'));
+    if (picked.some(x => !x)) { $('#chErr').textContent = 'Answer every question first.'; return; }
+    const right = picked.filter(x => +x.value === LMS_QBANK[+x.name.slice(1)][2]).length;
+    done(Math.round(a.marks * right / sets.length));
+  });
+  const f = $('#chText'); if (f) f.addEventListener('submit', e => { e.preventDefault(); if (f.txt.value.trim().length < 10) { $('#chErr').textContent = 'Write at least a few words first.'; return; } done(null); });
 }

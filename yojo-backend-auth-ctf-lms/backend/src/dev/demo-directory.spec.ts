@@ -15,7 +15,15 @@ describe('sign-in page demo panel (local development only)', () => {
     for (const APP_ENV of ['staging', 'production', 'test'])
       expect(demoDirectoryAllowed(loadConfig({ ...base, APP_ENV }))).toBe(false);
     expect(
-      demoDirectoryAllowed(loadConfig({ ...base, NODE_ENV: 'production', APP_ENV: 'local', MAIL_DRIVER: 'disabled' })),
+      demoDirectoryAllowed(
+        loadConfig({
+          ...base,
+          NODE_ENV: 'production',
+          APP_ENV: 'local',
+          MAIL_DRIVER: 'disabled',
+          PUBLIC_APP_URL: 'https://yojoacademy.com',
+        }),
+      ),
     ).toBe(false);
   });
 

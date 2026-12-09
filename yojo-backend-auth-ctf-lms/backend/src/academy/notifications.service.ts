@@ -25,7 +25,8 @@ export interface NotifyInput {
     | 'nudge'
     | 'course'
     | 'announcement'
-    | 'admin_message';
+    | 'admin_message'
+    | 'payment';
   title: string;
   body?: string;
   /** Academy route the bell opens, e.g. #/lms/assessments. */
