@@ -30,7 +30,12 @@ export const configSchema = z
     SESSION_COOKIE_SECURE: bool.default('true'),
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(1),
     SWAGGER_ENABLED: bool.default('false'),
-    MAIL_DRIVER: z.enum(['dev', 'disabled', 'zeptomail']).default('dev'),
+    MAIL_DRIVER: z.enum(['dev', 'disabled', 'zeptomail', 'smtp']).default('dev'),
+    // SMTP mailbox (MAIL_DRIVER=smtp), e.g. the hosting mail of yojosolutions.com. Port 465 = TLS, 587 = STARTTLS.
+    SMTP_HOST: optional(z.string().regex(/^[a-z0-9.-]+$/i)),
+    SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(465),
+    SMTP_USER: optional(z.string().min(3)),
+    SMTP_PASS: optional(z.string().min(1)),
     // Zoho ZeptoMail send-mail token (the part after "Zoho-enczapikey"); URL depends on the account's data centre.
     ZEPTOMAIL_TOKEN: optional(z.string().min(20)),
     ZEPTOMAIL_API_URL: z.string().url().default('https://api.zeptomail.in/v1.1/email'),
@@ -91,6 +96,9 @@ export const configSchema = z
           message: 'the test gateway is only for local development and tests',
         });
     }
+    if (c.MAIL_DRIVER === 'smtp')
+      for (const k of ['SMTP_HOST', 'SMTP_USER', 'SMTP_PASS'] as const)
+        if (!c[k]) ctx.addIssue({ code: 'custom', path: [k], message: 'required when MAIL_DRIVER=smtp' });
     if (c.MAIL_DRIVER === 'zeptomail' && !c.ZEPTOMAIL_TOKEN)
       ctx.addIssue({ code: 'custom', path: ['ZEPTOMAIL_TOKEN'], message: 'required when MAIL_DRIVER=zeptomail' });
     for (const o of c.CORS_ALLOWED_ORIGINS.split(',')
