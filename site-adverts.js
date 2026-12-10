@@ -22,10 +22,10 @@
   var css = document.createElement('style');
   css.textContent = [
     /* side posters: small, a fixed 2:3 frame (no empty gap), sized to the room each screen has; never on phones */
-    ':root{--yad-w:clamp(64px,calc((100vw - 1200px) / 2 * .5),150px)}',
-    '.yad-side{position:fixed;top:calc(50% + 60px);transform:translateY(-50%);z-index:30;width:min(var(--yad-w),calc((100vh - 260px) * .5));perspective:1200px;display:none}',
-    '.yad-side.l{left:max(14px,calc((100vw - 1200px) / 4 - min(var(--yad-w),calc((100vh - 260px) * .5)) / 2))}',
-    '.yad-side.r{right:max(14px,calc((100vw - 1200px) / 4 - min(var(--yad-w),calc((100vh - 260px) * .5)) / 2))}',
+    ':root{--yad-w:clamp(80px,calc((100vw - 1200px) / 2 * .66),240px)}',
+    '.yad-side{position:fixed;top:calc(50% + 60px);transform:translateY(-50%);z-index:30;width:min(var(--yad-w),calc((100vh - 220px) * .62));perspective:1200px;display:none}',
+    '.yad-side.l{left:max(14px,calc((100vw - 1200px) / 4 - min(var(--yad-w),calc((100vh - 220px) * .62)) / 2))}',
+    '.yad-side.r{right:max(14px,calc((100vw - 1200px) / 4 - min(var(--yad-w),calc((100vh - 220px) * .62)) / 2))}',
     '@media (min-width:768px){body.yad-home .yad-side{display:block}}',
     /* where the side gaps are narrower than a poster, the home content steps in a little so nothing overlaps */
     '@media (min-width:768px) and (max-width:1399px){body.yad-home main .wrap:not(.certtop){padding-inline:calc(var(--yad-w) + 36px)}}',
