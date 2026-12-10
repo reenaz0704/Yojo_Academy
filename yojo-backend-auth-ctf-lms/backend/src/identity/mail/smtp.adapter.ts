@@ -36,9 +36,11 @@ export class SmtpMailAdapter implements MailPort {
     try {
       await this.tx.sendMail({ from: this.from, to: msg.to, subject: msg.subject, text: msg.text });
     } catch (e) {
-      const code =
-        (e as { responseCode?: number; code?: string }).responseCode ?? (e as { code?: string }).code ?? 'error';
-      this.log.error(`send ${msg.template} failed: ${code}`);
+      const err = e as { responseCode?: number; code?: string; command?: string; response?: string };
+      const code = err.responseCode ?? err.code ?? 'error';
+      // the server's own reply (e.g. "554 5.1.8 Email outgoing blocked") never contains the message body
+      const reply = String(err.response ?? '').replace(/\s+/g, ' ').slice(0, 300);
+      this.log.error(`send ${msg.template} failed: ${code} at ${err.command ?? '?'}: ${reply}`);
       throw new Error(`mail server answered ${code}`);
     }
   }
