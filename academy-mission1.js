@@ -10,6 +10,38 @@ const LAB_CATS = { 'INT-01': 'GRC', 'REC-01': 'Offensive', 'WEB-01': 'Offensive'
   'SUB-01': 'Offensive', 'END-01': 'Offensive', 'DIR-01': 'Offensive', 'IMG-01': 'Offensive',
   'XSS-01': 'Offensive', 'DXSS-01': 'Offensive', 'SXSS-01': 'Offensive', 'PATH-01': 'Offensive', 'PATH-02': 'Offensive', 'PATH-03': 'Offensive', 'PATH-04': 'Offensive', 'PATH-05': 'Offensive', 'AC-01': 'Offensive', 'AC-02': 'Offensive', 'AC-03': 'Offensive', 'AC-04': 'Offensive', 'AC-05': 'Offensive', 'BIZ-01': 'Offensive', 'BIZ-02': 'Offensive', 'BIZ-03': 'Offensive', 'BIZ-05': 'Offensive', 'AUTH-02': 'Offensive', 'AUTH-03': 'Offensive', 'AUTH-04': 'Offensive', 'AUTH-05': 'Offensive', 'BIZ-06': 'Offensive', 'SQLI-01': 'Offensive', 'SQLI-02': 'Offensive', 'SQLI-03': 'Offensive', 'SQLI-04': 'Offensive', 'SQLI-05': 'Offensive', 'SOC-01': 'Defensive' };  // drives the Missions filters
 const labOpen = id => LAB_ACCESS !== 'one-per-category' || LAB_ORDER.find(x => LAB_CATS[x] === LAB_CATS[id]) === id;
+/* Owner, 10 Dec: lab hints cost XP. Hint 1, 2, 3 = 5%, 10%, 15% of the student's current XP, opened in order after a
+   Yes / No question; the Academy server takes the XP once, and an opened hint stays open. Local development: free. */
+function hintGate(base) {
+  const view = document.getElementById('view'); if (!view) return;
+  const items = [...view.querySelectorAll('details')].map(d => [d, (/^\s*Hint\s+(\d)/.exec(d.querySelector('summary')?.textContent || '') || [])[1]]).filter(x => x[1]);
+  if (!items.length || !window.YojoAPI || /^(localhost|127\.|\[::1\])/.test(location.hostname)) return;
+  const lab = base.replace(/^\/api\//, ''), api = window.YojoAPI;
+  let info = null;
+  const load = () => api.get('/student/labs/' + lab + '/hints').then(r => { info = r; items.forEach(([d, n]) => { if (r.opened.includes(+n)) { d.dataset.paid = '1'; d.open = true; } }); }).catch(() => {});
+  load();
+  items.forEach(([d, n]) => {
+    const sm = d.querySelector('summary'); if (sm.dataset.gate) return; sm.dataset.gate = '1';
+    sm.addEventListener('click', ev => {
+      if (d.dataset.paid || d.open) return;
+      ev.preventDefault();
+      const pct = (info && info.pcts[n - 1]) || [5, 10, 15][n - 1], total = (info && info.total) || 0, cost = Math.round(total * pct / 100);
+      const ov = modal(`<h2>Unlock hint ${n}?</h2><p>If you sacrifice <b>${pct}%</b> of your current XP (<b>${cost} XP</b> of ${total}), you will receive this hint.</p><p class="note">Do you choose to accept it?</p>
+        <div class="row" style="gap:.6rem;justify-content:flex-end"><button class="btn btn-ghost" data-close>No</button><button class="btn btn-primary" data-yes>Yes</button></div>`);
+      ov.querySelector('[data-yes]').addEventListener('click', async e2 => {
+        e2.target.disabled = true;
+        try {
+          const r = await api.post('/student/labs/' + lab + '/hints/' + n);
+          d.dataset.paid = '1'; d.open = true; ov.remove();
+          if (info) { info.total = r.total; if (!info.opened.includes(+n)) info.opened.push(+n); }
+          if (r.xpCost && typeof me !== 'undefined' && me.stats) { me.stats.xp = Math.max(0, me.stats.xp - r.xpCost); if (typeof saveDb === 'function') saveDb(); if (typeof renderHeader === 'function') renderHeader(); }
+          toast(r.xpCost ? `Hint ${n} unlocked: −${r.xpCost} XP.` : `Hint ${n} unlocked.`);
+        } catch (x) { e2.target.disabled = false; toast((x && x.problem && x.problem.message) || 'Could not open the hint. Try again.'); }
+      });
+    });
+  });
+}
+
 function makeMission(CFG) {
   const API = window.YOJO_M1_API || `http://${location.hostname}:8100`;
   // live site: go through the Academy API (it signs lab calls); local development keeps talking to mission-api directly
@@ -192,6 +224,7 @@ function makeMission(CFG) {
       }
       st.busy = false; drawPractical();
     };
+    hintGate(BASE);
   }
   /* Coming back from the target (Back button, other tab, bfcache): re-read the session so the page never shows a stale lab state */
   if (PRACTICAL) {

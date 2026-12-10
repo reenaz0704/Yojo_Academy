@@ -108,6 +108,17 @@ export class StudentMissionsController {
     return this.missions.labStop(s.userId, code(c));
   }
 
+  @Get('labs/:lab/hints')
+  labHints(@Param('lab') lab: string, @CurrentSession() s: Session) {
+    return this.missions.labHints(s.userId, lab);
+  }
+
+  @Post('labs/:lab/hints/:n')
+  @HttpCode(200)
+  buyLabHint(@Param('lab') lab: string, @Param('n', ParseIntPipe) n: number, @CurrentSession() s: Session) {
+    return this.missions.buyLabHint(s.userId, lab, n);
+  }
+
   // the Academy lab pages: /student/labs/m10/mission, /student/labs/m10/session/start, ... (signed for this student)
   @Get('labs/:lab/:a')
   labGet(@Param('lab') lab: string, @Param('a') a: string, @CurrentSession() s: Session) {

@@ -546,6 +546,63 @@ export class MissionsService {
     throw this.unavailable();
   }
 
+  /** Hints bought on a lab page, in order (1, 2, 3). */
+  async labHints(userId: string, prefix: string) {
+    if (!MISSION_API_LABS.some(([p]) => p === prefix)) throw Errors.notFound();
+    const rows = await this.prisma.hintUse.findMany({
+      where: { userId, missionCode: `lab:${prefix}` },
+      select: { n: true },
+    });
+    const rules = await this.game.rules();
+    return {
+      opened: rows.map((r) => r.n).sort(),
+      pcts: rules.hintPcts.slice(0, 3),
+      total: await this.game.totalXp(userId),
+    };
+  }
+
+  /**
+   * Owner, 10 Dec: on a lab page hint n costs hintPcts[n-1] % (5, 10, 15) of the student's current total XP, in order.
+   * Paying twice is impossible (one hint_uses row per hint); an opened hint stays open for free.
+   */
+  async buyLabHint(userId: string, prefix: string, n: number) {
+    const lab = MISSION_API_LABS.find(([p]) => p === prefix);
+    if (!lab) throw Errors.notFound();
+    const rules = await this.game.rules();
+    const max = Math.min(3, rules.hintPcts.length);
+    if (!Number.isInteger(n) || n < 1 || n > max) throw Errors.notFound('No such hint.');
+    const key = `lab:${prefix}`;
+    const pct = rules.hintPcts[n - 1];
+    let xpCost = 0;
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        const had = await tx.hintUse.findMany({ where: { userId, missionCode: key }, select: { n: true } });
+        if (had.some((h) => h.n === n)) return;
+        if (!had.some((h) => h.n === n - 1) && n > 1)
+          throw new AppError(409, 'HINT_ORDER', `Open hint ${n - 1} first.`);
+        const total = await this.game.totalXp(userId, tx);
+        xpCost = Math.round((total * pct) / 100);
+        await tx.hintUse.create({ data: { userId, missionCode: key, n, pct, basis: 'total_xp', xpCost } });
+        if (xpCost)
+          await this.game.award(
+            {
+              userId,
+              delta: -xpCost,
+              kind: 'penalty',
+              source: `lhint:${prefix}:${n}`,
+              reason: `Hint ${n} for ${lab[1]} (${pct}% of XP)`,
+            },
+            tx,
+          );
+      });
+    } catch (e) {
+      if (isUnique(e)) return { n, xpCost: 0, total: await this.game.totalXp(userId) };
+      throw e;
+    }
+    if (xpCost) await this.game.afterChange(userId);
+    return { n, xpCost, total: await this.game.totalXp(userId) };
+  }
+
   private async labMission(code: string) {
     const m = await this.published(code);
     if (m.provider === 'native' || !m.providerSlug) throw Errors.notFound('This lab has no live environment.');

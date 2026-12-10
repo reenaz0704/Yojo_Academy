@@ -857,17 +857,17 @@ function landStudent(u, auto = true) {
     const cm = nx.match(/^checkout\.html\?course=([a-z0-9][a-z0-9-]{1,79})/);
     goTop(cm ? 'academy.html?portal=1&course=' + cm[1] : nx, true); return;
   }
-  // Owner, 13 Nov: students go into the Academy in this same tab, not a new tab or pop-up.
-  if (auto) { goTop(ACADEMY_URL); return; }
+  // Owner, 10 Dec: after login / sign-up the Academy opens in a new tab; this page keeps a button in case the browser blocked it.
+  let opened = false;
+  if (auto) { try { opened = !!window.open(ACADEMY_URL, '_blank'); } catch {} }
   landingMode(false); $('#tabsWrap').hidden = true;
-  const opened = false;
   const team = { Offensive: 'Red Team', Defensive: 'Blue Team', GRC: 'Green Team' };
   flow().innerHTML = `
     <div class="card-head"><svg><use href="#logo-mark"/></svg><div><h2>Welcome back, ${esc((u.profile.name || '').split(' ')[0])}</h2><p class="note">Profile complete · Category set</p></div></div>
     <div style="display:grid;gap:1rem">
       <div class="alert ok" id="landPath">Your path: <b style="margin-left:.3rem">${esc(u.category)} (${team[u.category] || ''})</b></div>
-      <p class="note" id="landMsg">Open your Student Academy.</p>
-      <a class="btn btn-primary btn-block" href="${ACADEMY_URL}" target="_top" id="openAcademy">Open Student Academy</a>
+      <p class="note" id="landMsg">${opened ? 'Your Student Academy opened in a new tab.' : 'Open your Student Academy in a new tab.'}</p>
+      <a class="btn btn-primary btn-block" href="${ACADEMY_URL}" target="_blank" rel="noopener" id="openAcademy">Open Student Academy</a>
       <button class="btn btn-ghost btn-sm" type="button" data-logout>Log out</button>
     </div>`;
   bindLogout();
