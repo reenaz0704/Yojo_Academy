@@ -108,6 +108,35 @@ export class StudentMissionsController {
     return this.missions.labStop(s.userId, code(c));
   }
 
+  // the Academy lab pages: /student/labs/m10/mission, /student/labs/m10/session/start, ... (signed for this student)
+  @Get('labs/:lab/:a')
+  labGet(@Param('lab') lab: string, @Param('a') a: string, @CurrentSession() s: Session) {
+    return this.missions.labPass(s.userId, 'GET', lab, a);
+  }
+
+  @Get('labs/:lab/:a/:b')
+  labGet2(@Param('lab') lab: string, @Param('a') a: string, @Param('b') b: string, @CurrentSession() s: Session) {
+    return this.missions.labPass(s.userId, 'GET', lab, `${a}/${b}`);
+  }
+
+  @Post('labs/:lab/:a')
+  @HttpCode(200)
+  labPost(@Param('lab') lab: string, @Param('a') a: string, @Body() body: unknown, @CurrentSession() s: Session) {
+    return this.missions.labPass(s.userId, 'POST', lab, a, body);
+  }
+
+  @Post('labs/:lab/:a/:b')
+  @HttpCode(200)
+  labPost2(
+    @Param('lab') lab: string,
+    @Param('a') a: string,
+    @Param('b') b: string,
+    @Body() body: unknown,
+    @CurrentSession() s: Session,
+  ) {
+    return this.missions.labPass(s.userId, 'POST', lab, `${a}/${b}`, body);
+  }
+
   @Post('missions/:code/abandon')
   @HttpCode(200)
   abandon(@Param('code') c: string, @CurrentSession() s: Session) {

@@ -12,6 +12,8 @@ const LAB_CATS = { 'INT-01': 'GRC', 'REC-01': 'Offensive', 'WEB-01': 'Offensive'
 const labOpen = id => LAB_ACCESS !== 'one-per-category' || LAB_ORDER.find(x => LAB_CATS[x] === LAB_CATS[id]) === id;
 function makeMission(CFG) {
   const API = window.YOJO_M1_API || `http://${location.hostname}:8100`;
+  // live site: go through the Academy API (it signs lab calls); local development keeps talking to mission-api directly
+  const VIA_ACADEMY = !window.YOJO_M1_API && !!window.YojoAPI && !/^(localhost|127\.|\[::1\])/.test(location.hostname);
   let MAX = CFG.MAX;  // practical missions take the configured reward from the server
   const PRACTICAL = CFG.KIND === 'practical';
   const { ID, BASE, XPK, LESSON, SLUG, TITLE, DESC, LEVEL, MINS, LESSON_XP, PER_Q, KEYWORDS } = CFG;
@@ -19,6 +21,12 @@ function makeMission(CFG) {
   const CID = CFG.CARD;
   const st = { tab: 'lesson', sec: 0, mission: null, prog: null, sess: null, answers: [], qi: 0, result: null, busy: false, offline: false, token: null };
   async function http(path, opts = {}, retry = true) {
+    if (VIA_ACADEMY) {  // live site: the Academy server signs each call for the signed-in student
+      const p = '/student/labs/' + path.replace(/^\/api\//, '');
+      const b = opts.body ? JSON.parse(opts.body) : undefined;
+      try { return await (opts.method === 'POST' ? YojoAPI.post(p, b) : YojoAPI.get(p)); }
+      catch (e) { throw { status: e.status || 0, msg: (e.problem && e.problem.message) || 'Something went wrong.' }; }
+    }
     if (!st.token) {
       const r = await fetch(API + BASE+'/auth', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: me.email, name: me.name || '' }) });
       if (!r.ok) throw { status: r.status };
