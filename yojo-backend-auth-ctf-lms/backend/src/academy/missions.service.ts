@@ -10,6 +10,7 @@ import { EntitlementService, PAID_KEY } from '../entitlements/entitlement.servic
 import type { RequestMeta } from '../identity/types';
 import { PrismaService } from '../prisma/prisma.service';
 import { MISSION_API_LABS } from './campaign';
+import { LAB_HINTS } from './lab-hints';
 import { GamificationService } from './gamification.service';
 import { checkAnswer, saltedHash, sameHash, type AnswerFormat } from './lab-answers';
 import type { HintDto, MissionDto, MissionPatchDto } from './missions.dto';
@@ -554,8 +555,10 @@ export class MissionsService {
       select: { n: true },
     });
     const rules = await this.game.rules();
+    const opened = rows.map((r) => r.n).sort();
     return {
-      opened: rows.map((r) => r.n).sort(),
+      opened,
+      texts: Object.fromEntries(opened.map((n) => [n, LAB_HINTS[prefix]?.[n - 1] ?? ''])),
       pcts: rules.hintPcts.slice(0, 3),
       total: await this.game.totalXp(userId),
     };
@@ -596,11 +599,12 @@ export class MissionsService {
           );
       });
     } catch (e) {
-      if (isUnique(e)) return { n, xpCost: 0, total: await this.game.totalXp(userId) };
+      if (isUnique(e))
+        return { n, xpCost: 0, text: LAB_HINTS[prefix]?.[n - 1] ?? '', total: await this.game.totalXp(userId) };
       throw e;
     }
     if (xpCost) await this.game.afterChange(userId);
-    return { n, xpCost, total: await this.game.totalXp(userId) };
+    return { n, xpCost, text: LAB_HINTS[prefix]?.[n - 1] ?? '', total: await this.game.totalXp(userId) };
   }
 
   private async labMission(code: string) {
