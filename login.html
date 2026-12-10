@@ -276,7 +276,7 @@ html.embed #yojoConsent{display:none!important} /* the public page shows its own
 <aside class="demo" id="demo" hidden aria-label="Demo helper"></aside>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
-<script src="yojo-api.js"></script><script src="login-live.js"></script>
+<script src="yojo-api.js?v=20261210s"></script><script src="login-live.js?v=20261210s"></script>
 <script>
 if (new URLSearchParams(location.search).get('embed') === '1') { document.documentElement.classList.add('embed'); addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('.overlay')) parent.postMessage('yojo:closeAuth', '*'); }); }
 /* =====================================================================

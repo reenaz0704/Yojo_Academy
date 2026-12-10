@@ -254,6 +254,7 @@
       }
       var yojo = mode === 'yojo';
       $('#gBtn').addEventListener('click', googleUnavailable('#slErr', 'student'), true);
+      if (yojo && !DEMO) return yesPassword();
       LIVE_SUBMIT.slForm = function (form) {
         var q = $('#sl-id').value.trim(), err = function (m) { $('#sl-id').setAttribute('aria-invalid', 'true'); $('#slErr').innerHTML = alertBox('err', m); };
         if (!q) return err(yojo ? 'Enter your Yojo email or student ID.' : 'Enter your email.');
@@ -277,6 +278,46 @@
         }, function (e) { busy(form, false); show('#slErr', e); });
       };
     };
+
+    /* YES path (owner, 10 Dec): Yojo email (or student ID) + password, or Google; no codes. The first password comes
+       from an emailed one-time link ("Set or forgot password?"); the admin only adds the student's email. */
+    function yesPassword() {
+      setHead('Welcome back', 'Sign in with your Yojo email and password');
+      $$('.or').forEach(function (o) { o.textContent = 'OR SIGN IN WITH EMAIL AND PASSWORD'; });
+      $('#sl-id').closest('.field').insertAdjacentHTML('afterend',
+        '<div class="field"><label for="sl-pw">Password</label><input id="sl-pw" type="password" autocomplete="current-password" required></div>' +
+        '<p class="note" style="margin:-.2rem 0 .6rem;text-align:right"><button type="button" class="linkbtn" id="slSet">Set or forgot password?</button></p>');
+      $('#slForm button[type=submit]').textContent = 'Sign in';
+      $('#slSet').addEventListener('click', function () {
+        var q = $('#sl-id').value.trim();
+        if (!q) { $('#slErr').innerHTML = alertBox('err', 'Enter your Yojo email or student ID first, then press "Set or forgot password?".'); $('#sl-id').focus(); return; }
+        $('#slSet').disabled = true;
+        api.student.passwordLink(q).then(function () {
+          $('#slErr').innerHTML = alertBox('ok', 'If ' + esc(q) + ' is a Yojo student account, we have emailed a link to set your password. It works for 30 minutes. Check your spam folder too.');
+        }, function (e) { show('#slErr', e); }).then(function () { $('#slSet').disabled = false; });
+      });
+      LIVE_SUBMIT.slForm = function (form) {
+        var q = $('#sl-id').value.trim(), pw = $('#sl-pw').value;
+        if (!q) { $('#slErr').innerHTML = alertBox('err', 'Enter your Yojo email or student ID.'); return; }
+        if (!pw) { $('#slErr').innerHTML = alertBox('err', 'Enter your password, or press "Set or forgot password?".'); return; }
+        busy(form, true);
+        api.student.passwordLogin(q, pw).then(function () { afterStudentLogin(); }, function (e) { busy(form, false); show('#slErr', e); });
+      };
+    }
+    function viewStudentSetPassword(token) {
+      landingMode(false); $('#tabsWrap').hidden = true; setHead('Set your password', 'Yojo Cyber Academy');
+      flow().innerHTML = '<form id="spForm" novalidate><div><h3>Choose your password</h3><p class="note">At least 10 characters. Avoid common words and your name.</p></div>' +
+        '<div class="field"><label for="sp-1">New password</label><input id="sp-1" type="password" autocomplete="new-password"></div>' +
+        '<div class="field"><label for="sp-2">Confirm password</label><input id="sp-2" type="password" autocomplete="new-password"></div>' +
+        '<div id="spErr"></div><button class="btn btn-primary btn-block" type="submit">Save and sign in</button></form>';
+      LIVE_SUBMIT.spForm = function (form) {
+        var p1 = $('#sp-1').value;
+        if (p1.length < 10) { $('#spErr').innerHTML = alertBox('err', 'Use at least 10 characters.'); return; }
+        if (p1 !== $('#sp-2').value) { $('#spErr').innerHTML = alertBox('err', 'The two passwords do not match.'); return; }
+        busy(form, true);
+        api.student.setPassword(token, p1).then(function () { afterStudentLogin(); }, function (e) { busy(form, false); show('#spErr', e); });
+      };
+    }
 
     // Institution student tab: the institution picked from the list, sent by name (the server has no list yet)
     var instPicked = function (form) { var x = form && form.elements.inst; return x && x.value ? x.options[x.selectedIndex].text.replace(/\s*\(@[^)]*\)\s*$/, '').trim() : undefined; };
@@ -782,6 +823,8 @@
     window.YojoLiveBoot = function () {
       var m = location.hash.match(/^#(invite|reset|mfa-reenrol)=([\w-]{20,100})$/);
       if (m) { history.replaceState(null, '', location.pathname + location.search); S.role = 'employee'; viewTokenPassword(m[1], m[2]); return true; }
+      var sp = location.hash.match(/^#spw=([\w-]{20,100})$/);
+      if (sp) { history.replaceState(null, '', location.pathname + location.search); selectRole('student'); viewStudentSetPassword(sp[1]); return true; }
       if (location.hash === '#join-academy') { // from the CTF dashboard (OI-14): sign in with the CTF email
         history.replaceState(null, '', location.pathname + location.search);
         selectRole('student'); viewStudentLogin('returning');

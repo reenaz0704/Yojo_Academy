@@ -15,6 +15,7 @@ import { GoogleVerifier } from './google.verifier';
 import { LoginService } from './login.service';
 import { MAIL_PORT, type MailPort } from './mail/mail.port';
 import { OtpService } from './otp.service';
+import { PasswordService } from './password.service';
 import { ageOn, isStaffEmail, normEmail, type IssuedSession, type RequestMeta } from './types';
 
 const TICKET = (t: string) => `signup:${sha256(t)}`;
@@ -41,6 +42,7 @@ export class StudentAuthService {
     private readonly login: LoginService,
     private readonly audit: AuditService,
     private readonly entitlements: EntitlementService,
+    private readonly passwords: PasswordService,
   ) {}
 
   /**
@@ -80,6 +82,100 @@ export class StudentAuthService {
   }
 
   /** YES path lookup: a Yojo email or student ID that belongs to an existing student account, else null. */
+  // ── YES path with a password (owner, 10 Dec): the admin adds the student's email; the student sets their own
+  // password from an emailed one-time link ("Set or forgot password?") and then signs in with email + password.
+
+  /** Always the same answer, whether or not the account exists (no enumeration). */
+  async sendPasswordLink(identifier: string): Promise<void> {
+    const email = await this.yojoEmailFor(identifier.trim());
+    if (!email) return;
+    const user = await this.prisma.user.findUnique({ where: { email } });
+    if (!user || user.role !== 'student' || user.status === 'suspended' || user.status === 'deleted') return;
+    const token = randomToken(32);
+    await this.redis.set(`spw:${sha256(token)}`, user.id, 'EX', 1800);
+    await this.mail.send({
+      to: email,
+      template: 'password_reset',
+      subject: 'Set your Yojo Academy password',
+      text: `Set your Yojo Academy password within 30 minutes: ${this.cfg.PUBLIC_APP_URL}/login.html#spw=${token}\nIf you did not ask for this, ignore this email.`,
+    });
+  }
+
+  /** The emailed link: sets the password once and signs the student in. */
+  async setPasswordWithLink(token: string, password: string, meta: RequestMeta): Promise<StudentSignInResult> {
+    const key = `spw:${sha256(token)}`;
+    const userId = await this.redis.get(key);
+    if (!userId) throw new AppError(410, 'RESET_LINK_INVALID', 'This link has expired. Ask for a new one.');
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
+    if (user.role !== 'student')
+      throw new AppError(410, 'RESET_LINK_INVALID', 'This link has expired. Ask for a new one.');
+    const history = [user.passwordHash, ...user.passwordHistory].filter((h): h is string => !!h).slice(0, 5);
+    await this.passwords.assertAcceptable(password, history, user.email);
+    await this.redis.del(key);
+    const fresh = await this.prisma.user.update({
+      where: { id: user.id },
+      data: {
+        passwordHash: await this.passwords.hash(password),
+        passwordHistory: history.slice(0, 4),
+        passwordChangedAt: new Date(),
+        failedLogins: 0,
+        lockedUntil: null,
+        ...(user.status === 'pending_verification' ? { status: 'active' as const } : {}),
+      },
+    });
+    this.login.assertCanSignIn(fresh);
+    await this.audit.record({
+      action: 'auth.student.password_set',
+      actorId: user.id,
+      targetType: 'user',
+      targetId: user.id,
+      ip: meta.ip,
+      requestId: meta.requestId,
+    });
+    return {
+      next: 'done',
+      session: await this.login.start(fresh, 'full', meta, 'auth.student.login', {
+        detail: { method: 'password_link' },
+      }),
+    };
+  }
+
+  /** Email (or student ID) + password. Five wrong tries lock the account for 15 minutes. */
+  async passwordLogin(identifier: string, password: string, meta: RequestMeta): Promise<StudentSignInResult> {
+    const email = await this.yojoEmailFor(identifier.trim());
+    const user = email ? await this.prisma.user.findUnique({ where: { email } }) : null;
+    const ok = await this.passwords.verify(user?.passwordHash, password);
+    const INVALID = () =>
+      new AppError(
+        401,
+        'INVALID_CREDENTIALS',
+        'That email and password do not match. Use "Set or forgot password?" if you have not set one yet.',
+      );
+    if (!user) throw INVALID();
+    if (user.lockedUntil && user.lockedUntil.getTime() > Date.now())
+      throw new AppError(
+        423,
+        'ACCOUNT_LOCKED',
+        'Too many wrong passwords. Try again in 15 minutes, or use "Set or forgot password?".',
+      );
+    if (!ok) {
+      const failures = user.failedLogins + 1;
+      await this.prisma.user.update({
+        where: { id: user.id },
+        data:
+          failures >= 5
+            ? { failedLogins: 0, lockedUntil: new Date(Date.now() + 15 * 60_000) }
+            : { failedLogins: failures },
+      });
+      throw INVALID();
+    }
+    this.login.assertCanSignIn(user);
+    return {
+      next: 'done',
+      session: await this.login.start(user, 'full', meta, 'auth.student.login', { detail: { method: 'password' } }),
+    };
+  }
+
   private async yojoEmailFor(identifier: string): Promise<string | null> {
     if (!identifier) return null;
     const user = identifier.includes('@')
