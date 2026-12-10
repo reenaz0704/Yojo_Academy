@@ -22,19 +22,21 @@
   var css = document.createElement('style');
   css.textContent = [
     /* side posters: small, a fixed 2:3 frame (no empty gap), sized to the room each screen has; never on phones */
-    ':root{--yad-w:clamp(72px,calc((100vw - 1200px) / 2 - 28px),210px)}',
-    '.yad-side{position:fixed;top:calc(50% + 60px);transform:translateY(-50%);z-index:30;width:min(var(--yad-w),calc((100vh - 230px) * 2 / 3));perspective:1200px;display:none}',
-    '.yad-side.l{left:max(8px,calc((100vw - 1200px) / 4 - min(var(--yad-w),calc((100vh - 230px) * 2 / 3)) / 2))}',
-    '.yad-side.r{right:max(8px,calc((100vw - 1200px) / 4 - min(var(--yad-w),calc((100vh - 230px) * 2 / 3)) / 2))}',
+    ':root{--yad-w:clamp(64px,calc((100vw - 1200px) / 2 * .5),150px)}',
+    '.yad-side{position:fixed;top:calc(50% + 60px);transform:translateY(-50%);z-index:30;width:min(var(--yad-w),calc((100vh - 260px) * .5));perspective:1200px;display:none}',
+    '.yad-side.l{left:max(14px,calc((100vw - 1200px) / 4 - min(var(--yad-w),calc((100vh - 260px) * .5)) / 2))}',
+    '.yad-side.r{right:max(14px,calc((100vw - 1200px) / 4 - min(var(--yad-w),calc((100vh - 260px) * .5)) / 2))}',
     '@media (min-width:768px){body.yad-home .yad-side{display:block}}',
     /* where the side gaps are narrower than a poster, the home content steps in a little so nothing overlaps */
-    '@media (min-width:768px) and (max-width:1399px){body.yad-home main .wrap:not(.certtop){padding-inline:calc(var(--yad-w) + 20px)}}',
+    '@media (min-width:768px) and (max-width:1399px){body.yad-home main .wrap:not(.certtop){padding-inline:calc(var(--yad-w) + 36px)}}',
     '.yad-card{position:relative;aspect-ratio:2/3;transform-style:preserve-3d;transition:transform .9s cubic-bezier(.4,.2,.2,1)}',
     '.yad-card.flip{transform:rotateY(180deg)}',
-    '.yad-face{position:absolute;inset:0;display:block;padding:0;cursor:zoom-in;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:12px;overflow:hidden;border:1px solid rgba(57,217,138,.35);box-shadow:0 14px 40px rgba(0,0,0,.45);background:#0B1830}',
+    '.yad-face{position:absolute;inset:0;display:block;padding:0;cursor:zoom-in;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:10px;overflow:hidden;border:1px solid rgba(255,255,255,.14);box-shadow:0 10px 28px rgba(0,0,0,.4);background:#0B1830;transition:box-shadow .3s,border-color .3s}',
     '.yad-face.back{transform:rotateY(180deg)}',
     '.yad-face img{display:block;width:100%;height:100%;object-fit:cover;object-position:top center}',
-    '.yad-face:hover,.yad-face:focus-visible{border-color:#39D98A;outline:none}',
+    '.yad-face:hover,.yad-face:focus-visible{border-color:rgba(57,217,138,.7);box-shadow:0 14px 34px rgba(0,0,0,.5),0 0 18px rgba(57,217,138,.25);outline:none}',
+    '.yad-side::after{content:"Click to view";display:block;margin-top:.45rem;text-align:center;font:500 .66rem Inter,system-ui,sans-serif;letter-spacing:.04em;color:rgba(201,214,234,.55)}',
+    '.yad-side{transition:transform .3s}.yad-side:hover{transform:translateY(calc(-50% - 3px))}',
     '.yad-tag{position:absolute;top:6px;left:6px;z-index:2;font:600 .58rem "Share Tech Mono",ui-monospace,monospace;letter-spacing:.12em;color:#04121F;background:linear-gradient(90deg,#39D98A,#3B82F6);padding:.1rem .35rem;border-radius:4px}',
     '#yadPop{position:fixed;inset:0;z-index:190;display:grid;place-items:center;padding:16px;background:rgba(3,8,18,.7);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);animation:yadIn .3s ease}',
     '#yadPop .yp{position:relative;width:min(420px,100%);max-height:calc(100vh - 32px);display:flex;flex-direction:column;border-radius:18px;overflow:hidden;background:#0B1830;border:1px solid rgba(57,217,138,.45);box-shadow:0 30px 90px rgba(0,0,0,.6)}',
@@ -53,7 +55,7 @@
 
   function face(a, back) {
     return '<button type="button" class="yad-face' + (back ? ' back' : '') + '" data-yad="' + esc(a.id) + '" aria-label="View advert: ' + esc(a.title) + '">' +
-      '<span class="yad-tag">AD</span><img src="' + esc(okImg(a.image)) + '" alt="" loading="lazy" decoding="async"></button>';
+      '<span class="yad-tag">AD</span><img src="' + esc(okImg(a.image)) + '" alt="" decoding="async"></button>';
   }
 
   function sides(list) {
