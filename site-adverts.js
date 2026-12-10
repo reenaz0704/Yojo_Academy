@@ -21,17 +21,21 @@
 
   var css = document.createElement('style');
   css.textContent = [
-    '.yad-side{position:fixed;top:calc(50% + 70px);transform:translateY(-50%);z-index:30;width:min(300px,calc((100vw - 1200px) / 2 - 40px));perspective:1400px;display:none}',
-    '.yad-side.l{left:calc((100vw - 1200px) / 4);margin-left:calc(min(300px,calc((100vw - 1200px) / 2 - 40px)) / -2)}',
-    '.yad-side.r{right:calc((100vw - 1200px) / 4);margin-right:calc(min(300px,calc((100vw - 1200px) / 2 - 40px)) / -2)}',
-    '@media (min-width:1660px) and (min-height:700px){.yad-side.on{display:block}}',
-    '.yad-card{position:relative;transform-style:preserve-3d;transition:transform .9s cubic-bezier(.4,.2,.2,1)}',
+    /* side posters: small, a fixed 2:3 frame (no empty gap), sized to the room each screen has; never on phones */
+    ':root{--yad-w:clamp(72px,calc((100vw - 1200px) / 2 - 28px),210px)}',
+    '.yad-side{position:fixed;top:calc(50% + 60px);transform:translateY(-50%);z-index:30;width:min(var(--yad-w),calc((100vh - 230px) * 2 / 3));perspective:1200px;display:none}',
+    '.yad-side.l{left:max(8px,calc((100vw - 1200px) / 4 - min(var(--yad-w),calc((100vh - 230px) * 2 / 3)) / 2))}',
+    '.yad-side.r{right:max(8px,calc((100vw - 1200px) / 4 - min(var(--yad-w),calc((100vh - 230px) * 2 / 3)) / 2))}',
+    '@media (min-width:768px){body.yad-home .yad-side{display:block}}',
+    /* where the side gaps are narrower than a poster, the home content steps in a little so nothing overlaps */
+    '@media (min-width:768px) and (max-width:1399px){body.yad-home main .wrap:not(.certtop){padding-inline:calc(var(--yad-w) + 20px)}}',
+    '.yad-card{position:relative;aspect-ratio:2/3;transform-style:preserve-3d;transition:transform .9s cubic-bezier(.4,.2,.2,1)}',
     '.yad-card.flip{transform:rotateY(180deg)}',
-    '.yad-face{display:block;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:14px;overflow:hidden;border:1px solid rgba(57,217,138,.35);box-shadow:0 18px 50px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.04);background:#0B1830}',
-    '.yad-face.back{position:absolute;inset:0;transform:rotateY(180deg)}',
-    '.yad-face img{display:block;width:100%;height:auto;max-height:calc(100vh - 230px);object-fit:contain;background:#0B1830}',
-    '.yad-face:hover{border-color:#39D98A}',
-    '.yad-tag{position:absolute;top:8px;left:8px;z-index:2;font:600 .62rem "Share Tech Mono",ui-monospace,monospace;letter-spacing:.14em;color:#04121F;background:linear-gradient(90deg,#39D98A,#3B82F6);padding:.15rem .4rem;border-radius:5px}',
+    '.yad-face{position:absolute;inset:0;display:block;padding:0;cursor:zoom-in;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:12px;overflow:hidden;border:1px solid rgba(57,217,138,.35);box-shadow:0 14px 40px rgba(0,0,0,.45);background:#0B1830}',
+    '.yad-face.back{transform:rotateY(180deg)}',
+    '.yad-face img{display:block;width:100%;height:100%;object-fit:cover;object-position:top center}',
+    '.yad-face:hover,.yad-face:focus-visible{border-color:#39D98A;outline:none}',
+    '.yad-tag{position:absolute;top:6px;left:6px;z-index:2;font:600 .58rem "Share Tech Mono",ui-monospace,monospace;letter-spacing:.12em;color:#04121F;background:linear-gradient(90deg,#39D98A,#3B82F6);padding:.1rem .35rem;border-radius:4px}',
     '#yadPop{position:fixed;inset:0;z-index:190;display:grid;place-items:center;padding:16px;background:rgba(3,8,18,.7);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);animation:yadIn .3s ease}',
     '#yadPop .yp{position:relative;width:min(420px,100%);max-height:calc(100vh - 32px);display:flex;flex-direction:column;border-radius:18px;overflow:hidden;background:#0B1830;border:1px solid rgba(57,217,138,.45);box-shadow:0 30px 90px rgba(0,0,0,.6)}',
     '#yadPop .yp a.img{display:block;min-height:0;flex:1 1 auto;overflow:hidden}',
@@ -48,11 +52,8 @@
   document.head.appendChild(css);
 
   function face(a, back) {
-    var link = okLink(a.linkUrl), img = okImg(a.image);
-    var inner = '<span class="yad-tag">AD</span><img src="' + esc(img) + '" alt="' + esc(a.title) + '" loading="lazy" decoding="async">';
-    return link
-      ? '<a class="yad-face' + (back ? ' back' : '') + '" href="' + esc(link) + '"' + (/^https:/.test(link) ? ' target="_blank" rel="noopener noreferrer"' : '') + ' title="' + esc(a.title) + '">' + inner + '</a>'
-      : '<div class="yad-face' + (back ? ' back' : '') + '" title="' + esc(a.title) + '">' + inner + '</div>';
+    return '<button type="button" class="yad-face' + (back ? ' back' : '') + '" data-yad="' + esc(a.id) + '" aria-label="View advert: ' + esc(a.title) + '">' +
+      '<span class="yad-tag">AD</span><img src="' + esc(okImg(a.image)) + '" alt="" loading="lazy" decoding="async"></button>';
   }
 
   function sides(list) {
@@ -61,7 +62,7 @@
     for (var i = 0; i < list.length; i += 2) pairs.push([list[i], list[i + 1] || list[(i + 1) % list.length]]);
     var cols = ['l', 'r'].map(function (side, k) {
       var el = document.createElement('aside');
-      el.className = 'yad-side ' + side + ' on'; el.setAttribute('aria-label', 'Advertisement');
+      el.className = 'yad-side ' + side; el.setAttribute('aria-label', 'Advertisement');
       el.innerHTML = '<div class="yad-card">' + face(pairs[0][k], false) + (pairs.length > 1 ? face(pairs[1][k], true) : '') + '</div>';
       document.body.appendChild(el);
       return el;
@@ -82,32 +83,50 @@
     }, reduce ? FLIP_MS * 1.5 : FLIP_MS);
   }
 
+  // The big centred view with a close (X) button: used by the 2-second pop-up and when a side poster is clicked.
+  function view(a) {
+    var old = document.getElementById('yadPop'); if (old) old.remove();
+    var link = okLink(a.linkUrl), img = okImg(a.image), ext = /^https:/.test(link) ? ' target="_blank" rel="noopener noreferrer"' : '';
+    var ov = document.createElement('div');
+    ov.id = 'yadPop'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', a.title);
+    ov.innerHTML = '<div class="yp"><button type="button" class="x" aria-label="Close">&times;</button>' +
+      (link ? '<a class="img" href="' + esc(link) + '"' + ext + '><img src="' + esc(img) + '" alt="' + esc(a.title) + '"></a>' : '<div class="img"><img src="' + esc(img) + '" alt="' + esc(a.title) + '"></div>') +
+      '<div class="ft"><div><b>' + esc(a.title) + '</b>' + (a.caption ? '<small>' + esc(a.caption) + '</small>' : '') + '</div>' +
+      (link ? '<a class="go" href="' + esc(link) + '"' + ext + '>' + esc(a.linkLabel || 'Learn more') + '</a>' : '') + '</div></div>';
+    document.body.appendChild(ov);
+    var prev = document.activeElement;
+    var close = function () { ov.remove(); document.removeEventListener('keydown', key); if (prev && prev.focus) try { prev.focus(); } catch (e) { /* ignore */ } };
+    var key = function (e) { if (e.key === 'Escape') close(); };
+    ov.addEventListener('click', function (e) { if (e.target === ov || e.target.closest('.x') || e.target.closest('a[href^="#"]')) close(); });
+    document.addEventListener('keydown', key);
+    ov.querySelector('.x').focus();
+  }
+
   function popup(list) {
     var a = list[0];
     if (!a) return;
     try { if (sessionStorage.getItem(SEEN)) return; } catch (e) { /* private mode: show it */ }
     setTimeout(function () {
-      if (document.getElementById('authPop') || document.getElementById('yadPop')) return; // never on top of the login pop-up
+      if (!onHome() || document.getElementById('authPop') || document.getElementById('yadPop')) return; // home page only, never over the login pop-up
       try { sessionStorage.setItem(SEEN, '1'); } catch (e) { /* ignore */ }
-      var link = okLink(a.linkUrl), img = okImg(a.image), ext = /^https:/.test(link) ? ' target="_blank" rel="noopener noreferrer"' : '';
-      var ov = document.createElement('div');
-      ov.id = 'yadPop'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', a.title);
-      ov.innerHTML = '<div class="yp"><button type="button" class="x" aria-label="Close">&times;</button>' +
-        (link ? '<a class="img" href="' + esc(link) + '"' + ext + '><img src="' + esc(img) + '" alt="' + esc(a.title) + '"></a>' : '<div class="img"><img src="' + esc(img) + '" alt="' + esc(a.title) + '"></div>') +
-        '<div class="ft"><div><b>' + esc(a.title) + '</b>' + (a.caption ? '<small>' + esc(a.caption) + '</small>' : '') + '</div>' +
-        (link ? '<a class="go" href="' + esc(link) + '"' + ext + '>' + esc(a.linkLabel || 'Learn more') + '</a>' : '') + '</div></div>';
-      document.body.appendChild(ov);
-      var prev = document.activeElement;
-      var close = function () { ov.remove(); document.removeEventListener('keydown', key); if (prev && prev.focus) try { prev.focus(); } catch (e) { /* ignore */ } };
-      var key = function (e) { if (e.key === 'Escape') close(); };
-      ov.addEventListener('click', function (e) { if (e.target === ov || e.target.closest('.x') || e.target.closest('a[href^="#"]')) close(); });
-      document.addEventListener('keydown', key);
-      ov.querySelector('.x').focus();
+      view(a);
     }, POPUP_DELAY_MS);
   }
 
+  // Adverts belong to the landing (home) page only: the side posters hide on every other page of the site.
+  var homeEl = document.querySelector('.page[data-page="home"]');
+  function onHome() { return !homeEl || homeEl.classList.contains('active') || !location.hash || /^#home\b/.test(location.hash); }
+  function syncHome() { document.body.classList.toggle('yad-home', !!(homeEl ? homeEl.classList.contains('active') : true)); }
+  if (homeEl && window.MutationObserver) new MutationObserver(syncHome).observe(homeEl, { attributes: true, attributeFilter: ['class'] });
+  addEventListener('hashchange', function () { setTimeout(syncHome, 0); });
+  syncHome();
+
   function start(items) {
     var list = (items || []).filter(function (a) { return a && okImg(a.image); });
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('[data-yad]'); if (!b) return;
+      var a = list.filter(function (x) { return String(x.id) === b.getAttribute('data-yad'); })[0]; if (a) view(a);
+    });
     sides(list.filter(function (a) { return a.placement === 'side' || a.placement === 'both'; }));
     popup(list.filter(function (a) { return a.placement === 'popup' || a.placement === 'both'; }));
   }
