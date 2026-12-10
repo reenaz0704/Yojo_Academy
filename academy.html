@@ -270,7 +270,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--green)}
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
 <script src="yojo-api.js"></script>
-<script src="academy-live.js?v=20261209a"></script><script src="demo-banner.js" data-page="academy"></script>
+<script src="academy-live.js?v=20261210a"></script><script src="demo-banner.js" data-page="academy"></script>
 <script src="trainer-data.js"></script>
 <script src="course-ui.js?v=20261210a"></script>
 <script src="academy-lms.js?v=20261109c"></script>
@@ -447,7 +447,7 @@ function route() {
     sn.hidden = false;
     sn.innerHTML = `<span class="crumb">Cyber Command &gt;</span>` + ACADEMY_TABS.map(([k, l]) => `<a href="#/academy/${k}" ${k === (sub || 'dashboard') ? 'aria-current="page"' : ''}>${l}</a>`).join('');
     if (sub === 'daily-ops') { location.hash = '#/academy/dashboard'; return; }  // Daily Patches now live on the dashboard
-    ({ dashboard: vDashboard, missions: vMissions, leaderboard: vLeaderboard, 'lore-vault': () => vLore(arg), mission: () => window.M1 ? ({ recon: M2, fingerprint: M3, information: M4, domain: M5, subdomains: M6, endpoints: M7, directory: M8, metadata: M9 }[arg] || M1).view() : 0 }[sub || 'dashboard'] || vDashboard)();
+    ({ dashboard: vDashboard, missions: vMissions, leaderboard: vLeaderboard, 'lore-vault': () => vLore(arg), mission: () => window.M1 ? ((window.YOJO_MKEYS || []).map(k => window[k]).find(m => m && m.SLUG === arg) || M1).view() : 0 }[sub || 'dashboard'] || vDashboard)();
   } else if (main === 'lms') { sn.hidden = true; vLms(sub); }
   else if (main === 'courses') { sn.hidden = true; vCourses(sub); }
   else { location.hash = '#/academy/dashboard'; return; }
@@ -531,7 +531,7 @@ function drawMissions() {
       <b>${esc(m.name)}</b><span class="note">${esc(m.desc)}</span><div class="row note"><span>Level ${m.lvl}</span><span class="mono" style="color:var(--amber)">+${m.xp} XP</span></div>
       ${p && !done ? `<div class="bar"><i style="width:${p}%"></i></div>` : ''}
       <button class="btn btn-sm ${done ? '' : 'btn-primary'}" data-open-mission="${m.id}">${done ? 'Replay (0 XP)' : p ? '▶ Resume' : '▶ Deploy'}</button></div>`; }).join('') || '<p class="note">No missions match.</p>';
-  bindMissionOpeners(); if (window.M1) { M1.card(); M2.card(); M3.card(); M4.card(); M5.card(); M6.card(); M7.card(); M8.card(); M9.card(); }
+  bindMissionOpeners(); if (window.M1) (window.YOJO_MKEYS || []).forEach(k => window[k] && window[k].card());
 }
 function bindMissionOpeners() { $$('[data-open-mission]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); openMission(b.dataset.openMission); })); }
 function openMission(id) {
@@ -754,9 +754,9 @@ function demoBoot() {
 addEventListener('storage', e => { if (e.key === SHARED_KEY && !e.newValue) location.href = 'index.html'; });
 </script>
 <script src="academy-game.js"></script>
-<script src="academy-unlock.js"></script><script src="academy-upgrade.js"></script><script src="resume-builder.js"></script>
-<script src="academy-mission1.js?v=20261109c"></script>
-<script src="academy-cities.js?v=20261109c"></script>
+<script src="academy-unlock.js?v=20261210a"></script><script src="academy-upgrade.js"></script><script src="resume-builder.js"></script>
+<script src="academy-mission1.js?v=20261210a"></script>
+<script src="academy-cities.js?v=20261210a"></script>
 <script src="academy-story.js"></script>
 <script src="insight-core.js"></script><script src="insight-sdk.js"></script>
 </body>

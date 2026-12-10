@@ -269,7 +269,7 @@
       bindMissionOpeners();
       // Practice missions (owner, 24 Oct): the in-browser engines stay playable as a demo until the mission service is
       // linked server to server. They talk to mission-api only; nothing they do reaches the XP ledger, streak or league.
-      var demo = $('#mGrid'); if (demo) { demo.innerHTML = ''; if (window.M1) [window.M1, window.M2, window.M3, window.M4, window.M5, window.M6, window.M7, window.M8, window.M9].forEach(function (m) { if (m) m.card(); }); }
+      var demo = $('#mGrid'); if (demo) { demo.innerHTML = ''; if (window.M1) (window.YOJO_MKEYS || []).forEach(function (k) { var m = window[k]; if (m) m.card(); }); }
     };
     if (!ZIP_MISSIONS) {
     var DEMO_CHIP = '<span class="chip a" data-demo-chip>Demo — XP not saved</span>';
@@ -278,7 +278,7 @@
     }).observe(document.getElementById('view'), { childList: true, subtree: true });
     var demoToast = toast;
     toast = function (m) { return demoToast(/^#\/academy\/mission\//.test(location.hash) && /XP/.test(m) ? m + ' (demo, not saved)' : m); };
-    ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7', 'M8', 'M9'].forEach(function (k) {
+    (window.YOJO_MKEYS || []).forEach(function (k) {
       var m = window[k]; if (!m || !m.view) return;
       var v = m.view;
       m.view = function () { var r = v.apply(this, arguments); var el = $('#view'); if (el && !el.querySelector('[data-demo-banner]')) el.insertAdjacentHTML('afterbegin', '<div class="card" data-demo-banner style="border-color:var(--amber);margin-bottom:1rem"><b>Practice mission (demo).</b> <span class="note">XP shown here is not saved to your Academy XP, streak, daily patches or league until the mission service is linked to the Academy server.</span></div>'); return r; };

@@ -31,12 +31,12 @@ def expected_count():
     return len(labels())
 
 
-def academy_url():
-    """Where the lab site's Submit Solution button leads (the Mission 6 page in the Academy)."""
+def academy_url(page="subdomains"):
+    """Where a lab site's Submit Solution link leads (a mission page in the Academy; Mission 6 by default)."""
     base = os.environ.get("ACADEMY_BASE", "http://localhost:8000/academy.html")
     if not re.fullmatch(r"https?://[A-Za-z0-9.:\-]{1,80}(/[A-Za-z0-9._/\-]{0,80})?", base):
         base = "http://localhost:8000/academy.html"
-    return base + "#/academy/mission/subdomains"
+    return base + "#/academy/mission/" + page
 
 
 def lab_env():

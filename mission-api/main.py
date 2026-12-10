@@ -31,6 +31,34 @@ MISSIONS = {  # slug -> config. Mission ids and XP rules are server-side constan
     "m7": {"id": "END-01", "labslug": "end-01", "kind": "practical", "check": "count", "noun": "endpoints", "title": "Endpoint Discovery", "difficulty": "Beginner", "minutes": "20-30"},
     "m8": {"id": "DIR-01", "labslug": "dir-01", "kind": "practical", "check": "flag", "flagprefix": "YOJO_directory_bruteforcing_", "wrongflaghint": "Open the hidden directory again and check its flag.", "title": "Hidden Directory Discovery", "difficulty": "Beginner", "minutes": "20-30"},
     "m9": {"id": "IMG-01", "labslug": "img-01", "kind": "practical", "check": "flag", "flagprefix": "YOJO_image_metadata_", "wrongflaghint": "Check the image metadata again with ExifTool.", "title": "Image Metadata Analysis", "difficulty": "Beginner", "minutes": "20-30"},
+    "m10": {"id": "XSS-01", "labslug": "xss-01", "kind": "practical", "check": "flag", "flagprefix": "YOJO_reflected_xss_", "wrongflaghint": "Make the alert fire on the search page again and copy the flag it shows.", "title": "Reflected Cross-Site Scripting", "difficulty": "Beginner", "minutes": "20-30"},
+    "m11": {"id": "DXSS-01", "labslug": "dxss-01", "kind": "practical", "check": "flag", "flagprefix": "YOJO_dom_xss_", "wrongflaghint": "Make the alert fire on the order tracking page again and copy the flag it shows.", "title": "DOM-Based Cross-Site Scripting", "difficulty": "Beginner", "minutes": "20-30"},
+    "m12": {"id": "SXSS-01", "labslug": "sxss-01", "kind": "practical", "check": "flag", "flagprefix": "YOJO_stored_xss_", "wrongflaghint": "Reload the product page so your saved review runs again, and copy the flag it shows.", "title": "Stored Cross-Site Scripting", "difficulty": "Beginner", "minutes": "20-30"},
+    "m13": {"id": "PATH-01", "labslug": "path-01", "kind": "practical", "check": "flag", "flagprefix": "YOJO_PATH_TRAVERSAL_", "wrongflaghint": "Read the synthetic /etc/passwd again through the image endpoint and copy the FLAG line.", "title": "File Path Traversal", "difficulty": "Beginner", "minutes": "20-30"},
+    "m14": {"id": "PATH-02", "labslug": "path-02", "kind": "practical", "check": "flag", "flagprefix": "YOJO_PATH_TRAVERSAL_ABSOLUTE_", "wrongflaghint": "Not quite. The ../ trick is filtered here; recover the file another way and copy its FLAG line.", "title": "Path Traversal: Absolute Path Bypass", "difficulty": "Intermediate", "minutes": "20-30"},
+    "m15": {"id": "PATH-03", "labslug": "path-03", "kind": "practical", "check": "flag", "flagprefix": "YOJO_PATH_TRAVERSAL_NON_RECURSIVE_", "wrongflaghint": "Not quite. The plain ../ gets stripped; find a payload that survives one cleaning pass, then copy the FLAG line.", "title": "Path Traversal: Non-Recursive Filter Bypass", "difficulty": "Intermediate", "minutes": "20-30"},
+    "m16": {"id": "PATH-04", "labslug": "path-04", "kind": "practical", "check": "flag", "flagprefix": "YOJO_PATH_TRAVERSAL_DOUBLE_ENCODE_", "wrongflaghint": "Not quite. Plain and single-encoded traversal both fail; the filter decodes twice. Recover the file and copy its FLAG line.", "title": "Path Traversal: Double URL-Encode Bypass", "difficulty": "Intermediate", "minutes": "30-40"},
+    "m17": {"id": "PATH-05", "labslug": "path-05", "kind": "practical", "check": "flag", "flagprefix": "YOJO_PATH_TRAVERSAL_PREFIX_", "wrongflaghint": "Not quite. The path must start inside the image directory; keep that start and still escape it, then copy the FLAG line.", "title": "Path Traversal: Start-of-Path Validation Bypass", "difficulty": "Intermediate", "minutes": "30-40"},
+    "m18": {"id": "AC-01", "labslug": "ac-01", "kind": "practical", "check": "flag", "flagprefix": "YOJO_ACCESS_ADMIN_", "wrongflaghint": "Browse straight to the admin page and copy the FLAG it shows.", "title": "Access Control: Unprotected Admin Functionality", "difficulty": "Beginner", "minutes": "20-30"},
+    "m19": {"id": "AC-02", "labslug": "ac-02", "kind": "practical", "check": "flag", "flagprefix": "YOJO_ACCESS_MASS_", "wrongflaghint": "Add a hidden admin property (e.g. isAdmin:true) to the profile-update JSON, then open /admin/users and copy the FLAG.", "title": "Access Control: Privilege Escalation via Mass Assignment", "difficulty": "Intermediate", "minutes": "25-35"},
+    "m20": {"id": "AC-03", "labslug": "ac-03", "kind": "practical", "check": "flag", "flagprefix": "YOJO_ACCESS_IDOR_", "wrongflaghint": "Request another user's record by changing the id, then copy the FLAG.", "title": "Access Control: Insecure Direct Object Reference", "difficulty": "Beginner", "minutes": "20-30"},
+    "m21": {"id": "AC-04", "labslug": "ac-04", "kind": "practical", "check": "flag", "flagprefix": "YOJO_ACCESS_METHOD_", "wrongflaghint": "The block only applies to one HTTP method; try another one, then copy the FLAG.", "title": "Access Control: HTTP Method Bypass", "difficulty": "Intermediate", "minutes": "20-30"},
+    "m22": {"id": "AC-05", "labslug": "ac-05", "kind": "practical", "check": "flag", "flagprefix": "YOJO_ACCESS_MULTISTEP_", "wrongflaghint": "Skip the guarded first step and post straight to the final one, then copy the FLAG.", "title": "Access Control: Multi-Step Bypass", "difficulty": "Intermediate", "minutes": "20-30"},
+    "m23": {"id": "BIZ-01", "labslug": "biz-01", "kind": "practical", "check": "flag", "flagprefix": "YOJO_BIZLOGIC_PRICE_", "wrongflaghint": "Lower the price the browser sends for the jacket, then check out and copy the FLAG.", "title": "Business Logic: Client-Side Price Manipulation", "difficulty": "Beginner", "minutes": "20-30"},
+    "m24": {"id": "BIZ-02", "labslug": "biz-02", "kind": "practical", "check": "flag", "flagprefix": "YOJO_BIZLOGIC_COUPON_", "wrongflaghint": "Alternate the two coupons to stack the discount, check out, then copy the FLAG.", "title": "Business Logic: Coupon Validation Bypass", "difficulty": "Intermediate", "minutes": "20-30"},
+    "m25": {"id": "BIZ-03", "labslug": "biz-03", "kind": "practical", "check": "flag", "flagprefix": "YOJO_BIZLOGIC_QTY_", "wrongflaghint": "Add a cheap item with a negative quantity to offset the total, check out, then copy the FLAG.", "title": "Business Logic: Negative Quantity", "difficulty": "Beginner", "minutes": "20-30"},
+    "m27": {"id": "BIZ-05", "labslug": "biz-05", "kind": "practical", "check": "flag", "flagprefix": "YOJO_BIZLOGIC_PWRESET_", "wrongflaghint": "Reset the administrator's password via the change-password endpoint, sign in, then copy the FLAG.", "title": "Business Logic: Password-Change Isolation", "difficulty": "Intermediate", "minutes": "20-30"},
+    "m34": {"id": "AUTH-02", "labslug": "auth-02", "kind": "practical", "check": "flag", "flagprefix": "YOJO_AUTH_RESET_", "wrongflaghint": "Use a valid reset token for a different account, take over the admin, sign in, then copy the FLAG.", "title": "Authentication: Password Reset Logic Flaw", "difficulty": "Intermediate", "minutes": "25-35"},
+    "m35": {"id": "AUTH-03", "labslug": "auth-03", "kind": "practical", "check": "flag", "flagprefix": "YOJO_AUTH_BRUTEFORCE_", "wrongflaghint": "Reset the lockout with your own successful logins while brute-forcing the target, then copy the FLAG.", "title": "Authentication: Brute-Force Protection Bypass", "difficulty": "Intermediate", "minutes": "25-35"},
+    "m36": {"id": "AUTH-04", "labslug": "auth-04", "kind": "practical", "check": "flag", "flagprefix": "YOJO_AUTH_COOKIE_", "wrongflaghint": "Work out the stay-logged-in cookie format, forge the target\u2019s cookie by guessing its password, then copy the FLAG.", "title": "Authentication: Persistent Cookie Brute-Force", "difficulty": "Intermediate", "minutes": "25-35"},
+    "m37": {"id": "AUTH-05", "labslug": "auth-05", "kind": "practical", "check": "flag", "flagprefix": "YOJO_AUTH_PWCHANGE_", "wrongflaghint": "Use the change-password response as an oracle to brute-force the target password, change it, then copy the FLAG.", "title": "Authentication: Brute-Force via Password Change", "difficulty": "Intermediate", "minutes": "25-35"},
+    "m38": {"id": "BIZ-06", "labslug": "biz-06", "kind": "practical", "check": "flag", "flagprefix": "YOJO_BIZLOGIC_REPLAY_", "wrongflaghint": "Replay the saved order-confirmation request after swapping the cart to the jacket, then copy the FLAG.", "title": "Business Logic: Order-Confirmation Replay", "difficulty": "Intermediate", "minutes": "25-35"},
+    "m39": {"id": "SQLI-01", "labslug": "sqli-01", "kind": "practical", "check": "flag", "flagprefix": "YOJO_SQLI_COLUMNS_", "wrongflaghint": "Use UNION SELECT with increasing NULLs until the query succeeds (right column count), then copy the FLAG.", "title": "SQL Injection: Determining the Number of Columns", "difficulty": "Beginner", "minutes": "20-30"},
+    "m40": {"id": "SQLI-02", "labslug": "sqli-02", "kind": "practical", "check": "flag", "flagprefix": "YOJO_SQLI_DATA_", "wrongflaghint": "UNION SELECT username,password FROM users to read the administrator password, then copy the FLAG.", "title": "SQL Injection: Retrieving Data from Other Tables", "difficulty": "Beginner", "minutes": "20-30"},
+    "m41": {"id": "SQLI-03", "labslug": "sqli-03", "kind": "practical", "check": "flag", "flagprefix": "YOJO_SQLI_HIDDEN_", "wrongflaghint": "Inject OR 1=1 to reveal the hidden unreleased product whose description is the FLAG.", "title": "SQL Injection: Retrieving Hidden Data", "difficulty": "Beginner", "minutes": "20-30"},
+    "m42": {"id": "SQLI-04", "labslug": "sqli-04", "kind": "practical", "check": "flag", "flagprefix": "YOJO_SQLI_ORACLE_", "wrongflaghint": "Walk all_tables then all_tab_columns to the users table, retrieve the admin password, then copy the FLAG.", "title": "SQL Injection: Listing Database Contents (Oracle)", "difficulty": "Intermediate", "minutes": "25-35"},
+    "m43": {"id": "SQLI-05", "labslug": "sqli-05", "kind": "practical", "check": "flag", "flagprefix": "YOJO_SQLI_TEXTCOL_", "wrongflaghint": "UNION a chosen string into each column until it shows on the page; the displayed text column reveals the FLAG.", "title": "SQL Injection: Finding a Column Containing Text", "difficulty": "Beginner", "minutes": "20-30"},
+    "m44": {"id": "SOC-01", "labslug": "soc-01", "kind": "practical", "check": "flag", "flagprefix": "YOJO_SOC_BRUTEFORCE_", "wrongflaghint": "Answer all seven investigation questions correctly in the YOJO SOC workspace to reveal the flag, then paste it here.", "title": "SOC Lab 01: Brute Force Attack Investigation", "difficulty": "Beginner", "minutes": "20-30"},
     "m2": {"id": "REC-01", "labslug": "recon-01", "title": "Reconnaissance Fundamentals", "difficulty": "Beginner", "minutes": "20-30", "lesson_xp": 20, "per_q": 5},
 }
 FLAG_DIGITS = min(12, max(4, int(os.environ.get("MISSION4_FLAG_DIGITS", "6"))))
@@ -156,6 +184,34 @@ def healthz():
 @app.post("/api/m7/auth")
 @app.post("/api/m8/auth")
 @app.post("/api/m9/auth")
+@app.post("/api/m13/auth")
+@app.post("/api/m14/auth")
+@app.post("/api/m15/auth")
+@app.post("/api/m16/auth")
+@app.post("/api/m17/auth")
+@app.post("/api/m18/auth")
+@app.post("/api/m19/auth")
+@app.post("/api/m20/auth")
+@app.post("/api/m21/auth")
+@app.post("/api/m22/auth")
+@app.post("/api/m23/auth")
+@app.post("/api/m24/auth")
+@app.post("/api/m25/auth")
+@app.post("/api/m27/auth")
+@app.post("/api/m34/auth")
+@app.post("/api/m35/auth")
+@app.post("/api/m36/auth")
+@app.post("/api/m37/auth")
+@app.post("/api/m38/auth")
+@app.post("/api/m39/auth")
+@app.post("/api/m40/auth")
+@app.post("/api/m41/auth")
+@app.post("/api/m42/auth")
+@app.post("/api/m43/auth")
+@app.post("/api/m44/auth")
+@app.post("/api/m10/auth")
+@app.post("/api/m11/auth")
+@app.post("/api/m12/auth")
 def auth(b: AuthIn):
     if INTERNAL_ONLY:  # the email-token sign-in trusted any email; the Academy link replaces it
         raise HTTPException(404, "Not found.")
@@ -182,6 +238,9 @@ def new_lab_host(slug, sid):
                 c.execute("UPDATE m_sessions SET lab_host=? WHERE id=?", (h, sid))  # reserve it for this session now
                 return h
     return f"{slug}-{secrets.token_hex(4)}.{docker_lab.base_domain()}"
+
+
+XSS_PAGES = {"XSS-01": "xss", "DXSS-01": "domxss", "SXSS-01": "storedxss"}  # labs whose Submit link returns to their Academy mission page
 
 
 def make_flag(prefix="YOJO_information_disclose_"):
@@ -368,7 +427,8 @@ def build(slug):
         host = new_lab_host(M["labslug"], sid)
         code = make_flag(M.get("flagprefix", "YOJO_information_disclose_")) if M.get("check") == "flag" else secrets.token_hex(6)  # per-session secret, placed inside the container only
         try:
-            name, net, host_ = docker_lab.start(sid, ehash, mid, code, subdomains.lab_env() if mid == "SUB-01" else None, host)
+            env = subdomains.lab_env() if mid == "SUB-01" else {"ACADEMY_URL": subdomains.academy_url(XSS_PAGES[mid])} if mid in XSS_PAGES else None
+            name, net, host_ = docker_lab.start(sid, ehash, mid, code, env, host)
         except docker_lab.DockerUnavailable:
             _fail(sid)
             raise HTTPException(503, "The lab service is unavailable right now. You can still read the lesson and take the quiz.")

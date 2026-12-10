@@ -139,7 +139,7 @@ def test_no_client_controlled_target_or_command():
     # session start takes no body; stop takes only a strict 12-hex id; images are a fixed allow-list
     h = login("inj2@x.io")
     assert client.post(f"{P}/session/stop", headers=h, json={"session_id": "x; rm -rf /"}).status_code == 422
-    assert set(docker_lab.IMAGES) == {"INT-01", "REC-01", "WEB-01", "INFO-01", "DOM-01", "SUB-01", "END-01", "DIR-01", "IMG-01"}
+    assert set(docker_lab.IMAGES) == {"INT-01", "REC-01", "WEB-01", "INFO-01", "DOM-01", "SUB-01", "END-01", "DIR-01", "IMG-01", "XSS-01", "DXSS-01", "SXSS-01", "PATH-01", "PATH-02", "PATH-03", "PATH-04", "PATH-05", "AC-01", "AC-02", "AC-03", "AC-04", "AC-05", "BIZ-01", "BIZ-02", "BIZ-03", "BIZ-05", "AUTH-02", "AUTH-03", "AUTH-04", "AUTH-05", "BIZ-06", "SQLI-01", "SQLI-02", "SQLI-03", "SQLI-04", "SQLI-05", "SOC-01"}
 
 
 def test_migration_from_original_tables(tmp_path, monkeypatch):

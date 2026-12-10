@@ -77,6 +77,90 @@ jobs:
           - name: yojo-mission9-lab
             context: mission-api/lab9
             file: mission-api/lab9/Dockerfile
+          - name: yojo-mission10-lab
+            context: mission-api/lab10
+            file: mission-api/lab10/Dockerfile
+          - name: yojo-mission11-lab
+            context: mission-api/lab11
+            file: mission-api/lab11/Dockerfile
+          - name: yojo-mission12-lab
+            context: mission-api/lab12
+            file: mission-api/lab12/Dockerfile
+          - name: yojo-mission13-lab
+            context: mission-api/lab13
+            file: mission-api/lab13/Dockerfile
+          - name: yojo-mission14-lab
+            context: mission-api/lab14
+            file: mission-api/lab14/Dockerfile
+          - name: yojo-mission15-lab
+            context: mission-api/lab15
+            file: mission-api/lab15/Dockerfile
+          - name: yojo-mission16-lab
+            context: mission-api/lab16
+            file: mission-api/lab16/Dockerfile
+          - name: yojo-mission17-lab
+            context: mission-api/lab17
+            file: mission-api/lab17/Dockerfile
+          - name: yojo-mission18-lab
+            context: mission-api/lab18
+            file: mission-api/lab18/Dockerfile
+          - name: yojo-mission19-lab
+            context: mission-api/lab19
+            file: mission-api/lab19/Dockerfile
+          - name: yojo-mission20-lab
+            context: mission-api/lab20
+            file: mission-api/lab20/Dockerfile
+          - name: yojo-mission21-lab
+            context: mission-api/lab21
+            file: mission-api/lab21/Dockerfile
+          - name: yojo-mission22-lab
+            context: mission-api/lab22
+            file: mission-api/lab22/Dockerfile
+          - name: yojo-mission23-lab
+            context: mission-api/lab23
+            file: mission-api/lab23/Dockerfile
+          - name: yojo-mission24-lab
+            context: mission-api/lab24
+            file: mission-api/lab24/Dockerfile
+          - name: yojo-mission25-lab
+            context: mission-api/lab25
+            file: mission-api/lab25/Dockerfile
+          - name: yojo-mission27-lab
+            context: mission-api/lab27
+            file: mission-api/lab27/Dockerfile
+          - name: yojo-mission34-lab
+            context: mission-api/lab34
+            file: mission-api/lab34/Dockerfile
+          - name: yojo-mission35-lab
+            context: mission-api/lab35
+            file: mission-api/lab35/Dockerfile
+          - name: yojo-mission36-lab
+            context: mission-api/lab36
+            file: mission-api/lab36/Dockerfile
+          - name: yojo-mission37-lab
+            context: mission-api/lab37
+            file: mission-api/lab37/Dockerfile
+          - name: yojo-mission38-lab
+            context: mission-api/lab38
+            file: mission-api/lab38/Dockerfile
+          - name: yojo-mission39-lab
+            context: mission-api/lab39
+            file: mission-api/lab39/Dockerfile
+          - name: yojo-mission40-lab
+            context: mission-api/lab40
+            file: mission-api/lab40/Dockerfile
+          - name: yojo-mission41-lab
+            context: mission-api/lab41
+            file: mission-api/lab41/Dockerfile
+          - name: yojo-mission42-lab
+            context: mission-api/lab42
+            file: mission-api/lab42/Dockerfile
+          - name: yojo-mission43-lab
+            context: mission-api/lab43
+            file: mission-api/lab43/Dockerfile
+          - name: yojo-mission44-lab
+            context: mission-api/lab44
+            file: mission-api/lab44/Dockerfile
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3

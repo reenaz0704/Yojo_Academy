@@ -5,7 +5,8 @@
 (function () {
   'use strict';
   // the lab order and the World Breach Map cities, as in the server seed (prisma/seed.ts SERVICE_MISSIONS, CITIES)
-  var ORDER = ['INT-01', 'REC-01', 'WEB-01', 'INFO-01', 'DOM-01', 'SUB-01', 'END-01', 'DIR-01', 'IMG-01'];
+  var ORDER = ['INT-01', 'REC-01', 'WEB-01', 'INFO-01', 'DOM-01', 'SUB-01', 'END-01', 'DIR-01', 'IMG-01',
+    'XSS-01', 'DXSS-01', 'SXSS-01', 'PATH-01', 'PATH-02', 'PATH-03', 'PATH-04', 'PATH-05', 'AC-01', 'AC-02', 'AC-03', 'AC-04', 'AC-05', 'BIZ-01', 'BIZ-02', 'BIZ-03', 'BIZ-05', 'AUTH-02', 'AUTH-03', 'AUTH-04', 'AUTH-05', 'BIZ-06', 'SQLI-01', 'SQLI-02', 'SQLI-03', 'SQLI-04', 'SQLI-05', 'SOC-01'];
   var CITIES = ['Tokyo', 'Paris', 'New York', 'London', 'Dubai', 'New Delhi', 'Singapore', 'Sydney', 'Rio de Janeiro', 'Cairo', 'Berlin', 'Toronto', 'Seoul', 'Mumbai', 'Cape Town'];
   var CRISIS = ['a city-wide blackout', 'a ransomware siege', 'a data breach', 'a hijacked transit network', 'a poisoned water grid', 'a stolen hospital database', 'a fake-news botnet', 'a frozen payment system', 'a hacked airport'];
 
