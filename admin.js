@@ -83,6 +83,7 @@
       ['labs', 'Labs', 'labs', 'M9 3h6M10 3v6L5 19a1.5 1.5 0 0 0 1.3 2h11.4a1.5 1.5 0 0 0 1.3-2l-5-10V3'],
       ['assessments', 'Assessments', 'assessments', 'M9 4h6v3H9zM6 6h12v15H6zM9 12l2 2 4-4'],
       ['blogs', 'Intel Review', 'blogs', 'M5 4h11l3 3v13H5zM8 9h8M8 13h8M8 17h5M15 4v4h4'],
+      ['adverts', 'Adverts', 'adverts', 'M4 5h16v14H4zM8 15l3-4 2 3 2-2 3 3M8 9h.01'],
       ['people', 'Students & Trainers', 'students', 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M3 20v-1a6 6 0 0 1 12 0v1M17 8v6M14 11h6'],
       ['colleges', 'Colleges', 'students', 'M3 10l9-5 9 5-9 5zM6 12v5c3 2 9 2 12 0v-5'],
     ] : []),
@@ -1216,6 +1217,71 @@
         });
       };
       H.bRep = async b => { const r = await ask('Resolve report', { label: 'What did you do?', ok: 'Resolve' }); if (!r) return; try { await api.post(`/admin/content-reports/${b.dataset.id}/resolve`, { reason: r }); toast('Report resolved.'); P.blogs(); } catch (e) { fail(e); } };
+    });
+
+    /* ---- Adverts (owner, 10 Dec): posters in the public site's side margins (they flip two at a time) and the pop-up
+       shown two seconds after the site opens. The server checks every field and the image again. ---- */
+    P.adverts = () => page([['Adverts']], async () => {
+      const r = await api.get('/admin/adverts'); const rows = r.items || [];
+      const PL = { both: 'Side and pop-up', side: 'Side margins only', popup: 'Pop-up only' };
+      const now = Date.now();
+      const state = a => !a.active ? chip('Off', '') : a.endsAt && Date.parse(a.endsAt) <= now ? chip('Ended', 'r') : a.startsAt && Date.parse(a.startsAt) > now ? chip('Scheduled', 'b') : chip('Live', 'g');
+      const firstPop = rows.find(a => a.active && (a.placement === 'popup' || a.placement === 'both') && (!a.startsAt || Date.parse(a.startsAt) <= now) && (!a.endsAt || Date.parse(a.endsAt) > now));
+      view.innerHTML = `<div class="card-h"><div><h1>Adverts</h1><p class="note">Posters on the public website. <b>Side margins</b>: one poster on each side of wide screens, flipping every 7 seconds to the next pair (so 4 adverts show as 2 pairs). <b>Pop-up</b>: shown once per visit, 2 seconds after the site opens; it uses the first live advert marked pop-up${firstPop ? ` (now: <b>${esc(firstPop.title)}</b>)` : ''}.</p></div><div class="r"><button class="btn btn-primary" data-act="adNew">Add advert</button></div></div>
+        <section class="card">${rows.length ? tbl(['Poster', 'Advert', 'Shows in', 'Order', 'Dates', 'Status', ''], rows.map(a => [
+          a.image ? `<img src="${esc(a.image)}" alt="" style="width:64px;height:auto;border-radius:6px;border:1px solid var(--line,#24324a)">` : '–',
+          `<b>${esc(a.title)}</b>${a.caption ? `<br><small class="note">${esc(a.caption)}</small>` : ''}${a.linkUrl ? `<br><small class="mono">${esc(a.linkLabel || 'Link')} → ${esc(a.linkUrl)}</small>` : ''}`,
+          esc(PL[a.placement] || a.placement), String(a.sortOrder),
+          `${a.startsAt ? 'From ' + fDT(a.startsAt) : 'From now'}<br>${a.endsAt ? 'Until ' + fDT(a.endsAt) : 'No end date'}`,
+          state(a),
+          `<button class="btn btn-xs" data-act="adEdit" data-id="${a.id}">Edit</button> <button class="btn btn-xs" data-act="adToggle" data-id="${a.id}">${a.active ? 'Switch off' : 'Switch on'}</button> <button class="btn btn-xs btn-danger" data-act="adDel" data-id="${a.id}">Delete</button>`
+        ])) : '<p class="note">No adverts yet. Add one with a poster image.</p>'}</section>
+        <section class="card"><h2>Poster guidelines</h2><ul class="note" style="line-height:1.7">
+          <li><b>Image:</b> PNG, JPG or WebP, up to 3 MB. Portrait posters work best (about 2:3, for example 1080 × 1620 px). The side slot is up to 300 px wide.</li>
+          <li><b>Title:</b> what the poster says, in a few words. It is read out to screen-reader users and shown under the pop-up.</li>
+          <li><b>Link:</b> where a click goes: a section of the site (<span class="mono">#training</span>, <span class="mono">#internships</span>, <span class="mono">#contact</span>), a page (<span class="mono">/login.html</span>) or an <span class="mono">https://</span> address. Leave empty for no link.</li>
+          <li><b>Order:</b> lower numbers show first. Adverts 1 and 2 are the first pair (left, right), 3 and 4 the second pair.</li>
+          <li><b>Dates:</b> optional. An advert shows only between its start and end date.</li>
+          <li>To hide an advert for a while, <b>switch it off</b> instead of deleting it.</li></ul></section>`;
+      const toLocal = v => { if (!v) return ''; const d = new Date(v); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
+      const form = (a = {}) => modal(a.id ? 'Edit advert' : 'Add advert', `<form class="form" id="adF">
+          <label>Poster image ${a.id ? '(leave empty to keep the current one)' : ''}<input type="file" name="image" accept="image/png,image/jpeg,image/webp" ${a.id ? '' : 'required'}></label>
+          ${a.image ? `<img src="${esc(a.image)}" alt="" style="max-width:140px;border-radius:8px">` : ''}
+          <label>Title<input name="title" maxlength="120" required value="${esc(a.title || '')}" placeholder="Cyber Security Program"></label>
+          <label>Short line (shown under the pop-up)<input name="caption" maxlength="240" value="${esc(a.caption || '')}" placeholder="Job-oriented training. Limited seats."></label>
+          <div class="grid g2"><label>Link<input name="linkUrl" maxlength="500" value="${esc(a.linkUrl || '')}" placeholder="#training or https://…"></label>
+          <label>Button text<input name="linkLabel" maxlength="40" value="${esc(a.linkLabel || '')}" placeholder="Enroll now"></label></div>
+          <div class="grid g2"><label>Shows in<select name="placement">${Object.entries(PL).map(([k, l]) => `<option value="${k}" ${(a.placement || 'both') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+          <label>Order<input name="sortOrder" type="number" min="-999" max="9999" value="${a.sortOrder ?? rows.length + 1}"></label></div>
+          <div class="grid g2"><label>Start (optional)<input name="startsAt" type="datetime-local" value="${toLocal(a.startsAt)}"></label>
+          <label>End (optional)<input name="endsAt" type="datetime-local" value="${toLocal(a.endsAt)}"></label></div>
+          <label class="chk"><input type="checkbox" name="activeBox" ${a.id ? (a.active ? 'checked' : '') : 'checked'}> Live (show on the website)</label>
+          <p class="err" id="adE"></p></form>`, { foot: `<button class="btn" data-x>Cancel</button><button class="btn btn-primary" form="adF" type="submit">${a.id ? 'Save' : 'Add advert'}</button>` });
+      const send = async (method, path, fd) => {
+        const res = await fetch(api.base + path, { method, body: fd, credentials: 'include', headers: { 'X-CSRF-Token': (api.csrf && api.csrf()) || (document.cookie.match(/(?:^|; )(?:__Host-)?yc=([^;]+)/) || [])[1] || '' } });
+        if (res.status === 204) return null;
+        const j = await res.json().catch(() => ({}));
+        if (!res.ok) throw Object.assign(new Error(j.message || 'Could not save the advert.'), j);
+        return j;
+      };
+      const open = a => {
+        const m = form(a), f = $('#adF', m);
+        f.addEventListener('submit', async e => {
+          e.preventDefault();
+          const fd = new FormData(f), img = fd.get('image');
+          if (img && !img.size) fd.delete('image');
+          if (img && img.size > 3 * 1024 * 1024) { $('#adE', m).textContent = 'The poster is larger than 3 MB. Save it as JPG or WebP to make it smaller.'; return; }
+          fd.set('active', fd.get('activeBox') ? 'true' : 'false'); fd.delete('activeBox');
+          ['startsAt', 'endsAt'].forEach(k => { const v = fd.get(k); fd.set(k, v ? new Date(v).toISOString() : ''); });
+          try { await send(a && a.id ? 'PATCH' : 'POST', '/admin/adverts' + (a && a.id ? '/' + a.id : ''), fd); m.close(); toast(a && a.id ? 'Advert saved.' : 'Advert added.'); P.adverts(); }
+          catch (x) { $('#adE', m).textContent = x.message || 'Could not save the advert.'; }
+        });
+      };
+      const byId = b => rows.find(x => x.id === b.dataset.id);
+      H.adNew = () => open();
+      H.adEdit = b => open(byId(b));
+      H.adToggle = async b => { const a = byId(b), fd = new FormData(); fd.set('active', a.active ? 'false' : 'true'); try { await send('PATCH', '/admin/adverts/' + a.id, fd); toast(a.active ? 'Advert switched off.' : 'Advert is live.'); P.adverts(); } catch (x) { fail(x); } };
+      H.adDel = async b => { const a = byId(b); if (!(await confirmBox('Delete advert', `Delete <b>${esc(a.title)}</b>? This cannot be undone. To hide it for a while, switch it off instead.`, 'Delete', true))) return; try { await send('DELETE', '/admin/adverts/' + a.id); toast('Advert deleted.'); P.adverts(); } catch (x) { fail(x); } };
     });
 
     /* ---- Certificates ---- */

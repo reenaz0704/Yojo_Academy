@@ -285,9 +285,8 @@ nav.main a .tag{font:700 .55rem var(--f-mono);color:#04121F;background:var(--amb
 }
 @media (min-width:901px) and (max-height:700px){.certtop{display:none}}
 /* Large monitors: use the extra width instead of a narrow column */
-/* Owner, 10 Dec: use the full screen width (small side margins) instead of a centred column */
-:root{--wrap:100%}
-.wrap{max-width:none!important;padding-inline:clamp(16px,3.2vw,64px)!important}
+/* Owner, 10 Dec (later): page content back in the centred column; the certificate strip under the header runs edge to edge */
+.certtop.wrap{max-width:none;padding-inline:0}
 /* compact certification strip at the top of Home (owner, 9 Dec): a smaller copy of the footer strip, filled by script */
 .certtop{padding-block:.55rem .2rem}.certtop .certrun{mask-image:none;-webkit-mask-image:none}.certtop:empty{display:none}
 .certtop .certrun .cert{width:118px;padding:.4rem .45rem;gap:.2rem;border-radius:10px}
@@ -2115,7 +2114,7 @@ window.YojoSiteContent={
 show((location.hash||'#home').slice(1),true);
 })();
 </script>
-<script src="yojo-api.js"></script><script src="site-live.js?v=20261209b"></script><script src="tools-info.js"></script><script src="programs.js"></script>
+<script src="yojo-api.js"></script><script src="site-live.js?v=20261209b"></script><script src="site-adverts.js?v=20261210a"></script><script src="tools-info.js"></script><script src="programs.js"></script>
 <script src="insight-core.js"></script><script src="insight-sdk.js"></script>
 <script>/* top certification strip: reuse the footer strip's markup (images inline, so no second copy in the HTML) */
 (function(){var t=document.getElementById('certTop'),src=document.querySelectorAll('.certrun');if(!t||!src.length)return;var c=src[src.length-1].cloneNode(true);c.setAttribute('aria-hidden','true');t.appendChild(c);})();</script>

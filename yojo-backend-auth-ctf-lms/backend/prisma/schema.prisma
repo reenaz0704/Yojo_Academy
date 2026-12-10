@@ -819,6 +819,40 @@ model PublicContent {
   @@map("public_content")
 }
 
+enum AdvertPlacement {
+  side
+  popup
+  both
+}
+
+/// Website adverts (owner, 10 Dec): posters in the side margins of the public site (they flip, two at a time) and
+/// the pop-up shown two seconds after the site opens. Managed in Admin → Adverts. The poster is either a file shipped
+/// with the site (imagePath) or an image an admin uploaded (stored here, served by GET /public/adverts/:id/image).
+model Advert {
+  id          String          @id @default(uuid()) @db.Uuid
+  title       String
+  /// Short line under the title in the pop-up (plain text).
+  caption     String          @default("")
+  /// Where a click goes: a page of this site (#training, /login.html) or an https:// address. Empty = no link.
+  linkUrl     String          @default("") @map("link_url")
+  linkLabel   String          @default("") @map("link_label")
+  placement   AdvertPlacement @default(both)
+  active      Boolean         @default(true)
+  sortOrder   Int             @default(0) @map("sort_order")
+  startsAt    DateTime?       @map("starts_at") @db.Timestamptz(6)
+  endsAt      DateTime?       @map("ends_at") @db.Timestamptz(6)
+  imagePath   String?         @map("image_path")
+  imageData   Bytes?          @map("image_data")
+  imageMime   String?         @map("image_mime")
+  createdById String?         @map("created_by") @db.Uuid
+  updatedById String?         @map("updated_by") @db.Uuid
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([active, sortOrder])
+  @@map("adverts")
+}
+
 // ── Student Academy: XP, streaks, daily patches, weekly ops, achievements, league (docs/ACADEMY-INVENTORY.md) ──
 
 enum XpKind {

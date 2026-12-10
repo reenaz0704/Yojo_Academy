@@ -12,6 +12,13 @@ import { hashAnswer, newSalt, saltedHash } from '../src/academy/lab-answers';
 import { LAB_CONTENT } from './lab-content';
 import COURSE_CATALOG from './course-catalog.json';
 
+const LAUNCH_ADVERTS: Prisma.AdvertCreateInput[] = [
+  { title: 'Cyber Security Program', caption: 'Job-oriented training with EMI options. Limited seats.', linkUrl: '#training', linkLabel: 'Enroll now', placement: 'both', imagePath: 'assets/adverts/cyber-security-program.webp' },
+  { title: 'Cyber Security Internship Programs', caption: 'For students and graduates. Job-oriented programs also available.', linkUrl: '#internships', linkLabel: 'Explore internships', placement: 'both', imagePath: 'assets/adverts/internship-programs.webp' },
+  { title: "We're hiring: Cyber Security Trainers", caption: 'SOC Analyst Trainer and VAPT Trainer. Send your CV to info@yojosolutions.com.', linkUrl: '#contact', linkLabel: 'Apply now', placement: 'side', imagePath: 'assets/adverts/hiring-trainers.webp' },
+  { title: "We're hiring: Business Development Executive (Intern)", caption: 'Freshers, any graduate. Send your resume to info@yojosolutions.com.', linkUrl: '#contact', linkLabel: 'Apply now', placement: 'side', imagePath: 'assets/adverts/hiring-bde-intern.webp' },
+];
+
 export async function seed(
   prisma: PrismaClient,
 ): Promise<{ permissions: number; removed: number; settingsCreated: number; eventsCreated: number }> {
@@ -46,6 +53,12 @@ export async function seed(
       data: { ...(c as unknown as Prisma.CourseCreateInput), access: 'paid', status: 'published', publishedAt: new Date() },
     });
   }
+
+  // Website adverts (owner, 10 Dec): the four launch posters (files in the site's assets/adverts). Only when there are
+  // no adverts at all, so admin edits are never overwritten; to hide one, switch it off in Admin -> Adverts.
+  if ((await prisma.advert.count()) === 0)
+    for (const [i, a] of LAUNCH_ADVERTS.entries())
+      await prisma.advert.create({ data: { ...a, sortOrder: i + 1, active: true } });
 
   let eventsCreated = 0;
   for (const e of LISTED_EVENTS) {
