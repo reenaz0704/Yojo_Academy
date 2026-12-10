@@ -285,7 +285,9 @@ nav.main a .tag{font:700 .55rem var(--f-mono);color:#04121F;background:var(--amb
 }
 @media (min-width:901px) and (max-height:700px){.certtop{display:none}}
 /* Large monitors: use the extra width instead of a narrow column */
-@media (min-width:1800px){:root{--wrap:1480px}}
+/* Owner, 10 Dec: use the full screen width (small side margins) instead of a centred column */
+:root{--wrap:100%}
+.wrap{max-width:none!important;padding-inline:clamp(16px,3.2vw,64px)!important}
 /* compact certification strip at the top of Home (owner, 9 Dec): a smaller copy of the footer strip, filled by script */
 .certtop{padding-block:.55rem .2rem}.certtop .certrun{mask-image:none;-webkit-mask-image:none}.certtop:empty{display:none}
 .certtop .certrun .cert{width:118px;padding:.4rem .45rem;gap:.2rem;border-radius:10px}
