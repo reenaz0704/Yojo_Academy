@@ -13,9 +13,19 @@ describe('city campaign replay', () => {
   });
 
   it('a lab adds 40%, a patch 10%, a challenge 25%, a lesson 2%; nothing carries to the next city', () => {
-    const r = replayCampaign([ev('lab', 'INT-01', 1), ev('patch', 'd1', 2), ev('challenge', 'a1', 3), ev('lesson', 'l1', 4)]);
+    const r = replayCampaign([
+      ev('lab', 'INT-01', 1),
+      ev('patch', 'd1', 2),
+      ev('challenge', 'a1', 3),
+      ev('lesson', 'l1', 4),
+    ]);
     expect(r.cities[0].pct).toBe(77);
-    const full = replayCampaign([ev('lab', 'INT-01', 1), ev('patch', 'd1', 2), ev('challenge', 'a1', 3), ev('lab', 'REC-01', 4)]);
+    const full = replayCampaign([
+      ev('lab', 'INT-01', 1),
+      ev('patch', 'd1', 2),
+      ev('challenge', 'a1', 3),
+      ev('lab', 'REC-01', 4),
+    ]);
     expect(full.cities[0]).toMatchObject({ pct: 100, saved: true });
     expect(full.cities[1]).toMatchObject({ key: 'mumbai', pct: 0, open: true, current: true });
     expect(full.bonusBy).toEqual({ delhi: 15 }); // 75 + 40 = 115: the extra 15 is bonus XP, Mumbai starts at 0
@@ -30,7 +40,9 @@ describe('city campaign replay', () => {
   });
 
   it('six labs: New Delhi and Mumbai saved with 20 bonus each, Tokyo open at 0%', () => {
-    const r = replayCampaign(['INT-01', 'REC-01', 'WEB-01', 'INFO-01', 'DOM-01', 'SUB-01'].map((c, i) => ev('lab', c, i)));
+    const r = replayCampaign(
+      ['INT-01', 'REC-01', 'WEB-01', 'INFO-01', 'DOM-01', 'SUB-01'].map((c, i) => ev('lab', c, i)),
+    );
     expect(r.saved).toBe(2);
     expect(r.current).toBe('tokyo');
     expect(r.bonusBy).toEqual({ delhi: 20, mumbai: 20 });

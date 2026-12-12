@@ -99,7 +99,10 @@ const KIND_ORDER: CampaignKind[] = ['lab', 'course', 'challenge', 'patch', 'less
 /** Replays events (oldest first; ties in a fixed kind order) into city bars and per-city bonus points. */
 export function replayCampaign(events: CampaignEvent[]) {
   const sorted = [...events].sort(
-    (a, b) => a.at.getTime() - b.at.getTime() || KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || a.id.localeCompare(b.id),
+    (a, b) =>
+      a.at.getTime() - b.at.getTime() ||
+      KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) ||
+      a.id.localeCompare(b.id),
   );
   const pts = CAMPAIGN_CITIES.map(() => 0);
   const bonusBy: Partial<Record<CampaignCity, number>> = {};

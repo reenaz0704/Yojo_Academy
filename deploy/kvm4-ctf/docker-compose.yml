@@ -1,5 +1,5 @@
-# Crypto AI Wars CTF on KVM 2 (200.97.177.82): https://ctf.yojoacademy.com
-# Runs beside the main site and uses its Traefik (network yojo_edge, cert resolver "le"); no ports of its own.
+# Crypto AI Wars CTF on KVM 4 (200.97.177.85): https://ctf.yojoacademy.com
+# Runs beside the lab service and uses its Traefik (network yojo_labs_edge, cert resolver "le"); no ports of its own.
 # Needs, next to this file:
 #   .env          copy .env.example and fill it (never commit it)
 #   challenges/   the private challenge folder (plain-text flags): copied onto the server by hand, never through git
@@ -62,7 +62,7 @@ services:
     security_opt: ["no-new-privileges:true"]
     labels:
       - traefik.enable=true
-      - traefik.docker.network=yojo_edge
+      - traefik.docker.network=yojo_labs_edge
       - traefik.http.routers.ctf-api.rule=Host(`ctf.yojoacademy.com`) && (PathPrefix(`/api`) || Path(`/healthz`))
       - traefik.http.routers.ctf-api.entrypoints=websecure
       - traefik.http.routers.ctf-api.tls.certresolver=le
@@ -80,7 +80,7 @@ services:
     security_opt: ["no-new-privileges:true"]
     labels:
       - traefik.enable=true
-      - traefik.docker.network=yojo_edge
+      - traefik.docker.network=yojo_labs_edge
       - traefik.http.routers.ctf-web.rule=Host(`ctf.yojoacademy.com`)
       - traefik.http.routers.ctf-web.entrypoints=websecure
       - traefik.http.routers.ctf-web.tls.certresolver=le
@@ -90,7 +90,7 @@ services:
 networks:
   edge:
     external: true
-    name: yojo_edge
+    name: yojo_labs_edge
   internal:
     internal: true
 
