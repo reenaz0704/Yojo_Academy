@@ -1,0 +1,21 @@
+# Reference static config if you run a standalone Traefik on the VPS instead of
+# the optional one in compose.yaml. The app's routing lives in Docker labels on
+# the frontend/backend services, so Traefik only needs the Docker provider,
+# entrypoints, and an ACME resolver named "letsencrypt".
+entryPoints:
+  web:
+    address: ":80"
+    http:
+      redirections:
+        entryPoint: { to: websecure, scheme: https }
+  websecure:
+    address: ":443"
+providers:
+  docker:
+    exposedByDefault: false
+certificatesResolvers:
+  letsencrypt:
+    acme:
+      email: ops@example.com
+      storage: /letsencrypt/acme.json
+      tlsChallenge: {}

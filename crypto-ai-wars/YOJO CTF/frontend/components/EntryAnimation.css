@@ -1,0 +1,144 @@
+/* ==========================================================================
+   Digital Alliance — cinematic entry animation (clean, handcrafted reveal)
+   No background grid, scanning lines, connecting lines, binary or heavy glow.
+   Pure CSS keyframes, GPU-friendly (transform + opacity). Total ≤ 5s.
+   ========================================================================== */
+.intro {
+  position: fixed; inset: 0; z-index: 9999;
+  background: #0B111C;               /* clean, solid dark — no decorative layers */
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  overflow: hidden; opacity: 1; transition: opacity .5s ease;
+  --blue: #1475F0; --blue-hi: #64AAFF; --t2: #94A3B8;
+}
+.intro-leave { opacity: 0; pointer-events: none; }
+
+/* A single, soft radial wash gives depth without a grid or particles. */
+.intro::before {
+  content: ""; position: absolute; inset: 0;
+  background: radial-gradient(760px 520px at 50% 42%, rgba(20,117,240,.10), transparent 70%);
+  opacity: 0; animation: introWash .8s ease both;
+}
+@keyframes introWash { to { opacity: 1; } }
+
+.intro-init {
+  position: absolute; top: 12%; left: 50%; transform: translateX(-50%);
+  font-family: var(--font-mono); font-size: 11px; letter-spacing: .34em;
+  color: var(--t2); opacity: 0; animation: introInit 1.3s ease both;
+}
+@keyframes introInit { 0% { opacity: 0; } 25% { opacity: .9; } 80% { opacity: .9; } 100% { opacity: 0; } }
+
+.intro-stage { position: relative; z-index: 1; text-align: center; padding: 20px; width: min(960px, 92vw); }
+
+/* --- continuous ripple: circles expand outward from centre and fade, infinite --- */
+.intro-ripple { position: absolute; left: 50%; top: 50%; z-index: 0; pointer-events: none; }
+.intro-ripple span {
+  position: absolute; left: 0; top: 0; width: 160px; height: 160px; margin: -80px 0 0 -80px;
+  border-radius: 50%; border: 1.5px solid rgba(100,170,255,.45); opacity: 0;
+  animation: introRipple 4s cubic-bezier(.2,.6,.3,1) infinite; will-change: transform, opacity;
+}
+.intro-ripple span:nth-child(2) { animation-delay: 1.33s; }
+.intro-ripple span:nth-child(3) { animation-delay: 2.66s; }
+@keyframes introRipple {
+  0%   { transform: scale(.25); opacity: 0; }
+  12%  { opacity: .6; }
+  100% { transform: scale(6.5); opacity: 0; }
+}
+
+/* --- energy orbital rings: thin, counter-rotating, behind the logos --- */
+.intro-rings { position: absolute; left: 50%; top: 50%; z-index: 0; pointer-events: none; }
+.intro-rings span { position: absolute; left: 0; top: 0; border-radius: 50%; border: 1px solid rgba(100,170,255,.10); will-change: transform; }
+.intro-rings .r1 { width: 380px; height: 380px; margin: -190px 0 0 -190px; border-top-color: rgba(100,170,255,.55); border-right-color: rgba(100,170,255,.22); animation: introSpin 15s linear infinite; }
+.intro-rings .r2 { width: 560px; height: 560px; margin: -280px 0 0 -280px; border-left-color: rgba(20,117,240,.5); border-bottom-color: rgba(20,117,240,.2); animation: introSpin 24s linear infinite reverse; }
+@keyframes introSpin { to { transform: rotate(360deg); } }
+
+/* --- particle fusion: dots converge from outer points toward centre, then fade --- */
+.intro-particles { position: absolute; left: 50%; top: 50%; z-index: 0; pointer-events: none; }
+.intro-particles span {
+  position: absolute; left: 0; top: 0; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%;
+  background: var(--blue-hi); box-shadow: 0 0 6px rgba(100,170,255,.7);
+  opacity: 0; animation: introConverge var(--du, 3s) ease-in var(--pd, 0s) infinite; will-change: transform, opacity;
+}
+@keyframes introConverge {
+  0%   { transform: translate(var(--x), var(--y)) scale(1);   opacity: 0; }
+  18%  { opacity: .85; }
+  85%  { opacity: .2; }
+  100% { transform: translate(0, 0) scale(.2);                opacity: 0; }
+}
+
+/* --- logos --- */
+.intro-logos { display: flex; align-items: center; justify-content: center; gap: clamp(20px, 6vw, 60px); margin-bottom: 30px; }
+.intro-org { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.intro-logo { width: clamp(104px, 24vw, 150px); aspect-ratio: 1; height: auto; object-fit: contain; }  /* equal square footprint for both logos; no glow filter */
+.intro-org-name { font-family: var(--font-mono); font-size: 12px; letter-spacing: .14em; color: #DCE6F5;
+  opacity: 0; animation: introRise .6s ease 1.0s both; }
+.intro-left  { opacity: 0; animation: introFromLeft  .8s cubic-bezier(.2,.8,.2,1) .4s both; }
+.intro-right { opacity: 0; animation: introFromRight .8s cubic-bezier(.2,.8,.2,1) .5s both; }
+
+/* × collaboration mark — crisp, subtle, not a neon flare */
+.intro-x {
+  align-self: center; font-family: var(--font-accent); font-size: clamp(30px, 6vw, 46px);
+  font-weight: 800; color: var(--blue-hi); margin-top: 28px;
+  opacity: 0; animation: introX .5s cubic-bezier(.2,.9,.3,1.2) 1.25s both;
+}
+.intro-collab {
+  font-family: var(--font-accent); font-weight: 800; text-transform: uppercase;
+  font-size: clamp(14px, 2.8vw, 20px); letter-spacing: .18em;
+  color: #FFFFFF; margin: 0 0 30px; opacity: 0; animation: introRise .6s ease 1.5s both;
+}
+.intro-collab .x { color: var(--blue-hi); margin: 0 .15em; }
+
+@keyframes introFromLeft  { from { opacity: 0; transform: translateX(-70px) scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes introFromRight { from { opacity: 0; transform: translateX(70px)  scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes introX         { from { opacity: 0; transform: scale(.4) rotate(-12deg); } to { opacity: 1; transform: none; } }
+
+/* --- title: letter-by-letter decode --- */
+.intro-title {
+  font-family: var(--font-accent); font-weight: 800; letter-spacing: .02em;
+  font-size: clamp(32px, 8vw, 72px); color: #FFFFFF; margin: 0; line-height: 1.05;
+}
+.intro-title .intro-word { display: inline-block; white-space: nowrap; }  /* never split a word across lines */
+.intro-title .intro-letter { display: inline-block; opacity: 0; animation: introLetter .42s cubic-bezier(.2,.8,.2,1) both; }
+.intro-title .ai { color: var(--blue); }
+@keyframes introLetter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+.intro-sub { font-family: var(--font-body); color: #CBD7E8; margin: 16px 0 2px; font-size: clamp(13px,2.4vw,17px);
+  opacity: 0; animation: introRise .6s ease 2.9s both; }
+.intro-tag { font-family: var(--font-mono); color: var(--blue-hi); letter-spacing: .16em; font-size: clamp(10px,1.8vw,12px);
+  opacity: 0; animation: introRise .6s ease 3.2s both; }
+@keyframes introRise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+/* --- decorative progress bar (NOT real load progress) --- */
+.intro-progress {
+  position: absolute; bottom: 64px; left: 50%; transform: translateX(-50%);
+  width: min(300px, 60vw); height: 2px; background: rgba(148,163,184,.2); border-radius: 2px; overflow: hidden;
+  opacity: 0; animation: introRise .5s ease 3.4s both;
+}
+.intro-progress span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--blue), var(--blue-hi));
+  animation: introBar 1.1s ease 3.4s both; }
+@keyframes introBar { to { width: 100%; } }
+
+/* --- skip --- */
+.intro-skip {
+  position: absolute; bottom: 24px; right: 24px; font-family: var(--font-mono); font-size: 13px;
+  color: #CFE0F5; background: rgba(255,255,255,.05); border: 1px solid rgba(100,170,255,.35);
+  padding: 8px 14px; border-radius: 5px; cursor: pointer;
+  opacity: 0; animation: introRise .5s ease .5s both; transition: background .15s ease;
+}
+.intro-skip:hover { background: rgba(100,170,255,.16); }
+.intro-skip:focus-visible { outline: 3px solid var(--blue-hi); outline-offset: 2px; }
+
+@media (max-width: 520px) {
+  .intro-logos { gap: 16px; }
+  .intro-x { margin-top: 20px; }
+}
+
+/* Reduced motion: no movement — show the final composition immediately. */
+@media (prefers-reduced-motion: reduce) {
+  .intro::before, .intro-init, .intro-left, .intro-right, .intro-org-name, .intro-x, .intro-collab,
+  .intro-title .intro-letter, .intro-sub, .intro-tag, .intro-progress, .intro-progress span, .intro-skip {
+    animation: none !important; opacity: 1 !important; transform: none !important; width: auto;
+  }
+  .intro-progress span { width: 100%; }
+  .intro-ripple, .intro-rings, .intro-particles { display: none !important; }  /* no looping motion under reduced-motion */
+  .intro { transition: none; }
+}

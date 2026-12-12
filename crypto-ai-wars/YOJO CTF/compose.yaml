@@ -1,0 +1,150 @@
+# Crypto AI Wars — production-ready Docker Compose stack.
+#
+# Public traffic: Participants -> HTTPS -> Traefik -> (frontend | backend) .
+# Postgres is NEVER published; it lives on the private `caw-internal` network.
+# Project name is set via `name:` so container/volume/network names are unique
+# and do not collide with other apps on a shared VPS.
+name: crypto-ai-wars
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: caw-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - caw-pgdata:/var/lib/postgresql/data
+    networks:
+      - caw-internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: ./backend
+    container_name: caw-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ENVIRONMENT: production
+      DEBUG: "false"
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      SESSION_SECRET: ${SESSION_SECRET}
+      FLAG_SECRET: ${FLAG_SECRET}
+      CSRF_SECRET: ${CSRF_SECRET}
+      PUBLIC_ORIGIN: https://${DOMAIN}
+      EVENT_TIMEZONE: ${EVENT_TIMEZONE:-Asia/Kolkata}
+      CHALLENGES_DIR: /challenges
+      EVIDENCE_DIR: /data/evidence
+      SEED_ON_START: ${SEED_ON_START:-true}
+      COOKIE_SECURE: "true"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8000/readyz || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+    volumes:
+      - ./challenges:/challenges:ro          # private authoring tree (flags live here, never served)
+      - caw-evidence:/data/evidence          # public evidence copied here at seed time
+    networks:
+      - caw-internal
+      - caw-public
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=crypto-ai-wars_caw-public"
+      - "traefik.http.routers.caw-api.rule=Host(`${DOMAIN}`) && PathPrefix(`/api`, `/healthz`, `/readyz`)"
+      - "traefik.http.routers.caw-api.entrypoints=websecure"
+      - "traefik.http.routers.caw-api.tls.certresolver=letsencrypt"
+      - "traefik.http.services.caw-api.loadbalancer.server.port=8000"
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_BASE: ""   # same-origin: /api is routed to the backend
+        BACKEND_ORIGIN: http://backend:8000   # build-time proxy target (see Dockerfile)
+    container_name: caw-frontend
+    restart: unless-stopped
+    environment:
+      # Server-side fallback proxy for /api when requests reach Next directly
+      # (any run without Traefik, SSR, health checks). With Traefik, /api is
+      # routed to the backend before it ever reaches Next, so this is unused
+      # there but harmless. Must point at the backend service on the network.
+      BACKEND_ORIGIN: http://backend:8000
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - caw-public
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=crypto-ai-wars_caw-public"
+      - "traefik.http.routers.caw-web.rule=Host(`${DOMAIN}`)"
+      - "traefik.http.routers.caw-web.entrypoints=websecure"
+      - "traefik.http.routers.caw-web.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.caw-web.priority=1"
+      - "traefik.http.services.caw-web.loadbalancer.server.port=3000"
+
+  # Traefik is OPTIONAL here. On a VPS that already runs Traefik, delete this
+  # service and attach the existing proxy to the `caw-public` network instead
+  # (see docs/DEPLOYMENT.md). Keep only ONE Traefik on the host.
+  traefik:
+    image: traefik:v3.6
+    container_name: caw-traefik
+    restart: unless-stopped
+    profiles: ["with-traefik"]
+    command:
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--entrypoints.web.address=:80"
+      - "--entrypoints.websecure.address=:443"
+      - "--entrypoints.web.http.redirections.entrypoint.to=websecure"
+      - "--entrypoints.web.http.redirections.entrypoint.scheme=https"
+      - "--certificatesresolvers.letsencrypt.acme.email=${ACME_EMAIL}"
+      - "--certificatesresolvers.letsencrypt.acme.storage=/letsencrypt/acme.json"
+      - "--certificatesresolvers.letsencrypt.acme.tlschallenge=true"
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - caw-letsencrypt:/letsencrypt
+    networks:
+      - caw-public
+
+  # Optional nightly backup sidecar (profile: with-backup).
+  backup:
+    image: postgres:16-alpine
+    container_name: caw-backup
+    restart: unless-stopped
+    profiles: ["with-backup"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ./deploy/backup.sh:/backup.sh:ro
+      - caw-backups:/backups
+    networks:
+      - caw-internal
+    entrypoint: ["sh", "-c", "while true; do sh /backup.sh; sleep ${BACKUP_INTERVAL_SECONDS:-86400}; done"]
+
+networks:
+  caw-internal:
+    internal: true          # no egress; Postgres is unreachable from outside
+  caw-public:
+
+volumes:
+  caw-pgdata:
+  caw-evidence:
+  caw-letsencrypt:
+  caw-backups:

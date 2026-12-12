@@ -1,0 +1,81 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { Trophy, Snowflake } from "lucide-react";
+import Nav from "@/components/Nav";
+import Footer from "@/components/Footer";
+import { api } from "@/lib/api";
+
+type Entry = { rank: number; name: string; total: number; solved: number; threat_solves: number; crypto_solves: number; first_bloods: number; competitor_key: string; };
+type Board = { frozen: boolean; phase: string; podium: Entry[]; entries: Entry[] };
+
+export default function Scoreboard() {
+  const [b, setB] = useState<Board | null>(null);
+  const [q, setQ] = useState("");
+  const [live, setLive] = useState(false);
+  const es = useRef<EventSource | null>(null);
+
+  async function load() { try { setB(await api.get<Board>("/scoreboard")); } catch {} }
+
+  useEffect(() => {
+    load();
+    const base = process.env.NEXT_PUBLIC_API_BASE ?? "";
+    const src = new EventSource(`${base}/api/events`);
+    src.addEventListener("open", () => setLive(true));
+    src.addEventListener("error", () => setLive(false));
+    const refresh = () => load();
+    src.addEventListener("scoreboard_dirty", refresh);
+    src.addEventListener("solve", refresh);
+    es.current = src;
+    const poll = setInterval(load, 30000); // safety net if SSE drops
+    return () => { src.close(); clearInterval(poll); };
+  }, []);
+
+  const rows = (b?.entries ?? []).filter((e) => e.name.toLowerCase().includes(q.toLowerCase()));
+
+  return (
+    <>
+      <Nav />
+      <main className="container" style={{ paddingTop: 28, paddingBottom: 40 }}>
+        <div className="row-wrap">
+          <h2 style={{ margin: 0 }}><Trophy size={22} color="var(--gold)" style={{ verticalAlign: "-4px" }} /> Scoreboard</h2>
+          {b?.frozen && <span className="tag" style={{ color: "var(--accent)", borderColor: "var(--accent)" }}><Snowflake size={13} /> Frozen</span>}
+          <span className="tag">{live ? "● Live" : "○ Reconnecting"}</span>
+          <div className="spacer" />
+          <input className="input" style={{ maxWidth: 240 }} placeholder="Search competitor…" value={q} onChange={(e) => setQ(e.target.value)} />
+        </div>
+
+        {b && b.podium.length > 0 && (
+          <div className="grid grid-3" style={{ marginTop: 18 }}>
+            {b.podium.map((p, i) => (
+              <div key={p.competitor_key} className="card" style={{ borderColor: ["var(--gold)", "var(--silver)", "var(--bronze)"][i] }}>
+                <div className={`rank rank-${i + 1}`} style={{ fontSize: 22 }}>#{p.rank}</div>
+                <strong>{p.name}</strong>
+                <div className="mono" style={{ fontSize: 24, fontWeight: 700 }}>{p.total}</div>
+                <div className="hint">{p.solved} solved · {p.first_bloods} first blood</div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div className="card" style={{ marginTop: 18, padding: 0, overflow: "hidden" }}>
+          <table className="board">
+            <thead><tr><th>#</th><th>Competitor</th><th>Points</th><th>Solved</th><th>Threat</th><th>Crypto</th><th>First blood</th></tr></thead>
+            <tbody>
+              {!b && Array.from({ length: 6 }).map((_, i) => <tr key={i}><td colSpan={7}><div className="skeleton" /></td></tr>)}
+              {b && rows.length === 0 && <tr><td colSpan={7}><div className="empty">No competitors on the board yet.</div></td></tr>}
+              {rows.map((e) => (
+                <tr key={e.competitor_key}>
+                  <td className={`rank rank-${e.rank}`}>{e.rank}</td>
+                  <td>{e.name}</td>
+                  <td className="mono" style={{ fontWeight: 700 }}>{e.total}</td>
+                  <td>{e.solved}</td><td>{e.threat_solves}</td><td>{e.crypto_solves}</td><td>{e.first_bloods}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </main>
+      <Footer />
+    </>
+  );
+}

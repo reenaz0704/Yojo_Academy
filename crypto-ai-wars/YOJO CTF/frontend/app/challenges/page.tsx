@@ -1,0 +1,108 @@
+"use client";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { CheckCircle2, Radar, Lock, Droplet } from "lucide-react";
+import Nav from "@/components/Nav";
+import Footer from "@/components/Footer";
+import { api, ApiError } from "@/lib/api";
+
+type Ch = { code: string; name: string; category: string; category_name: string; difficulty: string; points: number; short_description: string; solve_count: number; solved: boolean; first_blood: boolean; };
+
+const DIFF_ORDER: Record<string, number> = { easy: 0, medium: 1, hard: 2, extreme: 3 };
+
+// Clean a card preview: drop markdown markers and collapse whitespace. The
+// server sends a hard 180-char cut, so CSS line-clamp adds the ellipsis.
+function preview(s: string): string {
+  return (s || "")
+    .replace(/\*\*(.*?)\*\*/g, "$1")
+    .replace(/[*_`#>]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function ArenaInner() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const [list, setList] = useState<Ch[] | null>(null);
+  const [cat, setCat] = useState(params.get("cat") ?? "all");
+  const [diff, setDiff] = useState("all");
+  const [status, setStatus] = useState("all");
+  const [sort, setSort] = useState("points");
+  const [q, setQ] = useState("");
+
+  useEffect(() => {
+    api.get<{ challenges: Ch[] }>("/challenges").then((d) => setList(d.challenges)).catch((e) => {
+      if (e instanceof ApiError && e.status === 401) router.push("/login");
+    });
+  }, []);
+
+  const shown = useMemo(() => {
+    let xs = (list ?? []).filter((c) =>
+      (cat === "all" || c.category === cat) &&
+      (diff === "all" || c.difficulty === diff) &&
+      (status === "all" || (status === "solved" ? c.solved : !c.solved)) &&
+      (c.name.toLowerCase().includes(q.toLowerCase()) || c.code.toLowerCase().includes(q.toLowerCase())));
+    xs = [...xs].sort((a, b) =>
+      sort === "points" ? a.points - b.points :
+      sort === "solves" ? b.solve_count - a.solve_count :
+      DIFF_ORDER[a.difficulty] - DIFF_ORDER[b.difficulty]);
+    return xs;
+  }, [list, cat, diff, status, sort, q]);
+
+  return (
+    <>
+      <Nav />
+      <main className="container" style={{ paddingTop: 28, paddingBottom: 40 }}>
+        <h2>Challenge Arena</h2>
+        <div className="row-wrap" style={{ marginBottom: 18 }}>
+          <input className="input" style={{ maxWidth: 220 }} placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <select className="input" style={{ maxWidth: 170 }} value={cat} onChange={(e) => setCat(e.target.value)}>
+            <option value="all">All categories</option><option value="threat-hunting">Threat Hunting</option><option value="cryptography">Cryptography</option>
+          </select>
+          <select className="input" style={{ maxWidth: 150 }} value={diff} onChange={(e) => setDiff(e.target.value)}>
+            <option value="all">All difficulty</option><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option><option value="extreme">Extreme</option>
+          </select>
+          <select className="input" style={{ maxWidth: 150 }} value={status} onChange={(e) => setStatus(e.target.value)}>
+            <option value="all">All</option><option value="unsolved">Unsolved</option><option value="solved">Solved</option>
+          </select>
+          <select className="input" style={{ maxWidth: 170 }} value={sort} onChange={(e) => setSort(e.target.value)}>
+            <option value="points">Sort: Points</option><option value="difficulty">Sort: Difficulty</option><option value="solves">Sort: Solve count</option>
+          </select>
+        </div>
+
+        <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fill,minmax(300px,1fr))" }}>
+          {!list && Array.from({ length: 6 }).map((_, i) => <div key={i} className="card"><div className="skeleton" style={{ height: 80 }} /></div>)}
+          {list && shown.length === 0 && <div className="empty">No challenges match your filters.</div>}
+          {shown.map((c, i) => (
+            <Link key={c.code} href={`/challenges/${c.code}`} className="card card-hover reveal" style={{ color: "inherit", textDecoration: "none", ["--i" as any]: Math.min(i, 8) }}>
+              <div className="row-wrap" style={{ gap: 8 }}>
+                <span className="tag cat">{c.category === "threat-hunting" ? <Radar size={13} /> : <Lock size={13} />}{c.code}</span>
+                <span className={`tag ${c.difficulty}`}>{c.difficulty}</span>
+                <div className="spacer" />
+                <span className="mono" style={{ fontWeight: 700 }}>{c.points}</span>
+              </div>
+              <h3 style={{ margin: "10px 0 4px" }}>{c.name}</h3>
+              <p className="hint card-excerpt">{preview(c.short_description)}</p>
+              <div className="row-wrap" style={{ gap: 8, marginTop: 6 }}>
+                {c.solved && <span className="tag solved"><CheckCircle2 size={13} /> Solved</span>}
+                {c.first_blood && <span className="tag" style={{ color: "var(--error)", borderColor: "var(--error)" }}><Droplet size={13} /> 1st blood taken</span>}
+                <div className="spacer" />
+                <span className="hint">{c.solve_count} solves</span>
+              </div>
+            </Link>
+          ))}
+        </div>
+      </main>
+      <Footer />
+    </>
+  );
+}
+
+export default function Arena() {
+  return (
+    <Suspense fallback={<><Nav /><main className="container" style={{ paddingTop: 28 }}><div className="skeleton" style={{ height: 200 }} /></main><Footer /></>}>
+      <ArenaInner />
+    </Suspense>
+  );
+}

@@ -1,0 +1,99 @@
+# Crypto AI Wars CTF on KVM 2 (200.97.177.82): https://ctf.yojoacademy.com
+# Runs beside the main site and uses its Traefik (network yojo_edge, cert resolver "le"); no ports of its own.
+# Needs, next to this file:
+#   .env          copy .env.example and fill it (never commit it)
+#   challenges/   the private challenge folder (plain-text flags): copied onto the server by hand, never through git
+# Start:  docker compose pull && docker compose up -d
+# Admin:  docker compose exec backend python -m scripts.init_admin --email <you> --name "Organizer"
+name: yojo-ctf
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: caw
+      POSTGRES_PASSWORD: ${CTF_DB_PASSWORD:?}
+      POSTGRES_DB: cryptoaiwars
+    volumes: [pgdata:/var/lib/postgresql/data]
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U caw -d cryptoaiwars"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    security_opt: ["no-new-privileges:true"]
+
+  backend:
+    image: ${REGISTRY:?}/yojo-ctf-api:${TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      ENVIRONMENT: production
+      DEBUG: "false"
+      DATABASE_URL: postgresql+psycopg2://caw:${CTF_DB_PASSWORD:?}@postgres:5432/cryptoaiwars
+      SESSION_SECRET: ${CTF_SESSION_SECRET:?}
+      FLAG_SECRET: ${CTF_FLAG_SECRET:?}
+      CSRF_SECRET: ${CTF_CSRF_SECRET:?}
+      PUBLIC_ORIGIN: https://ctf.yojoacademy.com
+      APP_BASE_URL: https://ctf.yojoacademy.com
+      EVENT_TIMEZONE: Asia/Kolkata
+      CHALLENGES_DIR: /challenges
+      EVIDENCE_DIR: /data/evidence
+      SEED_ON_START: "true"
+      COOKIE_SECURE: "true"
+      # Same mailbox as the main site (optional; empty = no emails)
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-Yojo CTF <admin@yojosolutions.com>}
+    volumes:
+      - ./challenges:/challenges:ro
+      - evidence:/data/evidence
+    networks: [internal, edge]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8000/readyz || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+    security_opt: ["no-new-privileges:true"]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=yojo_edge
+      - traefik.http.routers.ctf-api.rule=Host(`ctf.yojoacademy.com`) && (PathPrefix(`/api`) || Path(`/healthz`))
+      - traefik.http.routers.ctf-api.entrypoints=websecure
+      - traefik.http.routers.ctf-api.tls.certresolver=le
+      - traefik.http.routers.ctf-api.priority=100
+      - traefik.http.services.ctf-api.loadbalancer.server.port=8000
+
+  frontend:
+    image: ${REGISTRY:?}/yojo-ctf-web:${TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      backend: { condition: service_healthy }
+    environment:
+      BACKEND_ORIGIN: http://backend:8000
+    networks: [edge, internal]
+    security_opt: ["no-new-privileges:true"]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=yojo_edge
+      - traefik.http.routers.ctf-web.rule=Host(`ctf.yojoacademy.com`)
+      - traefik.http.routers.ctf-web.entrypoints=websecure
+      - traefik.http.routers.ctf-web.tls.certresolver=le
+      - traefik.http.routers.ctf-web.priority=1
+      - traefik.http.services.ctf-web.loadbalancer.server.port=3000
+
+networks:
+  edge:
+    external: true
+    name: yojo_edge
+  internal:
+    internal: true
+
+volumes:
+  pgdata:
+  evidence:

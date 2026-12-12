@@ -1,0 +1,13 @@
+# Local development override — used by ./start.sh.
+# Publishes the frontend on http://localhost:3000, serves cookies over plain
+# HTTP, and live-mounts public/ so brand assets refresh without a rebuild.
+# NEVER use this in production (production keeps COOKIE_SECURE=true behind TLS).
+services:
+  backend:
+    environment:
+      COOKIE_SECURE: "false"
+  frontend:
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./frontend/public:/app/public:ro

@@ -1,0 +1,36 @@
+# Secrets
+.env
+*.env.local
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Node / Next
+node_modules/
+.next/
+frontend/.next/
+out/
+
+# Data / backups
+backups/
+*.sqlite
+*.db
+
+# OS
+.DS_Store
+
+# PRIVATE AUTHORING — plaintext flags & solutions.
+# This whole project is a PRIVATE authoring repository: challenges/*/challenge.yaml
+# carry plaintext flags and must stay in a private repo. The backend mounts
+# challenges/ read-only and the seeder stores only HMAC flag digests in the DB
+# (plaintext never enters the DB or any served file). Participants receive only
+# the exported participant/ bundles, never this repo.
+#
+# The files below are the MOST sensitive (full solutions + a flag table). They
+# are git-excluded as defense-in-depth so they can never be pushed even by
+# accident; keep local copies for running the event.
+private-authoring/**/solution.md
+private-authoring/CHALLENGE-QA.md
