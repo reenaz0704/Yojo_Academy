@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Radar, Lock } from "lucide-react";
+import Decrypt from "@/components/Decrypt";
+import HashTicker from "@/components/HashTicker";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import { api, ApiError } from "@/lib/api";
@@ -30,25 +32,35 @@ export default function Dashboard() {
   return (
     <>
       <Nav />
+      <HashTicker />
       <main className="container" style={{ paddingTop: 28, paddingBottom: 40 }}>
-        <div className="row-wrap">
-          <h2 style={{ margin: 0 }}>{d ? d.display_name : "Dashboard"}</h2>
-          {d && <span className="tag cat">{d.phase.replace("_", " ")}</span>}
-        </div>
+        <section className="dash-head" data-sr>
+          <header className="page-head">
+            <div className="kicker">// OPERATIVE CONSOLE</div>
+            <h1 className="page-title">{d ? <Decrypt text={d.display_name} /> : "Dashboard"}</h1>
+            {d && <span className="tag cat" style={{ marginTop: 10 }}>{d.phase.replace("_", " ")}</span>}
+          </header>
+          <svg className="ring" viewBox="0 0 120 120" aria-label={`Completion ${d?.completion_pct ?? 0}%`}>
+            <circle cx="60" cy="60" r="50" className="ring-bg" />
+            <circle cx="60" cy="60" r="50" className="ring-fg" style={{ strokeDashoffset: 314 - 314 * ((d?.completion_pct ?? 0) / 100) }} />
+            <text x="60" y="58" textAnchor="middle" className="ring-v">{d?.completion_pct ?? 0}%</text>
+            <text x="60" y="76" textAnchor="middle" className="ring-l">BOARD CLEARED</text>
+          </svg>
+        </section>
         <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", marginTop: 16 }}>
           {!d && Array.from({ length: 5 }).map((_, i) => <div key={i} className="kpi"><div className="skeleton" style={{ height: 30 }} /></div>)}
-          {kpis.map(([l, v]) => <div key={l} className="kpi"><div className="v">{v}</div><div className="l">{l}</div></div>)}
+          {kpis.map(([l, v], i) => <div key={l} className="kpi" data-sr style={{ transitionDelay: `${i * 70}ms` }}><div className="v">{v}</div><div className="l">{l}</div></div>)}
         </div>
 
-        <h3 style={{ marginTop: 32 }}>Enter a category</h3>
+        <div className="kicker sec-kick" style={{ marginTop: 40, marginBottom: 12 }}>// CHOOSE YOUR BATTLEFIELD</div>
         <div className="grid grid-2">
-          <Link href="/challenges?cat=threat-hunting" className="card card-hover" style={{ textDecoration: "none", color: "inherit" }}>
+          <Link href="/challenges?cat=threat-hunting" className="card card-hover" data-sr style={{ textDecoration: "none", color: "inherit" }}>
             <div className="row"><Radar color="var(--accent)" /><h3 style={{ margin: 0 }}>Threat Hunting</h3></div>
-            <p className="hint">Investigate synthetic SOC evidence and extract the indicators.</p>
+            <ul className="ticks"><li>Logs, flows, DNS, process trees</li><li>Find the IOCs, rebuild the timeline</li></ul>
           </Link>
-          <Link href="/challenges?cat=cryptography" className="card card-hover" style={{ textDecoration: "none", color: "inherit" }}>
+          <Link href="/challenges?cat=cryptography" className="card card-hover" data-sr style={{ textDecoration: "none", color: "inherit" }}>
             <div className="row"><Lock color="var(--accent)" /><h3 style={{ margin: 0 }}>Cryptography</h3></div>
-            <p className="hint">Break ciphers, crack bounded hashes, exploit broken crypto.</p>
+            <ul className="ticks"><li>Ciphers, encodings, hashes</li><li>Exploit broken constructions</li></ul>
           </Link>
         </div>
         <p style={{ marginTop: 24 }}><Link href="/challenges" className="btn btn-primary">Open the challenge arena</Link></p>

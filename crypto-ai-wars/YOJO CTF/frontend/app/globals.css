@@ -693,3 +693,17 @@ section > h2[data-sr] { font-size: clamp(24px, 3vw, 36px); margin: 6px 0 22px; }
 @media (prefers-reduced-motion: reduce) { .lvl { opacity: 1; transform: none; } .lvl-rail span { transform: none; } }
 .feature > *, .cats > *, .points > *, .loop > * { min-width: 0; }
 html, body { overflow-x: clip; }
+
+/* ---- Round 5: arena tiers, dashboard ring ---- */
+.tiers { display: flex; flex-wrap: wrap; gap: 10px; margin: -6px 0 18px; }
+.tier { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border: 1px solid rgba(197,230,107,.2); font-family: var(--font-mono); font-size: 12px; letter-spacing: .08em; color: var(--text-dim); }
+.tier i { width: 10px; height: 10px; background: var(--c); box-shadow: 0 0 8px var(--c); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.tier b { color: var(--pale); font-family: var(--font-accent); }
+.tier-easy { --c: #83A82D; } .tier-medium { --c: #C5E66B; } .tier-hard { --c: #F59E0B; } .tier-extreme { --c: #FF4D4D; }
+.dash-head { display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+.ring { width: 150px; height: 150px; }
+.ring-bg { fill: none; stroke: rgba(197,230,107,.12); stroke-width: 9; }
+.ring-fg { fill: none; stroke: #C5E66B; stroke-width: 9; stroke-linecap: round; stroke-dasharray: 314; transform: rotate(-90deg); transform-origin: 60px 60px;
+  transition: stroke-dashoffset 1.4s cubic-bezier(.2,.8,.2,1); filter: drop-shadow(0 0 6px rgba(197,230,107,.7)); }
+.ring-v { fill: var(--pale); font-family: var(--font-accent); font-weight: 800; font-size: 24px; }
+.ring-l { fill: var(--text-dim); font-family: var(--font-mono); font-size: 7px; letter-spacing: .14em; }

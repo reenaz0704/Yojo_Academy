@@ -5,6 +5,8 @@ import Link from "next/link";
 import { CheckCircle2, Radar, Lock, Droplet } from "lucide-react";
 import Decrypt from "@/components/Decrypt";
 import HashTicker from "@/components/HashTicker";
+import Points from "@/components/Points";
+import { Download, Flag, Lightbulb } from "lucide-react";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import { api, ApiError } from "@/lib/api";
@@ -58,6 +60,16 @@ function ArenaInner() {
       <HashTicker />
       <main className="container" style={{ paddingTop: 28, paddingBottom: 40 }}>
         <header className="page-head"><div className="kicker">// THE ARENA</div><h1 className="page-title"><Decrypt text="Challenge Arena" /></h1></header>
+        <div className="tiers" data-sr>
+          {[["easy","Easy","100"],["medium","Medium","250"],["hard","Hard","500"],["extreme","Extreme · Boss","950"]].map(([k,l,p]) => (
+            <span key={k} className={`tier tier-${k}`}><i />{l}<b>{p}</b></span>))}
+        </div>
+        <Points cols={3} items={[
+          { icon: <Download size={20} />, title: "Grab the evidence", text: "Each mission ships its files. Check the SHA-256 first." },
+          { icon: <Flag size={20} />, title: "Submit CAW{...}", text: "Exact match, checked on the server in an instant." },
+          { icon: <Lightbulb size={20} />, title: "Hints if stuck", text: "They cost points once, so spend them wisely." },
+        ]} />
+        <div style={{ height: 22 }} />
         <div className="row-wrap" style={{ marginBottom: 18 }}>
           <input className="input" style={{ maxWidth: 220 }} placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} />
           <select className="input" style={{ maxWidth: 170 }} value={cat} onChange={(e) => setCat(e.target.value)}>

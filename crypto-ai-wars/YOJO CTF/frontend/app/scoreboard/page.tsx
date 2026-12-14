@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { Trophy, Snowflake } from "lucide-react";
 import Decrypt from "@/components/Decrypt";
 import HashTicker from "@/components/HashTicker";
+import Points from "@/components/Points";
+import { Trophy as T2, Timer, Droplet as D2 } from "lucide-react";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import { api } from "@/lib/api";
@@ -77,6 +79,13 @@ export default function Scoreboard() {
             </tbody>
           </table>
         </div>
+        <div className="kicker sec-kick" data-sr style={{ marginTop: 48 }}>// HOW RANKING WORKS</div>
+        <div style={{ height: 14 }} />
+        <Points cols={3} items={[
+          { icon: <T2 size={20} />, title: "Points first", text: "The highest total score sits on the throne." },
+          { icon: <Timer size={20} />, title: "Then speed", text: "On a tie, whoever reached the total first ranks higher." },
+          { icon: <D2 size={20} />, title: "First blood", text: "First solver of a challenge earns the blood mark." },
+        ]} />
       </main>
       <Footer />
     </>
