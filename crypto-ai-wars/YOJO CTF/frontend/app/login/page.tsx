@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
+import KeyExchange from "@/components/KeyExchange";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import { api, ApiError } from "@/lib/api";
@@ -30,6 +31,7 @@ export default function Login() {
       <Nav />
       <main className="container" style={{ maxWidth: 440, paddingTop: 48, paddingBottom: 48 }}>
         <div className="card pad-lg">
+          <KeyExchange />
           <h2>Log in</h2>
           <form onSubmit={submit} style={{ marginTop: 16 }}>
             <div className="field"><label htmlFor="login-email">Email</label><input id="login-email" className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></div>

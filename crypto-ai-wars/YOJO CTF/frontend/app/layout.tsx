@@ -3,6 +3,7 @@ import "./globals.css";
 import "../components/EntryAnimation.css";
 import CipherRain from "@/components/CipherRain";
 import Interactions from "@/components/Interactions";
+import ScrollFX from "@/components/ScrollFX";
 
 export const metadata: Metadata = {
   title: "Crypto AI Wars — Yojo Solutions × Vignan",
@@ -29,6 +30,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <div className="page-aurora" aria-hidden="true"><span className="a1" /><span className="a2" /><span className="a3" /></div>
         <div className="page-vignette" aria-hidden="true" />
         <Interactions />
+        <ScrollFX />
         {children}
       </body>
     </html>

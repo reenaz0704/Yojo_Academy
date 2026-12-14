@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
+import KeyExchange from "@/components/KeyExchange";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import { api, ApiError } from "@/lib/api";
@@ -45,6 +46,7 @@ export default function Register() {
       <Nav />
       <main className="container" style={{ maxWidth: 640, paddingTop: 36, paddingBottom: 40 }}>
         <div className="card pad-lg">
+          <KeyExchange />
           <h2>Create your competitor account</h2>
           <p className="hint">Yojo Solutions × Vignan — Crypto AI Wars</p>
           <form onSubmit={submit} style={{ marginTop: 16 }}>

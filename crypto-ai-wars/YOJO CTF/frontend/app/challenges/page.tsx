@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { CheckCircle2, Radar, Lock, Droplet } from "lucide-react";
 import Decrypt from "@/components/Decrypt";
+import HashTicker from "@/components/HashTicker";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import { api, ApiError } from "@/lib/api";
@@ -54,6 +55,7 @@ function ArenaInner() {
   return (
     <>
       <Nav />
+      <HashTicker />
       <main className="container" style={{ paddingTop: 28, paddingBottom: 40 }}>
         <header className="page-head"><div className="kicker">// THE ARENA</div><h1 className="page-title"><Decrypt text="Challenge Arena" /></h1></header>
         <div className="row-wrap" style={{ marginBottom: 18 }}>

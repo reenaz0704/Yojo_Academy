@@ -7,6 +7,9 @@ import Footer from "@/components/Footer";
 import EntryAnimation from "@/components/EntryAnimation";
 import dynamic from "next/dynamic";
 import Decrypt from "@/components/Decrypt";
+import BlockChain from "@/components/BlockChain";
+import AIChip from "@/components/AIChip";
+import HashTicker from "@/components/HashTicker";
 
 const CryptoCore = dynamic(() => import("@/components/CryptoCore"), { ssr: false });
 import { api } from "@/lib/api";
@@ -49,8 +52,34 @@ export default function Home() {
             <div className="hero-art reveal" style={{ ["--i" as any]: 2 }} aria-hidden="true"><CryptoCore /><div className="hero-badge"><HeroEmblem /></div></div>
           </div>
         </section>
+      </main>
 
-        <section className="grid grid-3">
+      <HashTicker />
+
+      <main className="container">
+        <section className="feature" data-sr>
+          <div className="feature-text">
+            <div className="kicker">// 01 · THE LEDGER</div>
+            <h2>Every flag is a block on the chain</h2>
+            <p className="hint lead">Scoring is an append-only ledger: each correct flag seals a block that points to the one before it. Nothing is edited, nothing is erased. Hover a block to mine a new nonce and watch the hashes that follow it change.</p>
+          </div>
+          <BlockChain />
+        </section>
+
+        <section className="feature feature-flip" data-sr>
+          <AIChip />
+          <div className="feature-text">
+            <div className="kicker">// 02 · THE NEURAL CIPHER ENGINE</div>
+            <h2>AI meets cryptography</h2>
+            <ul className="spec">
+              <li><b>Threat hunting</b><span>AI-assisted SOC triage across logs, flows and DNS.</span></li>
+              <li><b>Cryptanalysis</b><span>Classical ciphers, broken constructions, hash cracking.</span></li>
+              <li><b>Server-side truth</b><span>Flags checked by constant-time HMAC: never shipped to your browser.</span></li>
+            </ul>
+          </div>
+        </section>
+
+        <section className="grid grid-3" data-sr>
           {days.map(([d, t, desc], i) => (
             <div key={d} className="card card-hover reveal" style={{ ["--i" as any]: i }}>
               <div className="kicker" style={{ color: "var(--accent)" }}>{d}</div>
@@ -60,7 +89,7 @@ export default function Home() {
           ))}
         </section>
 
-        <section style={{ marginTop: 40 }}>
+        <section style={{ marginTop: 40 }} data-sr>
           <h2>Competition categories</h2>
           <div className="grid grid-2">
             <div className="card card-hover"><div className="row"><Radar color="var(--accent)" /><h3 style={{ margin: 0 }}>Threat Hunting</h3></div>
@@ -70,7 +99,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section style={{ marginTop: 40 }}>
+        <section style={{ marginTop: 40 }} data-sr>
           <h2>How it works</h2>
           <div className="grid grid-3">
             <div className="card card-hover"><div className="row"><Flag color="var(--accent)" size={20} /><strong>10 challenges</strong></div>

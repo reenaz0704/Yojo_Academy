@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Trophy, Snowflake } from "lucide-react";
 import Decrypt from "@/components/Decrypt";
+import HashTicker from "@/components/HashTicker";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import { api } from "@/lib/api";
@@ -36,6 +37,7 @@ export default function Scoreboard() {
   return (
     <>
       <Nav />
+      <HashTicker />
       <main className="container" style={{ paddingTop: 28, paddingBottom: 40 }}>
         <div className="row-wrap">
           <header className="page-head" style={{ margin: 0 }}><div className="kicker">// HALL OF DOOM</div><h1 className="page-title"><Trophy size={30} color="var(--gold)" style={{ verticalAlign: "-3px" }} /> <Decrypt text="Scoreboard" /></h1></header>
