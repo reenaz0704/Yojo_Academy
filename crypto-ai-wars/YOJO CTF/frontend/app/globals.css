@@ -707,3 +707,22 @@ html, body { overflow-x: clip; }
   transition: stroke-dashoffset 1.4s cubic-bezier(.2,.8,.2,1); filter: drop-shadow(0 0 6px rgba(197,230,107,.7)); }
 .ring-v { fill: var(--pale); font-family: var(--font-accent); font-weight: 800; font-size: 24px; }
 .ring-l { fill: var(--text-dim); font-family: var(--font-mono); font-size: 7px; letter-spacing: .14em; }
+
+/* ---- About models: peer network + merkle tree ---- */
+.about-core { height: auto; display: grid; justify-items: center; gap: 6px; }
+.peer-net { width: min(440px, 88vw); aspect-ratio: 1; }
+.peer-net canvas { width: 100% !important; height: 100% !important; display: block; }
+.net-cap { font-family: var(--font-mono); font-size: 11px; letter-spacing: .16em; color: var(--toxic); text-align: center; }
+.merkle svg { width: 100%; height: auto; overflow: visible; }
+.m-edge { fill: none; stroke: rgba(197,230,107,.35); stroke-width: 1.5; stroke-dasharray: 160; stroke-dashoffset: 160;
+  transition: stroke-dashoffset .9s ease calc(.3s + var(--l) * .45s), stroke .2s; }
+.m-node { opacity: 0; transform: translateY(14px); transition: opacity .6s ease calc(var(--l) * .45s), transform .6s ease calc(var(--l) * .45s); cursor: default; }
+.merkle.in .m-edge { stroke-dashoffset: 0; } .merkle.in .m-node { opacity: 1; transform: none; }
+.m-node rect { fill: rgba(7,29,22,.95); stroke: rgba(197,230,107,.45); }
+.m-node text { fill: var(--pale); font-family: var(--font-mono); font-size: 10px; letter-spacing: .06em; pointer-events: none; }
+.m-node.lv0 { cursor: crosshair; }
+.m-node.lv3 rect { fill: #C5E66B; stroke: #F1FFD5; filter: drop-shadow(0 0 12px rgba(197,230,107,.7)); }
+.m-node.lv3 text { fill: #071D16; font-weight: 800; font-size: 11px; }
+.m-node.hot rect { stroke: #F1FFD5; fill: rgba(197,230,107,.25); } .m-edge.hot { stroke: #F1FFD5; stroke-width: 2.4; }
+.merkle-cap { font-family: var(--font-mono); font-size: 12px; color: var(--text-dim); text-align: center; margin: 6px 0 0; }
+@media (prefers-reduced-motion: reduce) { .m-edge { stroke-dashoffset: 0; } .m-node { opacity: 1; transform: none; } }

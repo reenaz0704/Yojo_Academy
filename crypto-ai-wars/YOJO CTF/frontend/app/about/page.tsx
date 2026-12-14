@@ -6,9 +6,9 @@ import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import Points from "@/components/Points";
 import LevelPath from "@/components/LevelPath";
-import AIChip from "@/components/AIChip";
+import MerkleTree from "@/components/MerkleTree";
 import HashTicker from "@/components/HashTicker";
-const CryptoCore = dynamic(() => import("@/components/CryptoCore"), { ssr: false });
+const PeerNet = dynamic(() => import("@/components/PeerNet"), { ssr: false });
 
 const LOOP = [
   { icon: <Swords size={20} />, title: "Enter the arena", text: "Register, log in, and the challenge board unlocks." },
@@ -29,12 +29,11 @@ export default function About() {
             <h1 className="page-title"><Decrypt text="Yojo × Vignan CTF" /></h1>
             <ul className="spec">
               <li><b>What</b><span>Crypto AI Wars: a Capture The Flag cyber competition.</span></li>
-              <li><b>Who</b><span>Built by Yojo Solutions with Vignan Institute of Engineering.</span></li>
               <li><b>Goal</b><span>Hunt AI-era threats and break real cryptography, under pressure.</span></li>
               <li><b>Board</b><span>10 challenges · 2 categories · 3500 points · 1 champion.</span></li>
             </ul>
           </div>
-          <div className="about-core" data-sr aria-hidden="true"><CryptoCore /></div>
+          <div className="about-core" data-sr aria-hidden="true"><PeerNet /><span className="net-cap">64 PEERS · 1 LEDGER · 0 SINGLE POINTS OF FAILURE</span></div>
         </section>
       </main>
 
@@ -69,7 +68,7 @@ export default function About() {
         </section>
 
         <section className="feature feature-flip">
-          <div data-sr><AIChip /></div>
+          <MerkleTree />
           <div className="feature-text" data-sr>
             <div className="kicker">// 02 · THE FORMAT</div>
             <h2>Played like a game</h2>
