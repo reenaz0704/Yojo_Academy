@@ -57,3 +57,5 @@ crypto-ai-wars/YOJO CTF/frontend/.next/
 crypto-ai-wars/YOJO CTF/backend/tests/
 crypto-ai-wars/YOJO CTF/frontend/e2e/
 crypto-ai-wars/YOJO CTF/backend/.pytest_cache/
+.ctf-private/
+*.tsbuildinfo
