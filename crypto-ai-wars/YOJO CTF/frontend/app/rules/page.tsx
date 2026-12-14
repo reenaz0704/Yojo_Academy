@@ -1,30 +1,41 @@
 "use client";
+import { Flag, ShieldOff, Share2, Gauge, Lightbulb, Trophy, Bot, Gavel, Download, Wrench, Users } from "lucide-react";
 import Decrypt from "@/components/Decrypt";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
-
-const RULES = [
-  "Flags use the format CAW{...}. Submit them exactly as recovered.",
-  "All challenge data is synthetic. Do not attack the competition platform, its network, or other participants.",
-  "Do not share flags or solutions during the competition. Flag sharing is grounds for disqualification after review.",
-  "Automated or excessive submissions are rate-limited; repeated abuse may suspend your account.",
-  "Hints cost points. A hint's cost is deducted once and never makes a challenge score negative.",
-  "The scoreboard ranks by total points, then by the time the total was reached. It may be frozen near the end.",
-  "AI assistance is only available when organizers enable it, and is disabled during the final competition.",
-  "Organizers' decisions on scoring and conduct are final.",
-];
+import Points from "@/components/Points";
+import KeyExchange from "@/components/KeyExchange";
 
 export default function Rules() {
   return (
     <>
       <Nav />
-      <main className="container" style={{ paddingTop: 28, paddingBottom: 40, maxWidth: 820 }}>
-        <header className="page-head"><div className="kicker">// RULES OF ENGAGEMENT</div><h1 className="page-title"><Decrypt text="Rules" /></h1></header>
-        <div className="card"><ol style={{ margin: 0, paddingLeft: 20, lineHeight: 1.9 }}>{RULES.map((r, i) => <li key={i}>{r}</li>)}</ol></div>
-        <h2 style={{ marginTop: 28 }}>FAQ</h2>
-        <div className="card"><p><strong>How do I download evidence?</strong><br /><span className="hint">Open a challenge and use the Download buttons. Verify the SHA-256 before analysis.</span></p>
-          <p><strong>Can I use external tools?</strong><br /><span className="hint">Yes — CyberChef, Wireshark, hashcat/John and scripting are expected. The in-browser workspaces are a convenience, not a requirement.</span></p>
-          <p><strong>Individual or team?</strong><br /><span className="hint">Configured by organizers. In team mode, your score is shared and membership locks when the competition starts.</span></p></div>
+      <main className="container" style={{ paddingTop: 28, paddingBottom: 60 }}>
+        <section className="feature" style={{ marginTop: 10 }}>
+          <header className="page-head" data-sr>
+            <div className="kicker">// RULES OF ENGAGEMENT</div>
+            <h1 className="page-title"><Decrypt text="Rules" /></h1>
+            <p className="hint lead">Eight rules keep the war fair. Read them once, then go hunting.</p>
+          </header>
+          <div className="card pad-lg" data-sr><KeyExchange caption="Fair play handshake" /></div>
+        </section>
+        <Points items={[
+          { icon: <Flag size={20} />, title: "Flag format", text: "Flags look like CAW{...}. Submit exactly what you recover." },
+          { icon: <ShieldOff size={20} />, title: "Hands off the platform", text: "Data is synthetic. Never attack the platform, its network or players." },
+          { icon: <Share2 size={20} />, title: "No flag sharing", text: "Sharing flags or solutions can get you disqualified." },
+          { icon: <Gauge size={20} />, title: "Rate limits", text: "Spamming submissions is throttled; repeated abuse suspends the account." },
+          { icon: <Lightbulb size={20} />, title: "Hints cost points", text: "Deducted once, and a challenge score never goes negative." },
+          { icon: <Trophy size={20} />, title: "Ranking", text: "Most points wins; ties go to whoever reached the total first." },
+          { icon: <Bot size={20} />, title: "AI assistance", text: "Only when organisers switch it on. Off in the final round." },
+          { icon: <Gavel size={20} />, title: "Final word", text: "Organisers' decisions on scoring and conduct are final." },
+        ]} />
+        <div className="kicker sec-kick" data-sr style={{ marginTop: 56 }}>// FAQ</div>
+        <h2 data-sr>Quick answers</h2>
+        <Points cols={3} items={[
+          { icon: <Download size={20} />, title: "Evidence downloads", text: "Open a challenge, hit Download and check the SHA-256 first." },
+          { icon: <Wrench size={20} />, title: "Your own tools", text: "CyberChef, Wireshark, hashcat, John and scripts are all fair game." },
+          { icon: <Users size={20} />, title: "Solo or team", text: "Set by organisers. Team rosters lock when the event starts." },
+        ]} />
       </main>
       <Footer />
     </>

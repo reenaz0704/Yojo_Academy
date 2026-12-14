@@ -46,8 +46,6 @@ export default function Home() {
                 <Link href="/register" className="btn btn-primary">Register Now</Link>
                 <Link href="/scoreboard" className="btn">View Scoreboard</Link>
               </div>
-              <button className="btn btn-ghost reveal" style={{ marginTop: 14, ["--i" as any]: 5, fontSize: 13 }}
-                onClick={() => window.dispatchEvent(new Event("caw:replay-intro"))}>▸ Replay intro</button>
             </div>
             <div className="hero-art reveal" style={{ ["--i" as any]: 2 }} aria-hidden="true"><CryptoCore /><div className="hero-badge"><HeroEmblem /></div></div>
           </div>
