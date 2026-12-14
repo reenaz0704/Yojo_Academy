@@ -5,17 +5,17 @@
    ========================================================================== */
 .intro {
   position: fixed; inset: 0; z-index: 9999;
-  background: #0B111C;               /* clean, solid dark — no decorative layers */
+  background: #030C08;               /* clean, solid dark — no decorative layers */
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   overflow: hidden; opacity: 1; transition: opacity .5s ease;
-  --blue: #1475F0; --blue-hi: #64AAFF; --t2: #94A3B8;
+  --blue: #83A82D; --blue-hi: #C5E66B; --t2: #9DB38A;
 }
 .intro-leave { opacity: 0; pointer-events: none; }
 
 /* A single, soft radial wash gives depth without a grid or particles. */
 .intro::before {
   content: ""; position: absolute; inset: 0;
-  background: radial-gradient(760px 520px at 50% 42%, rgba(20,117,240,.10), transparent 70%);
+  background: radial-gradient(760px 520px at 50% 42%, rgba(131,168,45,.10), transparent 70%);
   opacity: 0; animation: introWash .8s ease both;
 }
 @keyframes introWash { to { opacity: 1; } }
@@ -33,7 +33,7 @@
 .intro-ripple { position: absolute; left: 50%; top: 50%; z-index: 0; pointer-events: none; }
 .intro-ripple span {
   position: absolute; left: 0; top: 0; width: 160px; height: 160px; margin: -80px 0 0 -80px;
-  border-radius: 50%; border: 1.5px solid rgba(100,170,255,.45); opacity: 0;
+  border-radius: 50%; border: 1.5px solid rgba(197,230,107,.45); opacity: 0;
   animation: introRipple 4s cubic-bezier(.2,.6,.3,1) infinite; will-change: transform, opacity;
 }
 .intro-ripple span:nth-child(2) { animation-delay: 1.33s; }
@@ -46,16 +46,16 @@
 
 /* --- energy orbital rings: thin, counter-rotating, behind the logos --- */
 .intro-rings { position: absolute; left: 50%; top: 50%; z-index: 0; pointer-events: none; }
-.intro-rings span { position: absolute; left: 0; top: 0; border-radius: 50%; border: 1px solid rgba(100,170,255,.10); will-change: transform; }
-.intro-rings .r1 { width: 380px; height: 380px; margin: -190px 0 0 -190px; border-top-color: rgba(100,170,255,.55); border-right-color: rgba(100,170,255,.22); animation: introSpin 15s linear infinite; }
-.intro-rings .r2 { width: 560px; height: 560px; margin: -280px 0 0 -280px; border-left-color: rgba(20,117,240,.5); border-bottom-color: rgba(20,117,240,.2); animation: introSpin 24s linear infinite reverse; }
+.intro-rings span { position: absolute; left: 0; top: 0; border-radius: 50%; border: 1px solid rgba(197,230,107,.10); will-change: transform; }
+.intro-rings .r1 { width: 380px; height: 380px; margin: -190px 0 0 -190px; border-top-color: rgba(197,230,107,.55); border-right-color: rgba(197,230,107,.22); animation: introSpin 15s linear infinite; }
+.intro-rings .r2 { width: 560px; height: 560px; margin: -280px 0 0 -280px; border-left-color: rgba(131,168,45,.5); border-bottom-color: rgba(131,168,45,.2); animation: introSpin 24s linear infinite reverse; }
 @keyframes introSpin { to { transform: rotate(360deg); } }
 
 /* --- particle fusion: dots converge from outer points toward centre, then fade --- */
 .intro-particles { position: absolute; left: 50%; top: 50%; z-index: 0; pointer-events: none; }
 .intro-particles span {
   position: absolute; left: 0; top: 0; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%;
-  background: var(--blue-hi); box-shadow: 0 0 6px rgba(100,170,255,.7);
+  background: var(--blue-hi); box-shadow: 0 0 6px rgba(197,230,107,.7);
   opacity: 0; animation: introConverge var(--du, 3s) ease-in var(--pd, 0s) infinite; will-change: transform, opacity;
 }
 @keyframes introConverge {
@@ -69,7 +69,7 @@
 .intro-logos { display: flex; align-items: center; justify-content: center; gap: clamp(20px, 6vw, 60px); margin-bottom: 30px; }
 .intro-org { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .intro-logo { width: clamp(104px, 24vw, 150px); aspect-ratio: 1; height: auto; object-fit: contain; }  /* equal square footprint for both logos; no glow filter */
-.intro-org-name { font-family: var(--font-mono); font-size: 12px; letter-spacing: .14em; color: #DCE6F5;
+.intro-org-name { font-family: var(--font-mono); font-size: 12px; letter-spacing: .14em; color: #EAF5D8;
   opacity: 0; animation: introRise .6s ease 1.0s both; }
 .intro-left  { opacity: 0; animation: introFromLeft  .8s cubic-bezier(.2,.8,.2,1) .4s both; }
 .intro-right { opacity: 0; animation: introFromRight .8s cubic-bezier(.2,.8,.2,1) .5s both; }
@@ -101,7 +101,7 @@
 .intro-title .ai { color: var(--blue); }
 @keyframes introLetter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
-.intro-sub { font-family: var(--font-body); color: #CBD7E8; margin: 16px 0 2px; font-size: clamp(13px,2.4vw,17px);
+.intro-sub { font-family: var(--font-body); color: #DCEBC4; margin: 16px 0 2px; font-size: clamp(13px,2.4vw,17px);
   opacity: 0; animation: introRise .6s ease 2.9s both; }
 .intro-tag { font-family: var(--font-mono); color: var(--blue-hi); letter-spacing: .16em; font-size: clamp(10px,1.8vw,12px);
   opacity: 0; animation: introRise .6s ease 3.2s both; }
@@ -120,11 +120,11 @@
 /* --- skip --- */
 .intro-skip {
   position: absolute; bottom: 24px; right: 24px; font-family: var(--font-mono); font-size: 13px;
-  color: #CFE0F5; background: rgba(255,255,255,.05); border: 1px solid rgba(100,170,255,.35);
+  color: #EAF5D8; background: rgba(255,255,255,.05); border: 1px solid rgba(197,230,107,.35);
   padding: 8px 14px; border-radius: 5px; cursor: pointer;
   opacity: 0; animation: introRise .5s ease .5s both; transition: background .15s ease;
 }
-.intro-skip:hover { background: rgba(100,170,255,.16); }
+.intro-skip:hover { background: rgba(197,230,107,.16); }
 .intro-skip:focus-visible { outline: 3px solid var(--blue-hi); outline-offset: 2px; }
 
 @media (max-width: 520px) {

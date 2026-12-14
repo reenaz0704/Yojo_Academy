@@ -17,7 +17,7 @@ const CONFETTI = Array.from({ length: 70 }, (_, i) => ({
   left: `${Math.round((i * 37) % 100)}%`,
   delay: `${((i * 0.13) % 3).toFixed(2)}s`,
   dur: `${(2.6 + (i % 5) * 0.5).toFixed(2)}s`,
-  color: ["#FFD44D", "#5BA3FF", "#C4CDD6", "#35E08E", "#FF7A7A"][i % 5],
+  color: ["#FFD44D", "#C5E66B", "#C4CDD6", "#35E08E", "#FF7A7A"][i % 5],
   rot: `${(i * 47) % 360}deg`,
 }));
 

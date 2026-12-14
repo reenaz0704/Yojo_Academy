@@ -70,7 +70,7 @@ export default function EntryAnimation() {
 
   if (!show) return null;
 
-  // Title revealed letter-by-letter; "AI" highlighted in electric blue.
+  // Title revealed letter-by-letter; "AI" highlighted in toxic lime.
   let n = 0;
   const words = TITLE.split(" ");
   return (

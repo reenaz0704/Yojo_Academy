@@ -5,6 +5,10 @@ import { Radar, Lock, Trophy, Flag, Search } from "lucide-react";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import EntryAnimation from "@/components/EntryAnimation";
+import dynamic from "next/dynamic";
+import Decrypt from "@/components/Decrypt";
+
+const CryptoCore = dynamic(() => import("@/components/CryptoCore"), { ssr: false });
 import { api } from "@/lib/api";
 
 type Status = {
@@ -31,7 +35,7 @@ export default function Home() {
           <div className="hero-grid">
             <div>
               <div className="kicker reveal" style={{ ["--i" as any]: 0 }}>YOJO SOLUTIONS × VIGNAN</div>
-              <h1 className="reveal" style={{ ["--i" as any]: 1 }}>CRYPTO <b>AI</b> WARS</h1>
+              <h1 className="reveal hero-title" style={{ ["--i" as any]: 1 }}><Decrypt text="CRYPTO" /> <b><Decrypt text="AI" ms={1200} /></b> <Decrypt text="WARS" ms={1400} /></h1>
               <p className="tagline reveal" style={{ ["--i" as any]: 2 }}>INTELLIGENT THREAT DETECTION &amp; CRYPTOGRAPHY CHALLENGE</p>
               <p className="tagline reveal" style={{ color: "var(--accent)", marginTop: 6, ["--i" as any]: 3 }}>HUNT THE THREAT. BREAK THE CIPHER. CAPTURE THE FLAG.</p>
 
@@ -42,7 +46,7 @@ export default function Home() {
               <button className="btn btn-ghost reveal" style={{ marginTop: 14, ["--i" as any]: 5, fontSize: 13 }}
                 onClick={() => window.dispatchEvent(new Event("caw:replay-intro"))}>▸ Replay intro</button>
             </div>
-            <div className="hero-art reveal" style={{ ["--i" as any]: 2 }} aria-hidden="true"><HeroEmblem /></div>
+            <div className="hero-art reveal" style={{ ["--i" as any]: 2 }} aria-hidden="true"><CryptoCore /><div className="hero-badge"><HeroEmblem /></div></div>
           </div>
         </section>
 
