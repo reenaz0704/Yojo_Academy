@@ -519,3 +519,39 @@ h2::after { content: ""; display: block; width: 64px; height: 2px; margin-top: 1
 @media (prefers-reduced-motion: reduce) {
   .nav::after { animation: none; } .card-hover, .card-hover:hover { transform: none; } .btn-primary::after { display: none; }
 }
+
+/* ---- Doom layer: page heads, arena, hall of doom ---- */
+.page-head { margin: 8px 0 22px; }
+.page-head .kicker { font-family: var(--font-mono); color: var(--toxic); letter-spacing: .3em; font-size: 12px; font-weight: 700; }
+.page-title { font-family: var(--font-regal); font-weight: 800; font-size: clamp(30px, 4.6vw, 54px); letter-spacing: .05em; margin: 6px 0 0; line-height: 1.05;
+  background: linear-gradient(180deg, #F1FFD5, #C5E66B 60%, #83A82D); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 20px rgba(197,230,107,.22)); }
+[data-theme="light"] .page-title { background: linear-gradient(180deg, #263D20, #4B681F); -webkit-background-clip: text; background-clip: text; filter: none; }
+.page-title svg { filter: drop-shadow(0 0 10px rgba(255,212,77,.5)); }
+
+/* arena cards: difficulty spine, big points, solved seal */
+.chal { overflow: hidden; }
+.chal::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--d, var(--toxic)); box-shadow: 0 0 14px var(--d, var(--toxic)); }
+.chal[data-diff="easy"] { --d: #83A82D; } .chal[data-diff="medium"] { --d: #C5E66B; }
+.chal[data-diff="hard"] { --d: #F59E0B; } .chal[data-diff="extreme"] { --d: #FF4D4D; }
+.chal[data-diff="extreme"] { border-color: rgba(255,77,77,.35); }
+.chal-pts { font-family: var(--font-accent); font-weight: 800; font-size: 22px; color: var(--pale); text-shadow: 0 0 14px rgba(197,230,107,.45); line-height: 1; }
+.chal-pts small { font-family: var(--font-mono); font-size: 10px; letter-spacing: .14em; color: var(--text-dim); margin-left: 4px; text-shadow: none; }
+.chal[data-solved] { background: radial-gradient(300px circle at 100% 0%, rgba(197,230,107,.16), transparent 60%), var(--gunmetal); }
+.chal[data-solved] h3::after { content: " ✓"; color: var(--lime); }
+select.input { appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--lime) 50%), linear-gradient(135deg, var(--lime) 50%, transparent 50%);
+  background-position: calc(100% - 16px) 52%, calc(100% - 11px) 52%; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 30px; }
+
+/* hall of doom: podium plinths */
+.podium { text-align: center; padding: 22px 18px 20px; }
+.podium strong { display: block; font-size: 18px; margin: 6px 0 2px; }
+.podium .mono { font-family: var(--font-accent) !important; font-size: 30px !important; }
+.podium-1 { border-color: var(--gold) !important; box-shadow: 0 0 40px -8px rgba(255,212,77,.45), inset 0 0 30px rgba(255,212,77,.06) !important; order: 0; }
+.podium-1 .rank::before { content: "♛ "; }
+.podium-2 { border-color: var(--silver) !important; box-shadow: 0 0 28px -10px rgba(196,205,214,.4) !important; }
+.podium-3 { border-color: var(--bronze) !important; box-shadow: 0 0 28px -10px rgba(205,127,50,.45) !important; }
+@media (min-width: 720px) { .grid-3 > .podium-1 { transform: translateY(-10px); } }
+table.board tr.top td:first-child { font-family: var(--font-accent); font-weight: 800; }
+table.board tr.top-1 td { background: linear-gradient(90deg, rgba(255,212,77,.08), transparent 60%); }
+table.board tr.top-2 td { background: linear-gradient(90deg, rgba(196,205,214,.06), transparent 60%); }
+table.board tr.top-3 td { background: linear-gradient(90deg, rgba(205,127,50,.07), transparent 60%); }

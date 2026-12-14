@@ -3,6 +3,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { CheckCircle2, Radar, Lock, Droplet } from "lucide-react";
+import Decrypt from "@/components/Decrypt";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import { api, ApiError } from "@/lib/api";
@@ -54,7 +55,7 @@ function ArenaInner() {
     <>
       <Nav />
       <main className="container" style={{ paddingTop: 28, paddingBottom: 40 }}>
-        <h2>Challenge Arena</h2>
+        <header className="page-head"><div className="kicker">// THE ARENA</div><h1 className="page-title"><Decrypt text="Challenge Arena" /></h1></header>
         <div className="row-wrap" style={{ marginBottom: 18 }}>
           <input className="input" style={{ maxWidth: 220 }} placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} />
           <select className="input" style={{ maxWidth: 170 }} value={cat} onChange={(e) => setCat(e.target.value)}>
@@ -75,12 +76,12 @@ function ArenaInner() {
           {!list && Array.from({ length: 6 }).map((_, i) => <div key={i} className="card"><div className="skeleton" style={{ height: 80 }} /></div>)}
           {list && shown.length === 0 && <div className="empty">No challenges match your filters.</div>}
           {shown.map((c, i) => (
-            <Link key={c.code} href={`/challenges/${c.code}`} className="card card-hover reveal" style={{ color: "inherit", textDecoration: "none", ["--i" as any]: Math.min(i, 8) }}>
+            <Link key={c.code} href={`/challenges/${c.code}`} className="card card-hover reveal chal" data-diff={c.difficulty} data-solved={c.solved ? "1" : undefined} style={{ color: "inherit", textDecoration: "none", ["--i" as any]: Math.min(i, 8) }}>
               <div className="row-wrap" style={{ gap: 8 }}>
                 <span className="tag cat">{c.category === "threat-hunting" ? <Radar size={13} /> : <Lock size={13} />}{c.code}</span>
                 <span className={`tag ${c.difficulty}`}>{c.difficulty}</span>
                 <div className="spacer" />
-                <span className="mono" style={{ fontWeight: 700 }}>{c.points}</span>
+                <span className="chal-pts">{c.points}<small>PTS</small></span>
               </div>
               <h3 style={{ margin: "10px 0 4px" }}>{c.name}</h3>
               <p className="hint card-excerpt">{preview(c.short_description)}</p>

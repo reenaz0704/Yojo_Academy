@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Trophy, Snowflake } from "lucide-react";
+import Decrypt from "@/components/Decrypt";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import { api } from "@/lib/api";
@@ -37,7 +38,7 @@ export default function Scoreboard() {
       <Nav />
       <main className="container" style={{ paddingTop: 28, paddingBottom: 40 }}>
         <div className="row-wrap">
-          <h2 style={{ margin: 0 }}><Trophy size={22} color="var(--gold)" style={{ verticalAlign: "-4px" }} /> Scoreboard</h2>
+          <header className="page-head" style={{ margin: 0 }}><div className="kicker">// HALL OF DOOM</div><h1 className="page-title"><Trophy size={30} color="var(--gold)" style={{ verticalAlign: "-3px" }} /> <Decrypt text="Scoreboard" /></h1></header>
           {b?.frozen && <span className="tag" style={{ color: "var(--accent)", borderColor: "var(--accent)" }}><Snowflake size={13} /> Frozen</span>}
           <span className="tag">{live ? "● Live" : "○ Reconnecting"}</span>
           <div className="spacer" />
@@ -47,7 +48,7 @@ export default function Scoreboard() {
         {b && b.podium.length > 0 && (
           <div className="grid grid-3" style={{ marginTop: 18 }}>
             {b.podium.map((p, i) => (
-              <div key={p.competitor_key} className="card" style={{ borderColor: ["var(--gold)", "var(--silver)", "var(--bronze)"][i] }}>
+              <div key={p.competitor_key} className={`card podium podium-${i + 1}`}>
                 <div className={`rank rank-${i + 1}`} style={{ fontSize: 22 }}>#{p.rank}</div>
                 <strong>{p.name}</strong>
                 <div className="mono" style={{ fontSize: 24, fontWeight: 700 }}>{p.total}</div>
@@ -64,7 +65,7 @@ export default function Scoreboard() {
               {!b && Array.from({ length: 6 }).map((_, i) => <tr key={i}><td colSpan={7}><div className="skeleton" /></td></tr>)}
               {b && rows.length === 0 && <tr><td colSpan={7}><div className="empty">No competitors on the board yet.</div></td></tr>}
               {rows.map((e) => (
-                <tr key={e.competitor_key}>
+                <tr key={e.competitor_key} className={e.rank <= 3 ? `top top-${e.rank}` : undefined}>
                   <td className={`rank rank-${e.rank}`}>{e.rank}</td>
                   <td>{e.name}</td>
                   <td className="mono" style={{ fontWeight: 700 }}>{e.total}</td>

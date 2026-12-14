@@ -1,4 +1,5 @@
 "use client";
+import Decrypt from "@/components/Decrypt";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 
@@ -18,7 +19,7 @@ export default function Rules() {
     <>
       <Nav />
       <main className="container" style={{ paddingTop: 28, paddingBottom: 40, maxWidth: 820 }}>
-        <h2>Rules</h2>
+        <header className="page-head"><div className="kicker">// RULES OF ENGAGEMENT</div><h1 className="page-title"><Decrypt text="Rules" /></h1></header>
         <div className="card"><ol style={{ margin: 0, paddingLeft: 20, lineHeight: 1.9 }}>{RULES.map((r, i) => <li key={i}>{r}</li>)}</ol></div>
         <h2 style={{ marginTop: 28 }}>FAQ</h2>
         <div className="card"><p><strong>How do I download evidence?</strong><br /><span className="hint">Open a challenge and use the Download buttons. Verify the SHA-256 before analysis.</span></p>
