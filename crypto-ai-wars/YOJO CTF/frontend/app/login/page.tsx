@@ -6,9 +6,11 @@ import KeyExchange from "@/components/KeyExchange";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import { api, ApiError } from "@/lib/api";
+import { useGuestOnly } from "@/lib/useGuestOnly";
 
 export default function Login() {
   const router = useRouter();
+  const guest = useGuestOnly();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
@@ -25,6 +27,8 @@ export default function Login() {
       setErr(e instanceof ApiError ? e.message : "Login failed.");
     } finally { setBusy(false); }
   }
+
+  if (!guest) return (<><Nav /><main className="container" style={{ maxWidth: 440, paddingTop: 48, paddingBottom: 48 }} aria-busy="true"><div className="skeleton" style={{ height: 320 }} /></main><Footer /></>);
 
   return (
     <>

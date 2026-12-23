@@ -96,6 +96,19 @@ def _send_verification(user: User) -> None:
     )
 
 
+def password_problem(pw: str) -> str | None:
+    """Same rule as frontend/lib/password.ts: 10+ characters with a capital, a small letter, a number and a symbol."""
+    rules = (
+        ("10 characters or more", len(pw) >= 10),
+        ("a capital letter", any("A" <= c <= "Z" for c in pw)),
+        ("a small letter", any("a" <= c <= "z" for c in pw)),
+        ("a number", any("0" <= c <= "9" for c in pw)),
+        ("a symbol like ! @ #", any(not c.isspace() and not (c.isascii() and c.isalnum()) for c in pw)),
+    )
+    missing = [label for label, ok in rules if not ok]
+    return f"Password still needs: {', '.join(missing)}." if missing else None
+
+
 def _send_reset(user: User) -> None:
     # Binding to the current pw_hash invalidates the token once the password changes.
     token = make_purpose_token(user.id, RESET_PURPOSE, user.pw_hash, settings.reset_token_ttl_minutes * 60)
@@ -125,6 +138,24 @@ def register(req: RegisterReq, request: Request, response: Response, db: Session
     if not ratelimit.allow(f"register:{_client_ip(request)}", settings.register_max_per_ip, 3600):
         raise HTTPException(429, "Too many registration attempts. Try again later.")
 
+    details = {
+        "Full name": req.full_name,
+        "Mobile": req.mobile,
+        "College": req.college,
+        "Department": req.department,
+        "Year of study": req.year_of_study,
+        "College registration number": req.registration_number,
+    }
+    for label, value in details.items():
+        if not (value or "").strip():
+            raise HTTPException(422, f"Please fill in: {label}.")
+    mobile = req.mobile.strip()
+    if not (mobile.isascii() and mobile.isdigit() and len(mobile) == 10):
+        raise HTTPException(422, "Mobile number must be exactly 10 digits.")
+
+    if problem := password_problem(req.password):
+        raise HTTPException(422, problem)
+
     comp = comp_svc.get_competition(db)
     # Registration is allowed while the window is open OR before any window is
     # configured (dev/setup). Once the competition is active/ended, it closes.
@@ -147,11 +178,11 @@ def register(req: RegisterReq, request: Request, response: Response, db: Session
         pw_hash=hash_password(req.password),
         role=Role.participant,
         email_verified=False,
-        mobile=req.mobile,
-        college=req.college,
-        department=req.department,
-        year_of_study=req.year_of_study,
-        registration_number=req.registration_number,
+        mobile=mobile,
+        college=req.college.strip(),
+        department=req.department.strip(),
+        year_of_study=req.year_of_study.strip(),
+        registration_number=req.registration_number.strip(),
     )
     db.add(user)
     db.commit()
@@ -244,6 +275,8 @@ def forgot_password(req: ForgotPasswordReq, request: Request, db: Session = Depe
 
 @router.post("/reset-password")
 def reset_password(req: ResetPasswordReq, db: Session = Depends(get_db)):
+    if problem := password_problem(req.new_password):
+        raise HTTPException(422, problem)
     for user in db.scalars(select(User)):
         if read_purpose_token(req.token, RESET_PURPOSE, user.pw_hash) == user.id:
             user.pw_hash = hash_password(req.new_password)
