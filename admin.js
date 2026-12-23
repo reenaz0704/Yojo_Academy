@@ -1223,11 +1223,11 @@
        shown two seconds after the site opens. The server checks every field and the image again. ---- */
     P.adverts = () => page([['Adverts']], async () => {
       const r = await api.get('/admin/adverts'); const rows = r.items || [];
-      const PL = { both: 'Side and pop-up', side: 'Side margins only', popup: 'Pop-up only' };
+      const PL = { popup: 'Opening and idle pop-up', side: 'Idle pop-up only', both: 'Opening and idle pop-up' };
       const now = Date.now();
       const state = a => !a.active ? chip('Off', '') : a.endsAt && Date.parse(a.endsAt) <= now ? chip('Ended', 'r') : a.startsAt && Date.parse(a.startsAt) > now ? chip('Scheduled', 'b') : chip('Live', 'g');
       const firstPop = rows.find(a => a.active && (a.placement === 'popup' || a.placement === 'both') && (!a.startsAt || Date.parse(a.startsAt) <= now) && (!a.endsAt || Date.parse(a.endsAt) > now));
-      view.innerHTML = `<div class="card-h"><div><h1>Adverts</h1><p class="note">Posters on the public website. <b>Side margins</b>: one poster on each side of wide screens, flipping every 7 seconds to the next pair (so 4 adverts show as 2 pairs). <b>Pop-up</b>: shown once per visit, 2 seconds after the site opens; it uses the first live advert marked pop-up${firstPop ? ` (now: <b>${esc(firstPop.title)}</b>)` : ''}.</p></div><div class="r"><button class="btn btn-primary" data-act="adNew">Add advert</button></div></div>
+      view.innerHTML = `<div class="card-h"><div><h1>Adverts</h1><p class="note">Posters on the public website. <b>Opening pop-up</b>: shown once per visit, 2 seconds after the site opens; it uses the first live advert marked opening pop-up${firstPop ? ` (now: <b>${esc(firstPop.title)}</b>)` : ''}. <b>Idle pop-up</b>: after a minute without any activity on the home page, every live advert takes a turn.</p></div><div class="r"><button class="btn btn-primary" data-act="adNew">Add advert</button></div></div>
         <section class="card">${rows.length ? tbl(['Poster', 'Advert', 'Shows in', 'Order', 'Dates', 'Status', ''], rows.map(a => [
           a.image ? `<img src="${esc(a.image)}" alt="" style="width:64px;height:auto;border-radius:6px;border:1px solid var(--line,#24324a)">` : '–',
           `<b>${esc(a.title)}</b>${a.caption ? `<br><small class="note">${esc(a.caption)}</small>` : ''}${a.linkUrl ? `<br><small class="mono">${esc(a.linkLabel || 'Link')} → ${esc(a.linkUrl)}</small>` : ''}`,
@@ -1237,10 +1237,10 @@
           `<button class="btn btn-xs" data-act="adEdit" data-id="${a.id}">Edit</button> <button class="btn btn-xs" data-act="adToggle" data-id="${a.id}">${a.active ? 'Switch off' : 'Switch on'}</button> <button class="btn btn-xs btn-danger" data-act="adDel" data-id="${a.id}">Delete</button>`
         ])) : '<p class="note">No adverts yet. Add one with a poster image.</p>'}</section>
         <section class="card"><h2>Poster guidelines</h2><ul class="note" style="line-height:1.7">
-          <li><b>Image:</b> PNG, JPG or WebP, up to 3 MB. Portrait posters work best (about 2:3, for example 1080 × 1620 px). The side slot is up to 300 px wide.</li>
+          <li><b>Image:</b> PNG, JPG or WebP, up to 3 MB. Portrait posters work best (about 2:3, for example 1080 × 1620 px).</li>
           <li><b>Title:</b> what the poster says, in a few words. It is read out to screen-reader users and shown under the pop-up.</li>
           <li><b>Link:</b> where a click goes: a section of the site (<span class="mono">#training</span>, <span class="mono">#internships</span>, <span class="mono">#contact</span>), a page (<span class="mono">/login.html</span>) or an <span class="mono">https://</span> address. Leave empty for no link.</li>
-          <li><b>Order:</b> lower numbers show first. Adverts 1 and 2 are the first pair (left, right), 3 and 4 the second pair.</li>
+          <li><b>Order:</b> lower numbers show first.</li>
           <li><b>Dates:</b> optional. An advert shows only between its start and end date.</li>
           <li>To hide an advert for a while, <b>switch it off</b> instead of deleting it.</li></ul></section>`;
       const toLocal = v => { if (!v) return ''; const d = new Date(v); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
@@ -1251,7 +1251,7 @@
           <label>Short line (shown under the pop-up)<input name="caption" maxlength="240" value="${esc(a.caption || '')}" placeholder="Job-oriented training. Limited seats."></label>
           <div class="grid g2"><label>Link<input name="linkUrl" maxlength="500" value="${esc(a.linkUrl || '')}" placeholder="#training or https://…"></label>
           <label>Button text<input name="linkLabel" maxlength="40" value="${esc(a.linkLabel || '')}" placeholder="Enroll now"></label></div>
-          <div class="grid g2"><label>Shows in<select name="placement">${Object.entries(PL).map(([k, l]) => `<option value="${k}" ${(a.placement || 'both') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+          <div class="grid g2"><label>Shows in<select name="placement">${Object.entries(PL).filter(([k]) => k !== (a.placement === 'both' ? 'popup' : 'both')).map(([k, l]) => `<option value="${k}" ${(a.placement || 'popup') === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
           <label>Order<input name="sortOrder" type="number" min="-999" max="9999" value="${a.sortOrder ?? rows.length + 1}"></label></div>
           <div class="grid g2"><label>Start (optional)<input name="startsAt" type="datetime-local" value="${toLocal(a.startsAt)}"></label>
           <label>End (optional)<input name="endsAt" type="datetime-local" value="${toLocal(a.endsAt)}"></label></div>

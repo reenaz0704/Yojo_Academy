@@ -143,6 +143,9 @@ services:
     image: ${REGISTRY:?}/yojo-api:${TAG:-latest}
     restart: unless-stopped
     command: ["node", "dist/worker.js"]
+    # The image's check calls the API port, which the worker does not open, so it always reported "unhealthy".
+    # A worker that crashes exits, and the restart policy brings it back.
+    healthcheck: { disable: true }
     environment: *backend-env
     volumes: [storage:/data/storage]
     read_only: true
