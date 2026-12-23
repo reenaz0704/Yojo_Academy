@@ -1469,7 +1469,7 @@ nav.main a::after{left:.95rem;right:.95rem}
         <p class="lead" style="font-size:.95rem">Jeopardy board across web, crypto, forensics, OSINT and pwn. A certificate for every team that scores.</p>
         <div class="note">Time left</div>
         <div class="countdown" id="cd"><div><b>00</b><span>HRS</span></div><div><b>00</b><span>MIN</span></div><div><b>00</b><span>SEC</span></div></div>
-        <div style="display:flex;gap:.6rem;flex-wrap:wrap"><button class="btn btn-primary" data-open="auth">Log in to join</button><button class="btn btn-ghost" id="toBoard">Try warm-up board</button></div>
+        <div style="display:flex;gap:.6rem;flex-wrap:wrap"><a class="btn btn-primary" href="https://ctf.yojoacademy.com/register">Register to join</a><button class="btn btn-ghost" id="toBoard">Try warm-up board</button></div>
       </div>
       <div class="grid" style="gap:1rem">
         <div class="card event scan"><span class="chip b">Upcoming</span><h3>Web Breakers Sprint</h3><div class="meta"><span>18 Jan 2027</span><span>6 h</span><span>Solo</span></div><button class="btn btn-sm btn-ghost" data-remind data-event="web-breakers-sprint">Remind me</button></div>
@@ -1500,7 +1500,7 @@ nav.main a::after{left:.95rem;right:.95rem}
     </div>
   </div>
   <div class="sec wrap ctfreg-sec" id="ctfRegSec" style="max-width:900px">
-    <div class="sec-head"><span class="eyebrow">Yojo Winter CTF</span><h2 data-decrypt>Register for the CTF</h2><p class="lead" style="font-size:1rem">Free to join. Each participant registers individually. We send the event link and rules to your email.</p></div>
+    <div class="sec-head"><span class="eyebrow">Yojo Winter CTF</span><h2 data-decrypt>Register for the CTF</h2><p class="lead" style="font-size:1rem">Free to join. Each participant registers individually.</p></div>
     <div class="card ctfreg-card" id="ctfRegInline"></div>
   </div>
 </section>
@@ -2068,11 +2068,11 @@ const CTF_KEY='yojo_ctf_registrations',CTF_EVENT='Yojo Winter CTF';
 const ctfAll=()=>{try{return JSON.parse(localStorage.getItem(CTF_KEY))||[]}catch(e){return[]}};
 const ctfMine=()=>{const id=store.get('ctfRegId','');return id?ctfAll().find(r=>r.id===id):null};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-// CTF registration and login live on their own pages (ctf-register.html, ctf-login.html, ctf-dashboard.html)
-const ctfIn=()=>{try{const x=JSON.parse(sessionStorage.getItem('yojo_ctf_session'));return x&&x.exp>Date.now()}catch(_){return false}};
-const ctfButtons=()=>ctfIn()?`<a class="btn btn-primary" href="ctf-dashboard.html" data-ctf-nav="mine">Go to My CTF</a>`:`<a class="btn btn-primary" href="ctf-register.html" data-ctf-nav="register">Register</a><a class="btn btn-ghost" href="ctf-login.html?next=ctf-dashboard.html" data-ctf-nav="login">Log in</a>`;
+// The CTF has its own site with its own accounts: every CTF button goes there (old ctf-*.html addresses are redirected in deploy/frontend/nginx.conf)
+const CTF_SITE='https://ctf.yojoacademy.com';
+const ctfButtons=()=>`<a class="btn btn-primary" href="${CTF_SITE}/register" data-ctf-nav="register">Register</a><a class="btn btn-ghost" href="${CTF_SITE}/login" data-ctf-nav="login">Log in</a>`;
 function renderCtfInline(){const box=$('#ctfRegInline');if(!box)return;
-  box.innerHTML=`<div style="display:flex;gap:.7rem;flex-wrap:wrap">${ctfButtons()}</div><p class="note" style="margin-top:.8rem">New to the CTF? Register. Already registered? You can log in with your username, password and a one-time code.</p>`}
+  box.innerHTML=`<div style="display:flex;gap:.7rem;flex-wrap:wrap">${ctfButtons()}</div><p class="note" style="margin-top:.8rem">Registration opens on our CTF site, ctf.yojoacademy.com. Already registered there? Log in with your email and password.</p>`}
 function ctfGate(){modal(`<span class="chip a">${CTF_EVENT}</span><h2 style="font-size:1.6rem;margin:.8rem 0 .3rem">Capture the Flag</h2><p class="lead" style="font-size:.92rem;margin-bottom:1rem">Free to join. Register individually to take part.</p>
   <div style="display:flex;gap:.7rem;flex-wrap:wrap">${ctfButtons()}</div>
   <p class="note" style="margin-top:.9rem">New here? Register. If you are already registered, you can log in.</p>
