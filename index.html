@@ -2076,7 +2076,7 @@ function renderCtfInline(){const box=$('#ctfRegInline');if(!box)return;
 function ctfGate(){modal(`<span class="chip a">${CTF_EVENT}</span><h2 style="font-size:1.6rem;margin:.8rem 0 .3rem">Capture the Flag</h2><p class="lead" style="font-size:.92rem;margin-bottom:1rem">Free to join. Register individually to take part.</p>
   <div style="display:flex;gap:.7rem;flex-wrap:wrap">${ctfButtons()}</div>
   <p class="note" style="margin-top:.9rem">New here? Register. If you are already registered, you can log in.</p>
-  <p style="margin-top:.6rem"><a href="#ctf" data-go="ctf" onclick="closeModal()">Just look around the CTF page ▸</a></p>`);
+  <p style="margin-top:.6rem"><a href="#ctf" data-go="ctf" onclick="document.getElementById('mx').click()">Just look around the CTF page ▸</a></p>`);
   window.YojoInsight&&YojoInsight.track('popup_shown',{feature:'ctf_gate'})}
 renderCtfInline();
 
