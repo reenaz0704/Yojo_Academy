@@ -32,6 +32,9 @@ import {
   StaffTotpDto,
   TrainerProfileDto,
   VerifyOtpDto,
+  StudentPasswordLinkDto,
+  StudentPasswordLoginDto,
+  StudentSetPasswordDto,
 } from './dto/auth.dto';
 import { metaOf, sendSession } from './http';
 import { StaffAuthService } from './staff-auth.service';
@@ -75,6 +78,40 @@ export class AuthController {
   @RateLimit('otp_verify_ip')
   async verifyOtp(@Body() dto: VerifyOtpDto, @Req() req: AppRequest, @Res({ passthrough: true }) res: Response) {
     return this.studentResult(await this.students.verifyOtp(dto.challengeId, dto.code, metaOf(req), dto.gate), res);
+  }
+
+  @Post('student/password-link')
+  @Public()
+  @HttpCode(202)
+  @RateLimit('password_forgot_ip')
+  passwordLink(@Body() dto: StudentPasswordLinkDto) {
+    // Not awaited on purpose: same answer and timing whether or not the account exists.
+    void this.students.sendPasswordLink(dto.identifier).catch(() => undefined);
+    return { status: 'sent_if_account_exists' };
+  }
+
+  @Post('student/set-password')
+  @Public()
+  @HttpCode(200)
+  @RateLimit('password_forgot_ip')
+  async setPassword(
+    @Body() dto: StudentSetPasswordDto,
+    @Req() req: AppRequest,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return this.studentResult(await this.students.setPasswordWithLink(dto.token, dto.password, metaOf(req)), res);
+  }
+
+  @Post('student/login')
+  @Public()
+  @HttpCode(200)
+  @RateLimit('staff_login_ip')
+  async passwordLogin(
+    @Body() dto: StudentPasswordLoginDto,
+    @Req() req: AppRequest,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return this.studentResult(await this.students.passwordLogin(dto.identifier, dto.password, metaOf(req)), res);
   }
 
   @Post('google')
