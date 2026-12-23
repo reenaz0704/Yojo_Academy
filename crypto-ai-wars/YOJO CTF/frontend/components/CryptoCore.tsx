@@ -1,20 +1,20 @@
 "use client";
-// 3D "crypto AI core": a forged-metal icosahedron (Doom armour) inside a lime lattice,
+// 3D "crypto AI core": a forged-metal icosahedron (Doom armour) inside an orange lattice,
 // gyroscope rings and orbiting cipher glyphs. Pauses off-screen; one still frame with reduced motion.
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
+import { readPalette, useThemeName } from "@/lib/palette";
 
 const GLYPHS = ["AES", "RSA", "SHA", "0x7F", "λ", "AI", "∑", "01", "ECC", "#", "XOR", "Ω", "{ }", "≠", "π", "256"];
-const LIME = 0xc5e66b, TOXIC = 0x83a82d, EMERALD = 0x0e3b2e;
 
-function glyphTexture(text: string) {
+function glyphTexture(text: string, fill: string, glow: string, blur: number) {
   const c = document.createElement("canvas");
   c.width = 256; c.height = 128;
   const g = c.getContext("2d")!;
   g.font = "700 64px 'JetBrains Mono', monospace";
   g.textAlign = "center"; g.textBaseline = "middle";
-  g.shadowColor = "#C5E66B"; g.shadowBlur = 18;
-  g.fillStyle = "#E3F5B5"; g.fillText(text, 128, 66);
+  g.shadowColor = glow; g.shadowBlur = blur;
+  g.fillStyle = fill; g.fillText(text, 128, 66);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -22,9 +22,11 @@ function glyphTexture(text: string) {
 
 export default function CryptoCore({ className }: { className?: string }) {
   const host = useRef<HTMLDivElement>(null);
+  const theme = useThemeName();
 
   useEffect(() => {
-    const el = host.current; if (!el) return;
+    const el = host.current; if (!el || !theme) return;
+    const c = readPalette(), LIME = c.lime, TOXIC = c.toxic;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let renderer: THREE.WebGLRenderer;
     try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" }); }
@@ -42,7 +44,7 @@ export default function CryptoCore({ className }: { className?: string }) {
     // forged-metal core
     const core = new THREE.Mesh(
       new THREE.IcosahedronGeometry(1.15, 1),
-      new THREE.MeshStandardMaterial({ color: EMERALD, metalness: 0.92, roughness: 0.28, flatShading: true, emissive: 0x0a2a10, emissiveIntensity: 0.6 }),
+      new THREE.MeshStandardMaterial({ color: c.light ? c.lime : c.emerald, metalness: c.light ? 0.35 : 0.92, roughness: 0.28, flatShading: true, emissive: c.moss, emissiveIntensity: c.light ? 0.25 : 0.35 }),
     );
     rig.add(core);
     // inner energy
@@ -58,7 +60,7 @@ export default function CryptoCore({ className }: { className?: string }) {
     const pos = (lattice.geometry.attributes.position as THREE.BufferAttribute);
     const beads = new THREE.Points(
       new THREE.BufferGeometry().setAttribute("position", pos.clone()),
-      new THREE.PointsMaterial({ color: 0xf1ffd5, size: 0.06, transparent: true, opacity: 0.95 }),
+      new THREE.PointsMaterial({ color: c.spark, size: 0.08, transparent: true, opacity: 0.95 }),
     );
     rig.add(beads);
 
@@ -74,7 +76,7 @@ export default function CryptoCore({ className }: { className?: string }) {
     // orbiting cipher glyphs
     const glyphs: { s: THREE.Sprite; r: number; a: number; y: number; v: number }[] = [];
     GLYPHS.forEach((t, i) => {
-      const mat = new THREE.SpriteMaterial({ map: glyphTexture(t), transparent: true, depthWrite: false, opacity: 0.85 });
+      const mat = new THREE.SpriteMaterial({ map: glyphTexture(t, c.pale, c.light ? "#FFFFFF" : c.lime, 18), transparent: true, depthWrite: false, opacity: 0.85 });
       const s = new THREE.Sprite(mat);
       s.scale.set(0.62, 0.31, 1);
       const g = { s, r: 2.4 + (i % 4) * 0.28, a: (i / GLYPHS.length) * Math.PI * 2, y: ((i % 5) - 2) * 0.42, v: 0.12 + (i % 3) * 0.05 };
@@ -91,11 +93,11 @@ export default function CryptoCore({ className }: { className?: string }) {
       new THREE.PointsMaterial({ color: TOXIC, size: 0.025, transparent: true, opacity: 0.7 }));
     scene.add(field);
 
-    // light: cold ambient, lime heart, emerald rim, a hard key for the metal
-    scene.add(new THREE.AmbientLight(0x1b2a20, 1.2));
+    // light: soft ambient, warm heart, violet rim, a hard key for the metal
+    scene.add(new THREE.AmbientLight(c.light ? 0xffe3ee : 0x2a1b22, 1.2));
     const inner = new THREE.PointLight(LIME, 18, 6); rig.add(inner);
-    const key = new THREE.DirectionalLight(0xe9ffd0, 2.2); key.position.set(3, 4, 5); scene.add(key);
-    const rim = new THREE.DirectionalLight(0x2e7d5b, 3); rim.position.set(-4, -2, -3); scene.add(rim);
+    const key = new THREE.DirectionalLight(0xfff0f5, 2.2); key.position.set(3, 4, 5); scene.add(key);
+    const rim = new THREE.DirectionalLight(c.toxic, 3); rim.position.set(-4, -2, -3); scene.add(rim);
 
     const resize = () => {
       const w = el.clientWidth, h = el.clientHeight || w;
@@ -142,7 +144,7 @@ export default function CryptoCore({ className }: { className?: string }) {
       });
       renderer.dispose(); renderer.domElement.remove();
     };
-  }, []);
+  }, [theme]);
 
   return <div ref={host} className={`crypto-core ${className ?? ""}`} aria-hidden="true" />;
 }

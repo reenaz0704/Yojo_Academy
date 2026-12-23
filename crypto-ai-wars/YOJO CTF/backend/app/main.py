@@ -12,6 +12,7 @@ from sqlalchemy import text
 
 from app.core.config import settings
 from app.core.database import engine
+from app.core.gate import RequestGate
 from app.routers import (
     admin,
     auth,
@@ -65,6 +66,10 @@ async def security_headers(request: Request, call_next):
     # API responses are JSON/file; a strict CSP keeps any error HTML inert.
     response.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
     return response
+
+
+# Added last, so it is the outermost layer: requests wait here before anything else runs.
+app.add_middleware(RequestGate)
 
 
 for r in (auth, teams, challenges, submissions, scoreboard, dashboard, admin):

@@ -26,12 +26,14 @@ export default function Scoreboard() {
     const src = new EventSource(`${base}/api/events`);
     src.addEventListener("open", () => setLive(true));
     src.addEventListener("error", () => setLive(false));
-    const refresh = () => load();
+    // One solve sends two events, and everyone gets them together: wait 1.5 to 3.5 s, then reload once.
+    let wait: ReturnType<typeof setTimeout> | undefined;
+    const refresh = () => { wait ??= setTimeout(() => { wait = undefined; load(); }, 1500 + Math.random() * 2000); };
     src.addEventListener("scoreboard_dirty", refresh);
     src.addEventListener("solve", refresh);
     es.current = src;
     const poll = setInterval(load, 30000); // safety net if SSE drops
-    return () => { src.close(); clearInterval(poll); };
+    return () => { src.close(); clearInterval(poll); clearTimeout(wait); };
   }, []);
 
   const rows = (b?.entries ?? []).filter((e) => e.name.toLowerCase().includes(q.toLowerCase()));

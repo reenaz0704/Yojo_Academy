@@ -12,15 +12,15 @@ export default function AIChip() {
     <div className="chip-stage" data-sr>
       <svg viewBox="0 0 600 360" className="ai-chip" role="img" aria-label="AI cryptography chip">
         <defs>
-          <linearGradient id="die" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#1E2E26" /><stop offset=".5" stopColor="#0A1D15" /><stop offset="1" stopColor="#020906" /></linearGradient>
-          <radialGradient id="coreGlow"><stop offset="0" stopColor="#F1FFD5" /><stop offset=".35" stopColor="#C5E66B" /><stop offset="1" stopColor="#83A82D" stopOpacity="0" /></radialGradient>
+          <linearGradient id="die" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="var(--panel-hi)" /><stop offset=".5" stopColor="var(--surface)" /><stop offset="1" stopColor="var(--emerald)" /></linearGradient>
+          <radialGradient id="coreGlow"><stop offset="0" stopColor="var(--btn-hi)" /><stop offset=".35" stopColor="var(--lime)" /><stop offset="1" stopColor="var(--toxic)" stopOpacity="0" /></radialGradient>
         </defs>
         {TRACES.map((d, i) => <path key={i} d={d} className="trace" style={{ ["--t" as any]: i }} />)}
         {TRACES.map((d, i) => <path key={`p${i}`} d={d} className="pulse" style={{ ["--t" as any]: i }} />)}
         {Array.from({ length: 10 }).map((_, i) => <rect key={`l${i}`} x="198" y={118 + i * 14} width="12" height="4" className="pin" />)}
         {Array.from({ length: 10 }).map((_, i) => <rect key={`r${i}`} x="390" y={118 + i * 14} width="12" height="4" className="pin" />)}
         <rect x="210" y="110" width="180" height="160" rx="6" fill="url(#die)" className="die" />
-        <rect x="222" y="122" width="156" height="136" rx="3" fill="none" stroke="rgba(197,230,107,.25)" />
+        <rect x="222" y="122" width="156" height="136" rx="3" fill="none" stroke="rgba(var(--lime-rgb), .25)" />
         {Array.from({ length: 6 }).map((_, r) => Array.from({ length: 6 }).map((_, c) => (
           <rect key={`${r}-${c}`} x={236 + c * 22} y={136 + r * 18} width="14" height="10" rx="1.5" className="cell" style={{ ["--c" as any]: (r * 6 + c) % 9 }} />
         )))}

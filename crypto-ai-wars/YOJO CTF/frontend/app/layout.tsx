@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 // Set the theme before paint to avoid a flash.
-const themeScript = `(function(){try{var t=localStorage.getItem('caw-theme')||'dark';document.documentElement.setAttribute('data-theme',t);}catch(e){document.documentElement.setAttribute('data-theme','dark');}})();`;
+const themeScript = `(function(){try{var t=localStorage.getItem('caw-theme-solar')||'light';document.documentElement.setAttribute('data-theme',t);}catch(e){document.documentElement.setAttribute('data-theme','light');}})();`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

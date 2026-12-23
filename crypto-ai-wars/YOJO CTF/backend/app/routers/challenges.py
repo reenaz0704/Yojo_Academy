@@ -19,8 +19,6 @@ from app.core.database import get_db
 from app.models import (
     Challenge,
     ChallengeSolve,
-    ChallengeStatus,
-    Competition,
     FirstBlood,
     HintUsage,
     InvestigationNote,
@@ -28,19 +26,20 @@ from app.models import (
 )
 from app.schemas import NotesReq
 from app.security.deps import competitor_key, current_user, require_csrf
-from app.services import competition as comp_svc
+from app.services import competition as comp_svc, progression
 
 router = APIRouter(prefix="/api/challenges", tags=["challenges"])
 
 
-def _visible(db: Session, comp: Competition) -> list[Challenge]:
-    rows = db.scalars(
-        select(Challenge).where(Challenge.status == ChallengeStatus.published)
-    ).all()
-    from app.core.database import utcnow
-
-    now = utcnow()
-    return [c for c in rows if not (c.release_at and c.release_at > now)]
+def _open_challenge(db: Session, code: str, ckey: str) -> Challenge:
+    """The published challenge, or 404 if it is not visible and 403 if it is still locked."""
+    path = progression.ordered_visible(db)
+    ch = next((c for c in path if c.code == code.upper()), None)
+    if ch is None:
+        raise HTTPException(404, "Challenge not found.")
+    if ch.id not in progression.unlocked_ids(path, progression.solved_ids(db, ckey)):
+        raise HTTPException(403, progression.LOCKED_MESSAGE)
+    return ch
 
 
 def _solve_counts(db: Session) -> dict[int, int]:
@@ -50,7 +49,7 @@ def _solve_counts(db: Session) -> dict[int, int]:
     return {cid: n for cid, n in rows}
 
 
-def _card(ch: Challenge, *, solved: bool, solves: int, first_blood_key: str | None) -> dict:
+def _card(ch: Challenge, *, step: int, locked: bool, solved: bool, solves: int, first_blood_key: str | None) -> dict:
     return {
         "code": ch.code,
         "name": ch.name,
@@ -59,7 +58,10 @@ def _card(ch: Challenge, *, solved: bool, solves: int, first_blood_key: str | No
         "secondary_category": ch.secondary_category.slug if ch.secondary_category else None,
         "difficulty": ch.difficulty.value,
         "points": ch.points,
-        "short_description": (ch.description or "")[:180],
+        "step": step,
+        "locked": locked,
+        # A locked mission shows its name and value only, never its briefing.
+        "short_description": "" if locked else (ch.description or "")[:180],
         "solve_count": solves,
         "solved": solved,
         "workspace": ch.workspace,
@@ -69,19 +71,19 @@ def _card(ch: Challenge, *, solved: bool, solves: int, first_blood_key: str | No
 
 @router.get("")
 def list_challenges(db: Session = Depends(get_db), user: User = Depends(current_user)):
-    comp = comp_svc.get_competition(db)
-    ckey = competitor_key(user)
     solves = _solve_counts(db)
-    my_solved = {
-        s.challenge_id for s in db.scalars(select(ChallengeSolve).where(ChallengeSolve.competitor_key == ckey))
-    }
+    my_solved = progression.solved_ids(db, competitor_key(user))
+    path = progression.ordered_visible(db)
+    unlocked = progression.unlocked_ids(path, my_solved)
     fb = {f.challenge_id: f.competitor_key for f in db.scalars(select(FirstBlood))}
 
     out = []
-    for ch in sorted(_visible(db, comp), key=lambda c: (c.points, c.order, c.code)):
+    for step, ch in enumerate(path, start=1):
         out.append(
             _card(
                 ch,
+                step=step,
+                locked=ch.id not in unlocked,
                 solved=ch.id in my_solved,
                 solves=solves.get(ch.id, 0),
                 first_blood_key=fb.get(ch.id),
@@ -93,11 +95,8 @@ def list_challenges(db: Session = Depends(get_db), user: User = Depends(current_
 @router.get("/{code}")
 def challenge_detail(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
     comp = comp_svc.get_competition(db)
-    ch = db.scalar(select(Challenge).where(Challenge.code == code.upper()))
-    if ch is None or ch not in _visible(db, comp):
-        raise HTTPException(404, "Challenge not found.")
-
     ckey = competitor_key(user)
+    ch = _open_challenge(db, code, ckey)
     solved = db.scalar(
         select(ChallengeSolve).where(
             ChallengeSolve.competitor_key == ckey, ChallengeSolve.challenge_id == ch.id
@@ -157,10 +156,7 @@ def challenge_detail(code: str, db: Session = Depends(get_db), user: User = Depe
 def download_evidence(
     code: str, attachment_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)
 ):
-    comp = comp_svc.get_competition(db)
-    ch = db.scalar(select(Challenge).where(Challenge.code == code.upper()))
-    if ch is None or ch not in _visible(db, comp):
-        raise HTTPException(404, "Challenge not found.")
+    ch = _open_challenge(db, code, competitor_key(user))
     att = next((a for a in ch.attachments if a.id == attachment_id), None)
     if att is None:
         raise HTTPException(404, "Attachment not found.")
@@ -183,11 +179,8 @@ def download_evidence(
 
 @router.post("/notes", dependencies=[Depends(require_csrf)])
 def save_notes(req: NotesReq, db: Session = Depends(get_db), user: User = Depends(current_user)):
-    comp = comp_svc.get_competition(db)
-    ch = db.scalar(select(Challenge).where(Challenge.code == req.challenge_code.upper()))
-    if ch is None or ch not in _visible(db, comp):
-        raise HTTPException(404, "Challenge not found.")
     ckey = competitor_key(user)
+    ch = _open_challenge(db, req.challenge_code, ckey)
     note = db.scalar(
         select(InvestigationNote).where(
             InvestigationNote.competitor_key == ckey, InvestigationNote.challenge_id == ch.id

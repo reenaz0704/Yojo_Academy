@@ -21,7 +21,7 @@ from app.models import (
 from app.schemas import SubmitFlagReq, UnlockHintReq
 from app.security.crypto import verify_flag_digest
 from app.security.deps import competitor_key, current_user, require_csrf
-from app.services import competition as comp_svc, scoring
+from app.services import competition as comp_svc, progression, scoring
 from app.services.events import publish
 
 router = APIRouter(prefix="/api", tags=["submissions"])
@@ -47,6 +47,8 @@ def submit_flag(
     ch = db.scalar(select(Challenge).where(Challenge.code == req.challenge_code.upper()))
     if ch is None or ch.status != ChallengeStatus.published:
         raise HTTPException(404, "Challenge unavailable.")
+    if not progression.is_unlocked(db, ckey, ch):
+        raise HTTPException(403, progression.LOCKED_MESSAGE)
 
     submitted = req.flag.strip()
     if not _FLAG_RE.match(submitted):
@@ -115,6 +117,8 @@ def unlock_hint(
         raise HTTPException(404, "Challenge unavailable.")
 
     ckey = competitor_key(user)
+    if not progression.is_unlocked(db, ckey, ch):
+        raise HTTPException(403, progression.LOCKED_MESSAGE)
     charged = scoring.unlock_hint(db, competitor_key=ckey, user_id=user.id, hint=hint)
     if charged:
         publish("scoreboard_dirty", {})

@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Download, Flag, Lightbulb, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, Download, Flag, Lightbulb, CheckCircle2, Lock } from "lucide-react";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import { api, ApiError } from "@/lib/api";
@@ -34,11 +34,12 @@ export default function ChallengePage() {
   const [msg, setMsg] = useState<{ t: string; ok: boolean } | null>(null);
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
+  const [blocked, setBlocked] = useState("");
   const [fx, setFx] = useState<{ kind: "correct" | "wrong"; key: number } | null>(null);
 
   async function load() {
     try { const det = await api.get<Detail>(`/challenges/${code}`); setD(det); setNotes(det.notes); }
-    catch (e) { if (e instanceof ApiError && e.status === 401) router.push("/login"); }
+    catch (e) { if (e instanceof ApiError && e.status === 401) router.push("/login"); else setBlocked(e instanceof ApiError ? e.message : "Could not load this challenge."); }
   }
   useEffect(() => { load(); }, [code]);
 
@@ -65,6 +66,7 @@ export default function ChallengePage() {
     catch (e) { setMsg({ t: e instanceof ApiError ? e.message : "Could not save notes.", ok: false }); }
   }
 
+  if (!d && blocked) return (<><Nav /><main className="container" style={{ paddingTop: 28 }}><div className="card pad-lg empty"><Lock size={28} /><p>{blocked}</p><Link href="/challenges" className="btn">Back to challenges</Link></div></main><Footer /></>);
   if (!d) return (<><Nav /><main className="container" style={{ paddingTop: 28 }}><div className="skeleton" style={{ height: 240 }} /></main><Footer /></>);
 
   const base = process.env.NEXT_PUBLIC_API_BASE ?? "";

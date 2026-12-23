@@ -17,7 +17,7 @@ const CONFETTI = Array.from({ length: 70 }, (_, i) => ({
   left: `${Math.round((i * 37) % 100)}%`,
   delay: `${((i * 0.13) % 3).toFixed(2)}s`,
   dur: `${(2.6 + (i % 5) * 0.5).toFixed(2)}s`,
-  color: ["#FFD44D", "#C5E66B", "#C4CDD6", "#35E08E", "#FF7A7A"][i % 5],
+  color: ["#FFD44D", "#FF7A2F", "#C4CDD6", "#A66BFF", "#FF7A7A"][i % 5],
   rot: `${(i * 47) % 360}deg`,
 }));
 
@@ -91,14 +91,16 @@ export default function Projector() {
     api.get<Status>("/competition/status").then(setSt).catch(() => {});
     const base = process.env.NEXT_PUBLIC_API_BASE ?? "";
     let src: EventSource | null = null;
+    let wait: ReturnType<typeof setTimeout> | undefined; // the server rebuilds the board once per second
+    const refresh = () => { wait ??= setTimeout(() => { wait = undefined; load(); }, 1200); };
     const connect = () => {
       src = new EventSource(`${base}/api/events`);
       src.addEventListener("open", () => setLive(true));
       src.addEventListener("error", () => setLive(false));
-      src.addEventListener("scoreboard_dirty", () => load());
+      src.addEventListener("scoreboard_dirty", refresh);
       src.addEventListener("solve", (ev: MessageEvent) => {
         try { const d = JSON.parse(ev.data); const item: Feed = { id: ++feedId.current, kind: "solve", name: d.name, challenge: d.challenge, points: d.points }; setFeed((f) => [item, ...f].slice(0, 7)); } catch {}
-        load();
+        refresh();
       });
       src.addEventListener("first_blood", (ev: MessageEvent) => {
         try { const d = JSON.parse(ev.data); const item: Feed = { id: ++feedId.current, kind: "first_blood", name: d.name, challenge: d.challenge }; setFeed((f) => [item, ...f].slice(0, 7)); enqueueAchv({ kind: "first_blood", name: d.name, challenge: d.challenge }); } catch {}
@@ -109,7 +111,7 @@ export default function Projector() {
     const watchdog = setInterval(() => { if (src && src.readyState === 2) { src.close(); connect(); } }, 15000);
     const onFs = () => setFs(!!document.fullscreenElement);
     document.addEventListener("fullscreenchange", onFs);
-    return () => { src?.close(); clearInterval(poll); clearInterval(watchdog); document.removeEventListener("fullscreenchange", onFs); };
+    return () => { src?.close(); clearTimeout(wait); clearInterval(poll); clearInterval(watchdog); document.removeEventListener("fullscreenchange", onFs); };
   }, []);
 
   // Countdown target

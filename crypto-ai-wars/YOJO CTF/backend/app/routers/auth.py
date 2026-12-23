@@ -46,6 +46,13 @@ def _client_ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
+def _email_link_allowed(kind: str, email: str, request: Request) -> bool:
+    """Few emails per mailbox, and a cap per address that still fits a college on one connection."""
+    return ratelimit.allow(f"{kind}:{_client_ip(request)}", settings.email_link_max_per_ip, 3600) and ratelimit.allow(
+        f"{kind}:{email.lower().strip()}", settings.email_link_max_per_email, 3600
+    )
+
+
 def _issue_session(db: Session, response: Response, user: User) -> str:
     token_id = new_token_id()
     token, exp = make_session_token(user.id, token_id)
@@ -115,7 +122,7 @@ def _user_out(user: User) -> UserOut:
 
 @router.post("/register", response_model=UserOut)
 def register(req: RegisterReq, request: Request, response: Response, db: Session = Depends(get_db)):
-    if not ratelimit.allow(f"register:{_client_ip(request)}", 20, 3600):
+    if not ratelimit.allow(f"register:{_client_ip(request)}", settings.register_max_per_ip, 3600):
         raise HTTPException(429, "Too many registration attempts. Try again later.")
 
     comp = comp_svc.get_competition(db)
@@ -213,7 +220,7 @@ def verify_email(req: VerifyEmailReq, db: Session = Depends(get_db)):
 
 @router.post("/resend-verification")
 def resend_verification(req: ResendVerificationReq, request: Request, db: Session = Depends(get_db)):
-    if not ratelimit.allow(f"resend:{_client_ip(request)}", 5, 3600):
+    if not _email_link_allowed("resend", req.email, request):
         raise HTTPException(429, "Too many requests. Try again later.")
     user = db.scalar(select(User).where(func.lower(User.email) == req.email.lower().strip()))
     if user and not user.email_verified:
@@ -225,7 +232,7 @@ def resend_verification(req: ResendVerificationReq, request: Request, db: Sessio
 
 @router.post("/forgot-password")
 def forgot_password(req: ForgotPasswordReq, request: Request, db: Session = Depends(get_db)):
-    if not ratelimit.allow(f"forgot:{_client_ip(request)}", 5, 3600):
+    if not _email_link_allowed("forgot", req.email, request):
         raise HTTPException(429, "Too many requests. Try again later.")
     user = db.scalar(select(User).where(func.lower(User.email) == req.email.lower().strip()))
     if user:

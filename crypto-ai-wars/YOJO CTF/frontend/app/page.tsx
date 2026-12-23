@@ -21,6 +21,11 @@ type Status = {
 
 export default function Home() {
   const [st, setSt] = useState<Status | null>(null);
+  // null while we ask the server, so a signed-in player never sees "Register Now" flash up
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  useEffect(() => {
+    api.get("/auth/me").then(() => setSignedIn(true)).catch(() => setSignedIn(false));
+  }, []);
   useEffect(() => { api.get<Status>("/competition/status").then(setSt).catch(() => {}); }, []);
 
   const days = [
@@ -43,7 +48,9 @@ export default function Home() {
               <p className="tagline reveal" style={{ color: "var(--accent)", marginTop: 6, ["--i" as any]: 3 }}>HUNT THE THREAT. BREAK THE CIPHER. CAPTURE THE FLAG.</p>
 
               <div className="row-wrap reveal" style={{ marginTop: 24, ["--i" as any]: 4 }}>
-                <Link href="/register" className="btn btn-primary">Register Now</Link>
+                {signedIn
+                  ? <Link href="/challenges" className="btn btn-primary">Go to Challenges</Link>
+                  : <Link href="/register" className="btn btn-primary" style={signedIn === null ? { visibility: "hidden" } : undefined}>Register Now</Link>}
                 <Link href="/scoreboard" className="btn">View Scoreboard</Link>
               </div>
             </div>
@@ -114,7 +121,7 @@ export default function Home() {
   );
 }
 
-// Hero emblem: prefers a custom artwork at /brand/hero-emblem.png (drop the
+// Hero emblem: prefers a custom artwork at /brand/hero-emblem-solar.webp (drop the
 // organizer-supplied shield there). Falls back to the built-in SVG shield if the
 // image is missing, so the page always renders.
 function HeroEmblem() {
@@ -122,7 +129,7 @@ function HeroEmblem() {
   if (imgOk) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
-      <img className="hero-emblem" src="/brand/hero-emblem.png" alt="Crypto AI Wars emblem"
+      <img className="hero-emblem" src="/brand/hero-emblem-solar.webp" alt="Crypto AI Wars emblem"
         style={{ width: "min(340px, 74vw)", height: "auto" }} onError={() => setImgOk(false)} />
     );
   }

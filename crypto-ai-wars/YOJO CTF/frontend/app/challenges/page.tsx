@@ -11,7 +11,7 @@ import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import { api, ApiError } from "@/lib/api";
 
-type Ch = { code: string; name: string; category: string; category_name: string; difficulty: string; points: number; short_description: string; solve_count: number; solved: boolean; first_blood: boolean; };
+type Ch = { code: string; name: string; category: string; category_name: string; difficulty: string; points: number; short_description: string; solve_count: number; solved: boolean; first_blood: boolean; step: number; locked: boolean; };
 
 const DIFF_ORDER: Record<string, number> = { easy: 0, medium: 1, hard: 2, extreme: 3 };
 
@@ -23,6 +23,13 @@ function preview(s: string): string {
     .replace(/[*_`#>]/g, "")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+// Missions open one at a time: a locked one is a plain card, not a link (the server refuses it too).
+function ChallengeCard({ c, i, children }: { c: Ch; i: number; children: React.ReactNode }) {
+  const style = { color: "inherit", textDecoration: "none", ["--i" as any]: Math.min(i, 8) };
+  if (c.locked) return <div className="card reveal chal" data-diff={c.difficulty} data-locked="1" aria-disabled="true" style={style}>{children}</div>;
+  return <Link href={`/challenges/${c.code}`} className="card card-hover reveal chal" data-diff={c.difficulty} data-solved={c.solved ? "1" : undefined} style={style}>{children}</Link>;
 }
 
 function ArenaInner() {
@@ -90,7 +97,7 @@ function ArenaInner() {
           {!list && Array.from({ length: 6 }).map((_, i) => <div key={i} className="card"><div className="skeleton" style={{ height: 80 }} /></div>)}
           {list && shown.length === 0 && <div className="empty">No challenges match your filters.</div>}
           {shown.map((c, i) => (
-            <Link key={c.code} href={`/challenges/${c.code}`} className="card card-hover reveal chal" data-diff={c.difficulty} data-solved={c.solved ? "1" : undefined} style={{ color: "inherit", textDecoration: "none", ["--i" as any]: Math.min(i, 8) }}>
+            <ChallengeCard key={c.code} c={c} i={i}>
               <div className="row-wrap" style={{ gap: 8 }}>
                 <span className="tag cat">{c.category === "threat-hunting" ? <Radar size={13} /> : <Lock size={13} />}{c.code}</span>
                 <span className={`tag ${c.difficulty}`}>{c.difficulty}</span>
@@ -98,14 +105,15 @@ function ArenaInner() {
                 <span className="chal-pts">{c.points}<small>PTS</small></span>
               </div>
               <h3 style={{ margin: "10px 0 4px" }}>{c.name}</h3>
-              <p className="hint card-excerpt">{preview(c.short_description)}</p>
+              <p className="hint card-excerpt">{c.locked ? `Locked. Solve mission ${c.step - 1} to open this one.` : preview(c.short_description)}</p>
               <div className="row-wrap" style={{ gap: 8, marginTop: 6 }}>
+                {c.locked && <span className="tag"><Lock size={13} /> Locked</span>}
                 {c.solved && <span className="tag solved"><CheckCircle2 size={13} /> Solved</span>}
                 {c.first_blood && <span className="tag" style={{ color: "var(--error)", borderColor: "var(--error)" }}><Droplet size={13} /> 1st blood taken</span>}
                 <div className="spacer" />
                 <span className="hint">{c.solve_count} solves</span>
               </div>
-            </Link>
+            </ChallengeCard>
           ))}
         </div>
       </main>

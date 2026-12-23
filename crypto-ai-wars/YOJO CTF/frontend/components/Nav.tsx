@@ -19,19 +19,19 @@ export default function Nav() {
   const path = usePathname();
   const router = useRouter();
   const [me, setMe] = useState<Me>(null);
-  const [theme, setTheme] = useState("dark");
+  const [theme, setTheme] = useState("light");
   // Use the brand lockup image when present; fall back to the text mark otherwise.
   const [brandOk, setBrandOk] = useState(true);
 
   useEffect(() => {
-    setTheme(document.documentElement.getAttribute("data-theme") || "dark");
+    setTheme(document.documentElement.getAttribute("data-theme") || "light");
     api.get<Me>("/auth/me").then(setMe).catch(() => setMe(null));
   }, [path]);
 
   function toggleTheme() {
     const t = theme === "dark" ? "light" : "dark";
     document.documentElement.setAttribute("data-theme", t);
-    localStorage.setItem("caw-theme", t);
+    localStorage.setItem("caw-theme-solar", t);
     setTheme(t);
   }
 
@@ -46,8 +46,12 @@ export default function Nav() {
       <div className="container nav-inner">
         <Link href="/" className="brand" aria-label="Crypto AI Wars — home">
           {brandOk ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img className="brand-logo" src="/brand/wordmark.png" alt="Crypto AI Wars" onError={() => setBrandOk(false)} />
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img className="brand-logo on-light" src="/brand/wordmark-light.webp" alt="Crypto AI Wars" onError={() => setBrandOk(false)} />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img className="brand-logo on-dark" src="/brand/wordmark-dark.webp" alt="Crypto AI Wars" onError={() => setBrandOk(false)} />
+            </>
           ) : (
             <span className="brand-text"><ShieldHalf size={20} color="var(--accent)" /> CRYPTO <b>AI</b> WARS</span>
           )}

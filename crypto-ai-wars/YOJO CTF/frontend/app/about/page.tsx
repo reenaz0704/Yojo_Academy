@@ -11,8 +11,8 @@ import HashTicker from "@/components/HashTicker";
 const PeerNet = dynamic(() => import("@/components/PeerNet"), { ssr: false });
 
 const LOOP = [
-  { icon: <Swords size={20} />, title: "Enter the arena", text: "Register, log in, and the challenge board unlocks." },
-  { icon: <Gamepad2 size={20} />, title: "Pick a mission", text: "Choose any challenge, in any order, by category or tier." },
+  { icon: <Swords size={20} />, title: "Enter the arena", text: "Register, log in, and your first mission is open." },
+  { icon: <Gamepad2 size={20} />, title: "Start mission 1", text: "Solve it to unlock the next one. Missions open one by one." },
   { icon: <Radar size={20} />, title: "Investigate", text: "Download the evidence and analyse it with your own tools." },
   { icon: <Flag size={20} />, title: "Capture the flag", text: "Submit CAW{...}. The server checks it instantly." },
   { icon: <Trophy size={20} />, title: "Climb the board", text: "Points land live on the scoreboard for everyone to see." },
@@ -73,7 +73,7 @@ export default function About() {
             <div className="kicker">// 02 · THE FORMAT</div>
             <h2>Played like a game</h2>
             <ul className="spec">
-              <li><b>Jeopardy board</b><span>Every challenge is open: no forced order, no locks.</span></li>
+              <li><b>Mission ladder</b><span>Only the first challenge is open. Solve it to unlock the next.</span></li>
               <li><b>Four tiers</b><span>Easy → Medium → Hard → the Extreme boss level.</span></li>
               <li><b>Live scoreboard</b><span>Ranked by points, ties broken by who got there first.</span></li>
               <li><b>First blood</b><span>The first solver of each challenge is marked on the board.</span></li>
