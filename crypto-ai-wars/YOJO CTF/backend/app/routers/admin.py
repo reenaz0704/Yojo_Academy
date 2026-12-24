@@ -10,7 +10,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.database import get_db, utcnow
+from app.core.database import aware, get_db, utcnow
 from app.models import (
     Announcement,
     AuditLog,
@@ -139,7 +139,9 @@ def control(action: str, db: Session = Depends(get_db), admin: User = Depends(cu
                           comp.starts_at or setattr(comp, "starts_at", now),
                           _lock_teams(db)),
         "pause": lambda: setattr(comp, "phase", CompetitionPhase.paused),
-        "resume": lambda: setattr(comp, "phase", CompetitionPhase.active),
+        # An end time that has passed would end it again at once (pressing End by mistake must be undoable).
+        "resume": lambda: (setattr(comp, "phase", CompetitionPhase.active),
+                           aware(comp.ends_at) and aware(comp.ends_at) <= now and setattr(comp, "ends_at", None)),
         "end": lambda: (setattr(comp, "phase", CompetitionPhase.ended),
                         setattr(comp, "ends_at", comp.ends_at or now)),
         "publish-results": lambda: (setattr(comp, "phase", CompetitionPhase.results_published),

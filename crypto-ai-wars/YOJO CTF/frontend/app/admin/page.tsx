@@ -13,6 +13,28 @@ type Overview = {
 };
 const TABS = ["Overview", "Challenges", "Participants", "Monitoring"] as const;
 
+// The competition controls. Each one asks first, because it changes the site for every player at once.
+const CONTROLS = {
+  start: { label: "Start competition", done: "Competition started.", ask: "Start the competition for everyone now?\n\nMission 1 opens, answers are accepted and registration closes." },
+  pause: { label: "Pause", done: "Competition paused.", ask: "Pause the competition?\n\nAnswers and hints stop until you press Resume. Scores are kept." },
+  resume: { label: "Resume", done: "Competition running again.", ask: "Resume the competition?\n\nAnswers and hints are accepted again." },
+  end: { label: "End competition", done: "Competition ended.", ask: "End the competition for everyone?\n\nNo more answers are accepted. Scores are kept." },
+} as const;
+type Control = keyof typeof CONTROLS;
+const CONTROLS_FOR: Record<string, Control[]> = {
+  upcoming: ["start"], registration_open: ["start"], registration_closed: ["start"],
+  active: ["pause", "end"], paused: ["resume", "end"], ended: ["resume"],
+};
+const PHASE_TEXT: Record<string, string> = {
+  upcoming: "Not started. Missions are locked and players can register.",
+  registration_open: "Not started. Missions are locked and players can register.",
+  registration_closed: "Not started. Missions are locked and registration is closed.",
+  active: "Running. Players can open missions and submit answers.",
+  paused: "Paused. Answers and hints are not accepted.",
+  ended: "Ended. Answers are not accepted.",
+  results_published: "Ended, and the results are published.",
+};
+
 export default function Admin() {
   const router = useRouter();
   const [tab, setTab] = useState<(typeof TABS)[number]>("Overview");
@@ -42,6 +64,16 @@ export default function Admin() {
     }
   }, [tab]);
 
+  const [busy, setBusy] = useState(false);
+  async function control(a: Control) {
+    if (!confirm(CONTROLS[a].ask)) return;
+    setBusy(true);
+    try { await api.post(`/admin/competition/${a}`); note(CONTROLS[a].done); }
+    catch (e) { fail(e); }
+    await loadOverview();
+    setBusy(false);
+  }
+
   async function challengeAction(code: string, a: string) { try { await api.post(`/admin/challenges/${code}/${a}`); note(`${code} ${a}`); loadOverview(); } catch (e) { fail(e); } }
   async function participantAction(id: number, a: string) { try { await api.post(`/admin/participants/${id}/${a}`); note(`participant ${a}`); api.get<{ participants: any[] }>("/admin/participants").then((d) => setParticipants(d.participants)); } catch (e) { fail(e); } }
 
@@ -56,7 +88,18 @@ export default function Admin() {
         <div className="row-wrap" style={{ margin: "14px 0", gap: 8 }}>
           {TABS.map((t) => <button key={t} className={`btn ${tab === t ? "btn-primary" : "btn-ghost"}`} onClick={() => setTab(t)}>{t}</button>)}
         </div>
-        {msg && <p className="ok">{msg}</p>}
+        {ov && (
+          <div className="card" style={{ marginBottom: 18 }}>
+            <div className="row-wrap" style={{ gap: 12 }}>
+              <div><h3 style={{ margin: 0 }}>Competition</h3><p className="hint" style={{ margin: "4px 0 0" }}>{PHASE_TEXT[ov.phase] ?? ov.phase}</p></div>
+              <div className="spacer" />
+              {(CONTROLS_FOR[ov.phase] ?? []).map((a) => (
+                <button key={a} className={`btn ${a === "start" || a === "resume" ? "btn-primary" : ""}`} disabled={busy} onClick={() => control(a)}>{CONTROLS[a].label}</button>
+              ))}
+            </div>
+          </div>
+        )}
+        {msg && <p className="ok" role="status">{msg}</p>}
         {err && <p className="err">{err}</p>}
 
         {tab === "Overview" && ov && (
