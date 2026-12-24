@@ -6,7 +6,7 @@ import KeyExchange from "@/components/KeyExchange";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import { api, ApiError } from "@/lib/api";
-import { useGuestOnly } from "@/lib/useGuestOnly";
+import { homeFor, useGuestOnly } from "@/lib/useGuestOnly";
 
 export default function Login() {
   const router = useRouter();
@@ -21,8 +21,8 @@ export default function Login() {
     e.preventDefault();
     setErr(""); setBusy(true);
     try {
-      await api.post("/auth/login", { email, password });
-      router.push("/dashboard");
+      const me = await api.post<{ role: string }>("/auth/login", { email, password });
+      router.push(homeFor(me));
     } catch (e) {
       setErr(e instanceof ApiError ? e.message : "Login failed.");
     } finally { setBusy(false); }
