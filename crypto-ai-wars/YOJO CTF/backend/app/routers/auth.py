@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import func, select
@@ -10,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.database import get_db, utcnow
 from app.core import ratelimit
-from app.models import AuthSession, Role, User
+from app.models import AuditLog, AuthSession, Role, User
 from app.schemas import (
     ForgotPasswordReq,
     LoginReq,
@@ -27,9 +28,10 @@ from app.security.crypto import (
     make_session_token,
     new_token_id,
     read_purpose_token,
+    verify_nobody,
     verify_password,
 )
-from app.security.deps import COOKIE_NAME, current_user
+from app.security.deps import COOKIE_NAME, client_ip as _client_ip, current_user
 from app.services import competition as comp_svc
 from app.services.mailer import send_email
 
@@ -39,11 +41,7 @@ RESET_PURPOSE = "password-reset"
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 
-def _client_ip(request: Request) -> str:
-    xff = request.headers.get("x-forwarded-for", "")
-    if xff:
-        return xff.split(",")[0].strip()
-    return request.client.host if request.client else "unknown"
+log = logging.getLogger("caw.security")
 
 
 def _email_link_allowed(kind: str, email: str, request: Request) -> bool:
@@ -203,10 +201,16 @@ def login(req: LoginReq, request: Request, response: Response, db: Session = Dep
         raise HTTPException(429, "Too many login attempts. Please wait and try again.")
 
     user = db.scalar(select(User).where(func.lower(User.email) == req.email.lower().strip()))
-    # Constant-ish work regardless of whether the user exists.
     ok = bool(user) and verify_password(req.password, user.pw_hash)
+    if not user:
+        verify_nobody(req.password)
     if not ok:
         ratelimit.allow(key, settings.login_max_attempts, settings.login_window_seconds)
+        log.warning("login_failed ip=%s email=%s", ip, req.email)
+        if ratelimit.count(key, settings.login_window_seconds) >= settings.login_max_attempts:
+            # One row per blocked address and account, so the organiser's audit list shows guessing without being flooded.
+            db.add(AuditLog(action="login.blocked", target=str(req.email)[:200], detail=f"{settings.login_max_attempts} wrong passwords from {ip}"))
+            db.commit()
         raise HTTPException(401, "Invalid email or password.")
     if not user.is_active or user.is_suspended:
         raise HTTPException(403, "Account unavailable. Contact an administrator.")

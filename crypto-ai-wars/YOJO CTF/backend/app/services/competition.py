@@ -63,6 +63,13 @@ def submissions_open(comp: Competition, now: dt.datetime | None = None) -> bool:
     return effective_phase(comp, now) == CompetitionPhase.active
 
 
+def missions_open(comp: Competition, now: dt.datetime | None = None) -> bool:
+    """Missions, evidence and notes stay closed until the start, then remain readable."""
+    return effective_phase(comp, now) in (
+        CompetitionPhase.active, CompetitionPhase.paused, CompetitionPhase.ended, CompetitionPhase.results_published,
+    )
+
+
 def phase_reason(comp: Competition, now: dt.datetime | None = None) -> str:
     """Human message for why a submission is blocked (never leaks internals)."""
     phase = effective_phase(comp, now)

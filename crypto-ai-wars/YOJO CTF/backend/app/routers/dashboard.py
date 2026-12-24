@@ -14,6 +14,7 @@ from app.models import (
     Notification,
     User,
 )
+from app.schemas import DbId
 from app.security.deps import competitor_key, current_user, require_csrf
 from app.services import competition as comp_svc
 from app.services.scoring import competitor_total
@@ -73,7 +74,7 @@ def list_notifications(db: Session = Depends(get_db), user: User = Depends(curre
 
 
 @router.post("/notifications/{notif_id}/read", dependencies=[Depends(require_csrf)])
-def mark_read(notif_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)):
+def mark_read(notif_id: DbId, db: Session = Depends(get_db), user: User = Depends(current_user)):
     n = db.get(Notification, notif_id)
     if n is None or n.user_id != user.id:
         raise HTTPException(404, "Notification not found.")

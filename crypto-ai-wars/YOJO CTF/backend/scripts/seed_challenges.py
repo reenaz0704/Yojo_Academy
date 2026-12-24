@@ -7,7 +7,8 @@ For each challenges/<CODE>/challenge.yaml:
   * copy each participant/evidence/* file into EVIDENCE_DIR, recording size +
     sha256 checksum
 
-Idempotent: re-running updates in place. Plaintext flags and private-authoring
+Idempotent: re-running updates in place. It runs at every server start, so it keeps what the event
+has produced: hints players bought (same hint row) and the status an admin gave a mission. Plaintext flags and private-authoring
 material are never written to the database.
 """
 from __future__ import annotations
@@ -77,7 +78,7 @@ def seed() -> None:
             code = m["code"].upper()
             ch = db.scalar(select(Challenge).where(Challenge.code == code))
             if ch is None:
-                ch = Challenge(code=code)
+                ch = Challenge(code=code, status=ChallengeStatus(m.get("status", "published")))
                 db.add(ch)
 
             ch.name = m["name"]
@@ -90,7 +91,6 @@ def seed() -> None:
             ch.order = int(m.get("order", 100))
             ch.workspace = m.get("workspace", "generic")
             ch.flag_format = m.get("flag_format", "CAW{...}")
-            ch.status = ChallengeStatus(m.get("status", "published"))
             db.flush()
 
             # Flags: store HMAC digest only.
@@ -105,12 +105,18 @@ def seed() -> None:
                 ))
 
             # Hints.
-            db.query(Hint).filter(Hint.challenge_id == ch.id).delete()
+            old_hints = {h.order: h for h in db.scalars(select(Hint).where(Hint.challenge_id == ch.id))}
             for i, h in enumerate(m.get("hints", []), start=1):
-                db.add(Hint(challenge_id=ch.id, order=i, body=h["body"], cost=int(h.get("cost", 0))))
+                hint = old_hints.pop(i, None)
+                if hint is None:
+                    hint = Hint(challenge_id=ch.id, order=i)
+                    db.add(hint)
+                hint.body, hint.cost = h["body"], int(h.get("cost", 0))
+            for gone in old_hints.values():
+                db.delete(gone)
 
             # Evidence: copy participant/evidence/* into EVIDENCE_DIR/<CODE>/.
-            db.query(ChallengeAttachment).filter(ChallengeAttachment.challenge_id == ch.id).delete()
+            old_files = {a.filename: a for a in db.scalars(select(ChallengeAttachment).where(ChallengeAttachment.challenge_id == ch.id))}
             ev_src = mpath.parent / "participant" / "evidence"
             if ev_src.is_dir():
                 dest_dir = evidence_root / code
@@ -121,10 +127,13 @@ def seed() -> None:
                     dest = dest_dir / f.name
                     shutil.copy2(f, dest)
                     digest, size = _sha256(dest)
-                    db.add(ChallengeAttachment(
-                        challenge_id=ch.id, filename=f.name,
-                        storage_path=f"{code}/{f.name}", size_bytes=size, sha256=digest,
-                    ))
+                    att = old_files.pop(f.name, None)
+                    if att is None:
+                        att = ChallengeAttachment(challenge_id=ch.id, filename=f.name)
+                        db.add(att)
+                    att.storage_path, att.size_bytes, att.sha256 = f"{code}/{f.name}", size, digest
+            for gone in old_files.values():
+                db.delete(gone)
             print(f"seeded {code}: {ch.name} ({ch.difficulty.value}, {ch.points}pts, {len(flags)} flag(s))")
 
         db.commit()

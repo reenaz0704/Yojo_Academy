@@ -18,6 +18,13 @@ from app.security.crypto import read_session_token, verify_csrf
 COOKIE_NAME = "caw_session"
 
 
+def client_ip(request: Request) -> str:
+    """The caller's address. Traefik replaces any X-Forwarded-For the caller sent, so the first entry is real."""
+    first = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    ip = first or (request.client.host if request.client else "unknown")
+    return "".join(c for c in ip if c.isalnum() or c in ".:")[:45]
+
+
 def _extract_token(cookie: str | None, authorization: str) -> str | None:
     if cookie:
         return cookie

@@ -116,7 +116,7 @@ export default function Admin() {
             <div className="card" style={{ marginTop: 16 }}>
               <h3>Recent submissions</h3>
               <table className="board"><thead><tr><th>When</th><th>User</th><th>Challenge</th><th>Result</th></tr></thead>
-                <tbody>{subs.slice(0, 40).map((s) => <tr key={s.id}><td className="mono" style={{ fontSize: 12 }}>{new Date(s.at).toLocaleString()}</td><td>{s.user}</td><td className="mono">{s.challenge}</td><td>{s.correct ? <span className="ok">correct</span> : <span className="hint">incorrect</span>}</td></tr>)}</tbody></table>
+                <tbody>{subs.slice(0, 40).map((s) => <tr key={s.id}><td className="mono" style={{ fontSize: 12 }}>{new Date(s.at).toLocaleString()}</td><td>{s.user}</td><td className="mono">{s.challenge}</td><td className="mono" style={{ fontSize: 12 }}>{s.ip ?? ""}</td><td>{s.correct ? <span className="ok">correct</span> : <span className="hint">incorrect</span>}</td></tr>)}</tbody></table>
             </div>
             <div className="card" style={{ marginTop: 16 }}>
               <h3>Audit log</h3>

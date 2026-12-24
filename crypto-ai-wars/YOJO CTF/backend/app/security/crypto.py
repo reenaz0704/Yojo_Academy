@@ -41,6 +41,16 @@ def verify_password(password: str, stored: str) -> bool:
         return False
 
 
+_DUMMY_HASH = ""
+
+
+def verify_nobody(password: str) -> None:
+    """Spend the time of a real check when the account does not exist, so timing does not reveal who is registered."""
+    global _DUMMY_HASH
+    _DUMMY_HASH = _DUMMY_HASH or hash_password("nobody")
+    verify_password(password, _DUMMY_HASH)
+
+
 def needs_rehash(stored: str) -> bool:
     try:
         _, iters, _, _ = stored.split("$")

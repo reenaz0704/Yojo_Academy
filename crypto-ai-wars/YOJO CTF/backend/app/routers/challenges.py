@@ -19,6 +19,7 @@ from app.core.database import get_db
 from app.models import (
     Challenge,
     ChallengeSolve,
+    Competition,
     FirstBlood,
     HintUsage,
     InvestigationNote,
@@ -32,7 +33,10 @@ router = APIRouter(prefix="/api/challenges", tags=["challenges"])
 
 
 def _open_challenge(db: Session, code: str, ckey: str) -> Challenge:
-    """The published challenge, or 404 if it is not visible and 403 if it is still locked."""
+    """The published challenge, or 404 if it is not visible and 403 if it is still locked or the event has not started."""
+    comp = comp_svc.get_competition(db)
+    if not comp_svc.missions_open(comp):
+        raise HTTPException(403, comp_svc.phase_reason(comp))
     path = progression.ordered_visible(db)
     ch = next((c for c in path if c.code == code.upper()), None)
     if ch is None:
@@ -42,10 +46,11 @@ def _open_challenge(db: Session, code: str, ckey: str) -> Challenge:
     return ch
 
 
-def _solve_counts(db: Session) -> dict[int, int]:
-    rows = db.execute(
-        select(ChallengeSolve.challenge_id, func.count()).group_by(ChallengeSolve.challenge_id)
-    ).all()
+def _solve_counts(db: Session, comp: Competition) -> dict[int, int]:
+    q = select(ChallengeSolve.challenge_id, func.count()).group_by(ChallengeSolve.challenge_id)
+    if comp.scoreboard_frozen and comp.scoreboard_frozen_at:
+        q = q.where(ChallengeSolve.solved_at <= comp.scoreboard_frozen_at)
+    rows = db.execute(q).all()
     return {cid: n for cid, n in rows}
 
 
@@ -71,11 +76,16 @@ def _card(ch: Challenge, *, step: int, locked: bool, solved: bool, solves: int, 
 
 @router.get("")
 def list_challenges(db: Session = Depends(get_db), user: User = Depends(current_user)):
-    solves = _solve_counts(db)
+    comp = comp_svc.get_competition(db)
+    started = comp_svc.missions_open(comp)
+    solves = _solve_counts(db, comp)
     my_solved = progression.solved_ids(db, competitor_key(user))
     path = progression.ordered_visible(db)
-    unlocked = progression.unlocked_ids(path, my_solved)
-    fb = {f.challenge_id: f.competitor_key for f in db.scalars(select(FirstBlood))}
+    unlocked = progression.unlocked_ids(path, my_solved) if started else set()
+    fb_q = select(FirstBlood)
+    if comp.scoreboard_frozen and comp.scoreboard_frozen_at:
+        fb_q = fb_q.where(FirstBlood.created_at <= comp.scoreboard_frozen_at)
+    fb = {f.challenge_id: f.competitor_key for f in db.scalars(fb_q)}
 
     out = []
     for step, ch in enumerate(path, start=1):
@@ -89,7 +99,7 @@ def list_challenges(db: Session = Depends(get_db), user: User = Depends(current_
                 first_blood_key=fb.get(ch.id),
             )
         )
-    return {"challenges": out, "flag_format": f"{settings.flag_format_prefix}{{...}}"}
+    return {"challenges": out, "started": started, "flag_format": f"{settings.flag_format_prefix}{{...}}"}
 
 
 @router.get("/{code}")
@@ -111,7 +121,7 @@ def challenge_detail(code: str, db: Session = Depends(get_db), user: User = Depe
             InvestigationNote.competitor_key == ckey, InvestigationNote.challenge_id == ch.id
         )
     )
-    solves = _solve_counts(db).get(ch.id, 0)
+    solves = _solve_counts(db, comp).get(ch.id, 0)
 
     return {
         "code": ch.code,

@@ -36,6 +36,7 @@ function ArenaInner() {
   const router = useRouter();
   const params = useSearchParams();
   const [list, setList] = useState<Ch[] | null>(null);
+  const [started, setStarted] = useState(true);
   const [cat, setCat] = useState(params.get("cat") ?? "all");
   const [diff, setDiff] = useState("all");
   const [status, setStatus] = useState("all");
@@ -43,7 +44,7 @@ function ArenaInner() {
   const [q, setQ] = useState("");
 
   useEffect(() => {
-    api.get<{ challenges: Ch[] }>("/challenges").then((d) => setList(d.challenges)).catch((e) => {
+    api.get<{ challenges: Ch[]; started: boolean }>("/challenges").then((d) => { setStarted(d.started); setList(d.challenges); }).catch((e) => {
       if (e instanceof ApiError && e.status === 401) router.push("/login");
     });
   }, []);
@@ -105,7 +106,7 @@ function ArenaInner() {
                 <span className="chal-pts">{c.points}<small>PTS</small></span>
               </div>
               <h3 style={{ margin: "10px 0 4px" }}>{c.name}</h3>
-              <p className="hint card-excerpt">{c.locked ? `Locked. Solve mission ${c.step - 1} to open this one.` : preview(c.short_description)}</p>
+              <p className="hint card-excerpt">{c.locked && !started ? "Opens when the competition starts." : c.locked ? `Locked. Solve mission ${c.step - 1} to open this one.` : preview(c.short_description)}</p>
               <div className="row-wrap" style={{ gap: 8, marginTop: 6 }}>
                 {c.locked && <span className="tag"><Lock size={13} /> Locked</span>}
                 {c.solved && <span className="tag solved"><CheckCircle2 size={13} /> Solved</span>}

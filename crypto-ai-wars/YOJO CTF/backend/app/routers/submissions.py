@@ -20,7 +20,7 @@ from app.models import (
 )
 from app.schemas import SubmitFlagReq, UnlockHintReq
 from app.security.crypto import verify_flag_digest
-from app.security.deps import competitor_key, current_user, require_csrf
+from app.security.deps import client_ip, competitor_key, current_user, require_csrf
 from app.services import competition as comp_svc, progression, scoring
 from app.services.events import publish
 
@@ -53,7 +53,7 @@ def submit_flag(
     submitted = req.flag.strip()
     if not _FLAG_RE.match(submitted):
         # Record the attempt but tell the participant the format is wrong.
-        db.add(FlagSubmission(competitor_key=ckey, user_id=user.id, challenge_id=ch.id, correct=False))
+        db.add(FlagSubmission(competitor_key=ckey, user_id=user.id, challenge_id=ch.id, correct=False, ip=client_ip(request)))
         db.commit()
         return {
             "result": "invalid_format",
@@ -64,7 +64,7 @@ def submit_flag(
         verify_flag_digest(ch.code, submitted, f.digest, case_sensitive=f.case_sensitive)
         for f in ch.flags
     )
-    db.add(FlagSubmission(competitor_key=ckey, user_id=user.id, challenge_id=ch.id, correct=correct))
+    db.add(FlagSubmission(competitor_key=ckey, user_id=user.id, challenge_id=ch.id, correct=correct, ip=client_ip(request)))
     db.commit()
 
     if not correct:
@@ -76,16 +76,20 @@ def submit_flag(
 
     # Broadcast public facts only (never flag contents).
     name = user.team.name if user.team else user.full_name
-    publish("solve", {"challenge": ch.code, "name": name, "points": res.points})
+    announce = not comp.scoreboard_frozen  # a frozen board must not be readable from the live feed
+    if announce:
+        publish("solve", {"challenge": ch.code, "name": name, "points": res.points})
     if res.first_blood:
-        publish("first_blood", {"challenge": ch.code, "name": name})
+        if announce:
+            publish("first_blood", {"challenge": ch.code, "name": name})
         db.add(
             Notification(
                 user_id=user.id, kind="first_blood",
                 title="First blood!", body=f"You drew first blood on {ch.code} — {ch.name}.",
             )
         )
-    publish("scoreboard_dirty", {})
+    if announce:
+        publish("scoreboard_dirty", {})
     db.add(
         Notification(
             user_id=user.id, kind="solve",
@@ -108,6 +112,8 @@ def unlock_hint(
     comp = comp_svc.get_competition(db)
     if not comp.hints_enabled:
         raise HTTPException(403, "Hints are disabled for this competition.")
+    if not comp_svc.submissions_open(comp):
+        raise HTTPException(403, comp_svc.phase_reason(comp))
 
     hint = db.get(Hint, req.hint_id)
     if hint is None:
@@ -120,6 +126,6 @@ def unlock_hint(
     if not progression.is_unlocked(db, ckey, ch):
         raise HTTPException(403, progression.LOCKED_MESSAGE)
     charged = scoring.unlock_hint(db, competitor_key=ckey, user_id=user.id, hint=hint)
-    if charged:
+    if charged and not comp.scoreboard_frozen:
         publish("scoreboard_dirty", {})
     return {"status": "unlocked", "charged": charged, "body": hint.body}

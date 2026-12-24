@@ -25,7 +25,7 @@ from app.models import (
     Team,
     User,
 )
-from app.schemas import AnnouncementReq, CompetitionConfigReq
+from app.schemas import AnnouncementReq, CompetitionConfigReq, DbId
 from app.security.deps import current_user, require_admin, require_csrf
 from app.services import competition as comp_svc
 from app.services.events import publish
@@ -42,7 +42,10 @@ def _parse_dt(value: str | None) -> dt.datetime | None:
     if not value:
         return None
     s = value.replace("Z", "+00:00")
-    parsed = dt.datetime.fromisoformat(s)
+    try:
+        parsed = dt.datetime.fromisoformat(s)
+    except ValueError:
+        raise HTTPException(422, f"Not a valid date and time: {value[:40]}") from None
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=dt.timezone.utc)
     return parsed
@@ -107,6 +110,8 @@ def set_config(req: CompetitionConfigReq, db: Session = Depends(get_db), admin: 
     if req.description is not None:
         comp.description = req.description
     if req.mode is not None:
+        if req.mode not in {x.value for x in CompetitionMode}:
+            raise HTTPException(422, "Mode must be individual or team.")
         comp.mode = CompetitionMode(req.mode)
     if req.max_team_size is not None:
         comp.max_team_size = max(1, req.max_team_size)
@@ -186,7 +191,7 @@ def participants(db: Session = Depends(get_db)):
 
 
 @router.post("/participants/{user_id}/{action}", dependencies=[Depends(require_csrf)])
-def manage_participant(user_id: int, action: str, db: Session = Depends(get_db), admin: User = Depends(current_user)):
+def manage_participant(user_id: DbId, action: str, db: Session = Depends(get_db), admin: User = Depends(current_user)):
     u = db.get(User, user_id)
     if u is None or u.role != Role.participant:
         raise HTTPException(404, "Participant not found.")
@@ -251,7 +256,7 @@ def submissions(limit: int = 100, db: Session = Depends(get_db)):
             {
                 "id": s.id, "competitor": s.competitor_key, "user": users.get(s.user_id, str(s.user_id)),
                 "challenge": codes.get(s.challenge_id, str(s.challenge_id)),
-                "correct": s.correct, "at": s.created_at.isoformat(),
+                "correct": s.correct, "ip": s.ip, "at": s.created_at.isoformat(),
             }
             for s in rows
         ]

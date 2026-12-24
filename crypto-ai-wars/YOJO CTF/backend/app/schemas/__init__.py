@@ -1,7 +1,21 @@
 """Pydantic request/response schemas."""
 from __future__ import annotations
 
-from pydantic import BaseModel, EmailStr, Field
+from typing import Annotated
+
+from pydantic import BaseModel as _Base, EmailStr, Field, field_validator
+
+# Ids are 32-bit in the database; anything larger is a bad request, not a server error.
+DbId = Annotated[int, Field(ge=1, le=2**31 - 1)]
+
+
+class BaseModel(_Base):
+    @field_validator("*", mode="before")
+    @classmethod
+    def _no_zero_bytes(cls, v):
+        if isinstance(v, str) and "\x00" in v:  # PostgreSQL cannot store it
+            raise ValueError("Text contains a character that is not allowed.")
+        return v
 
 
 # --- auth ---------------------------------------------------------------
@@ -64,7 +78,7 @@ class SubmitFlagReq(BaseModel):
 
 
 class UnlockHintReq(BaseModel):
-    hint_id: int
+    hint_id: DbId
 
 
 class NotesReq(BaseModel):
@@ -77,13 +91,13 @@ class CompetitionConfigReq(BaseModel):
     name: str | None = None
     description: str | None = None
     mode: str | None = None
-    max_team_size: int | None = None
+    max_team_size: int | None = Field(default=None, ge=1, le=100)
     registration_opens_at: str | None = None
     registration_closes_at: str | None = None
     starts_at: str | None = None
     ends_at: str | None = None
     hints_enabled: bool | None = None
-    first_blood_bonus: int | None = None
+    first_blood_bonus: int | None = Field(default=None, ge=0, le=100000)
     ai_assist_enabled: bool | None = None
 
 
