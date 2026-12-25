@@ -44,7 +44,13 @@ export default function Nav() {
   return (
     <nav className="nav">
       <div className="container nav-inner">
-        <Link href="/" className="brand" aria-label="Crypto AI Wars — home">
+        <Link href="/" className="brand" aria-label="Yojo Solutions, Crypto AI Wars — home">
+          {/* The organizer's logo in the site's colours, one version per theme. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="brand-org on-light" src="/brand/yojo-solutions-light.webp" alt="Yojo Solutions" width={483} height={132} />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="brand-org on-dark" src="/brand/yojo-solutions-dark.webp" alt="Yojo Solutions" width={483} height={132} />
+          <span className="brand-sep" aria-hidden="true" />
           {brandOk ? (
             <>
               {/* eslint-disable-next-line @next/next/no-img-element */}

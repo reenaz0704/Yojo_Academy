@@ -180,13 +180,23 @@ code, pre, .mono { font-family: var(--font-mono); }
 /* Transparent lockup in both themes. The wordmark is white, so in light mode add
    a thin dark outline (layered drop-shadows) to keep it legible without any box. */
 .brand-logo { height: 34px; width: auto; display: block; }
+.brand-org { height: 38px; width: auto; display: block; }
+.brand-sep { width: 1px; height: 28px; margin: 0 4px; background: var(--line-strong); }
 [data-theme="dark"] .on-light, [data-theme="light"] .on-dark { display: none; }
+.nav .btn { white-space: nowrap; }
+.nav .btn-ghost { padding-left: 12px; padding-right: 12px; }
 .nav a.navlink { color: var(--text-dim); font-size: 14px; font-weight: 600; padding: 6px 2px; }
 .nav a.navlink:hover, .nav a.navlink.active { color: var(--text); text-decoration: none; }
-/* On phones the bar wraps to multiple rows so nothing (theme toggle, auth
-   buttons, nav links) is clipped off the right edge or unreachable. */
+/* The bar wraps to a second row before anything (theme toggle, auth buttons,
+   nav links) can be clipped off the right edge; the admin bar is the widest. */
+@media (max-width: 1180px) {
+  .nav-inner { flex-wrap: wrap; height: auto; padding-top: 10px; padding-bottom: 10px; gap: 10px 14px; }
+}
 @media (max-width: 640px) {
-  .nav-inner { flex-wrap: wrap; height: auto; padding: 10px 0; gap: 10px 14px; }
+  .nav-inner { padding: 10px 16px; }
+  .nav-inner > .row { gap: 11px !important; }
+  .brand-org { height: 34px; }
+  .brand-logo { height: 30px; }
   .nav-inner .spacer { display: none; }
   .nav a.navlink { font-size: 13px; padding: 4px 2px; }
 }
