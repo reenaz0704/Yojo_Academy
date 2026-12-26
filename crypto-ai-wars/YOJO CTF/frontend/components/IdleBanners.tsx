@@ -1,12 +1,15 @@
 "use client";
-// Yojo Solutions banners (owner, 26 Dec): after a minute with no mouse, touch, key or scroll, a banner pops up.
+// Yojo Solutions banners (owner, 26 Dec): a banner pops up when the site opens (once per browser session,
+// after the intro) and again after 30 seconds with no mouse, touch, key or scroll.
 // They change every 5 seconds while it is open, and the next pop-up starts with the banner after the last one shown.
 // Never on the projector, the admin page or the challenge pages, and never while someone is filling in a form.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import "./IdleBanners.css";
 
-const IDLE_MS = 60_000;
+const IDLE_MS = 30_000;
+const OPEN_MS = 2_000;
+const SEEN = "caw-banner-opened";
 const SLIDE_MS = 5_000;
 const QUIET = /^\/(projector|admin|challenges)(\/|$)/;
 const BANNERS = [
@@ -19,6 +22,9 @@ const BANNERS = [
 ];
 const EVENTS = ["pointermove", "pointerdown", "keydown", "wheel", "touchstart", "scroll"] as const;
 
+const inField = () => !!document.activeElement?.matches("input, textarea, select");
+const dialogOpen = () => !!document.querySelector('dialog[open], [aria-modal="true"]');
+
 export default function IdleBanners() {
   const path = usePathname() || "/";
   const [shown, setShown] = useState<number | null>(null);
@@ -30,14 +36,28 @@ export default function IdleBanners() {
 
   useEffect(() => { setShown(null); }, [path]);
 
+  // When the site opens: once per browser session, as soon as the intro is over. Not if a form is being filled in.
+  useEffect(() => {
+    if (QUIET.test(path)) return;
+    try { if (sessionStorage.getItem(SEEN)) return; } catch { return; }
+    let timer: ReturnType<typeof setTimeout>;
+    const tryOpen = () => {
+      if (inField()) return;
+      if (document.hidden || dialogOpen()) { timer = setTimeout(tryOpen, 1000); return; }
+      try { sessionStorage.setItem(SEEN, "1"); } catch { /* private mode */ }
+      setShown(next.current % BANNERS.length);
+    };
+    timer = setTimeout(tryOpen, OPEN_MS);
+    return () => clearTimeout(timer);
+  }, [path]);
+
   useEffect(() => {
     if (QUIET.test(path) || open) return;
     let timer: ReturnType<typeof setTimeout>;
     const arm = () => {
       clearTimeout(timer);
       timer = setTimeout(() => {
-        const busy = document.hidden || document.activeElement?.matches("input, textarea, select") || document.querySelector('dialog[open], [aria-modal="true"]');
-        if (busy) return arm();
+        if (document.hidden || inField() || dialogOpen()) return arm();
         setShown(next.current % BANNERS.length);
       }, IDLE_MS);
     };

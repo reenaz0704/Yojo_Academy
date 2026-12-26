@@ -13,12 +13,12 @@ import { LAB_CONTENT } from './lab-content';
 import COURSE_CATALOG from './course-catalog.json';
 
 const LAUNCH_ADVERTS: Prisma.AdvertCreateInput[] = [
-  { title: 'Career & Soft Skills Readiness', caption: 'Build the professional skills that make you job-ready.', linkUrl: '#training', linkLabel: 'Explore training', placement: 'side', imagePath: 'assets/adverts/career-soft-skills.webp' },
-  { title: 'From Student to Cybersecurity Professional', caption: 'Build your future-ready IT career with us.', linkUrl: '#training', linkLabel: 'Explore training', placement: 'side', imagePath: 'assets/adverts/student-to-professional.webp' },
-  { title: 'Cyber Security Internship', caption: 'Hands-on labs, VAPT, SOC operations and real-time projects.', linkUrl: '#internships', linkLabel: 'Explore internships', placement: 'side', imagePath: 'assets/adverts/cyber-security-internship.webp' },
-  { title: 'Internship Programs for Students & Graduates', caption: 'Cyber Security and AI/ML. Job-oriented programs also available.', linkUrl: '#internships', linkLabel: 'Explore internships', placement: 'side', imagePath: 'assets/adverts/internship-programs-2026.webp' },
-  { title: '1016+ Placements', caption: 'Your trusted path to a successful IT career.', linkUrl: '#placements', linkLabel: 'See placements', placement: 'side', imagePath: 'assets/adverts/placements-1016.webp' },
-  { title: 'AI / ML Internship Program', caption: 'For students and graduates. Build real-world AI projects.', linkUrl: '#internships', linkLabel: 'Explore internships', placement: 'side', imagePath: 'assets/adverts/ai-ml-internship.webp' },
+  { title: 'Career & Soft Skills Readiness', caption: 'Build the professional skills that make you job-ready.', linkUrl: '#training', linkLabel: 'Explore training', placement: 'both', imagePath: 'assets/adverts/career-soft-skills.webp' },
+  { title: 'From Student to Cybersecurity Professional', caption: 'Build your future-ready IT career with us.', linkUrl: '#training', linkLabel: 'Explore training', placement: 'both', imagePath: 'assets/adverts/student-to-professional.webp' },
+  { title: 'Cyber Security Internship', caption: 'Hands-on labs, VAPT, SOC operations and real-time projects.', linkUrl: '#internships', linkLabel: 'Explore internships', placement: 'both', imagePath: 'assets/adverts/cyber-security-internship.webp' },
+  { title: 'Internship Programs for Students & Graduates', caption: 'Cyber Security and AI/ML. Job-oriented programs also available.', linkUrl: '#internships', linkLabel: 'Explore internships', placement: 'both', imagePath: 'assets/adverts/internship-programs-2026.webp' },
+  { title: '1016+ Placements', caption: 'Your trusted path to a successful IT career.', linkUrl: '#placements', linkLabel: 'See placements', placement: 'both', imagePath: 'assets/adverts/placements-1016.webp' },
+  { title: 'AI / ML Internship Program', caption: 'For students and graduates. Build real-world AI projects.', linkUrl: '#internships', linkLabel: 'Explore internships', placement: 'both', imagePath: 'assets/adverts/ai-ml-internship.webp' },
 ];
 /** The four December posters the banners above replaced (owner, 26 Dec). */
 const OLD_ADVERTS = ['cyber-security-program', 'internship-programs', 'hiring-trainers', 'hiring-bde-intern'].map((n) => `assets/adverts/${n}.webp`);

@@ -1,21 +1,21 @@
 /* Website adverts (owner, 10 Dec; side posters removed 22 Dec), managed in Admin -> Adverts (GET /public/adverts).
    - Opening pop-up: two seconds after the site opens, if an advert is marked "pop-up" or "both". Once per browser session.
-   - Idle pop-up: after a minute with no mouse, touch, key or scroll. It comes back only after the visitor has been active
+   - Idle pop-up: after 30 seconds with no mouse, touch, key or scroll. It comes back only after the visitor has been active
      and gone idle again, and starts with the advert after the last one shown. Every live advert takes a turn.
    While a pop-up is open the adverts change every 5 seconds (owner, 26 Dec); there are dots and a pause button.
    Both show on the home page only, never over another pop-up, and have a close (X) button.
    Everything shown is plain text and image URLs from the server (escaped); links are checked again here. */
 (function () {
   'use strict';
-  var IDLE_MS = 60000, SLIDE_MS = 5000, POPUP_DELAY_MS = 2000, SEEN = 'yojo_ad_popup_seen';
+  var IDLE_MS = 30000, SLIDE_MS = 5000, POPUP_DELAY_MS = 2000, SEEN = 'yojo_ad_popup_seen';
   // Used only if the advert service cannot be reached (for example the local preview without an API).
   var FALLBACK = [
-    { id: 'b1', title: 'Career & Soft Skills Readiness', caption: 'Build the professional skills that make you job-ready.', linkUrl: '#training', linkLabel: 'Explore training', placement: 'side', image: 'assets/adverts/career-soft-skills.webp' },
-    { id: 'b2', title: 'From Student to Cybersecurity Professional', caption: 'Build your future-ready IT career with us.', linkUrl: '#training', linkLabel: 'Explore training', placement: 'side', image: 'assets/adverts/student-to-professional.webp' },
-    { id: 'b3', title: 'Cyber Security Internship', caption: 'Hands-on labs, VAPT, SOC operations and real-time projects.', linkUrl: '#internships', linkLabel: 'Explore internships', placement: 'side', image: 'assets/adverts/cyber-security-internship.webp' },
-    { id: 'b4', title: 'Internship Programs for Students & Graduates', caption: 'Cyber Security and AI/ML. Job-oriented programs also available.', linkUrl: '#internships', linkLabel: 'Explore internships', placement: 'side', image: 'assets/adverts/internship-programs-2026.webp' },
-    { id: 'b5', title: '1016+ Placements', caption: 'Your trusted path to a successful IT career.', linkUrl: '#placements', linkLabel: 'See placements', placement: 'side', image: 'assets/adverts/placements-1016.webp' },
-    { id: 'b6', title: 'AI / ML Internship Program', caption: 'For students and graduates. Build real-world AI projects.', linkUrl: '#internships', linkLabel: 'Explore internships', placement: 'side', image: 'assets/adverts/ai-ml-internship.webp' }
+    { id: 'b1', title: 'Career & Soft Skills Readiness', caption: 'Build the professional skills that make you job-ready.', linkUrl: '#training', linkLabel: 'Explore training', placement: 'both', image: 'assets/adverts/career-soft-skills.webp' },
+    { id: 'b2', title: 'From Student to Cybersecurity Professional', caption: 'Build your future-ready IT career with us.', linkUrl: '#training', linkLabel: 'Explore training', placement: 'both', image: 'assets/adverts/student-to-professional.webp' },
+    { id: 'b3', title: 'Cyber Security Internship', caption: 'Hands-on labs, VAPT, SOC operations and real-time projects.', linkUrl: '#internships', linkLabel: 'Explore internships', placement: 'both', image: 'assets/adverts/cyber-security-internship.webp' },
+    { id: 'b4', title: 'Internship Programs for Students & Graduates', caption: 'Cyber Security and AI/ML. Job-oriented programs also available.', linkUrl: '#internships', linkLabel: 'Explore internships', placement: 'both', image: 'assets/adverts/internship-programs-2026.webp' },
+    { id: 'b5', title: '1016+ Placements', caption: 'Your trusted path to a successful IT career.', linkUrl: '#placements', linkLabel: 'See placements', placement: 'both', image: 'assets/adverts/placements-1016.webp' },
+    { id: 'b6', title: 'AI / ML Internship Program', caption: 'For students and graduates. Build real-world AI projects.', linkUrl: '#internships', linkLabel: 'Explore internships', placement: 'both', image: 'assets/adverts/ai-ml-internship.webp' }
   ];
   var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var okLink = function (u) { return typeof u === 'string' && (/^#[A-Za-z0-9/_-]*$/.test(u) || /^\/(?!\/)/.test(u) || /^https:\/\//.test(u)) ? u : ''; };
