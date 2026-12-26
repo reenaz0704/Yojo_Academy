@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   var api = window.YojoAPI;
-  function boot() { var s = document.createElement('script'); s.src = 'trainer.js'; document.body.appendChild(s); }
+  function boot() { var s = document.createElement('script'); s.src = 'trainer.js?v=20261226b'; document.body.appendChild(s); }
   if (!api) return boot();
 
   var get = api.get, post = api.post, patch = api.patch;

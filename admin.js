@@ -1237,7 +1237,7 @@
           `<button class="btn btn-xs" data-act="adEdit" data-id="${a.id}">Edit</button> <button class="btn btn-xs" data-act="adToggle" data-id="${a.id}">${a.active ? 'Switch off' : 'Switch on'}</button> <button class="btn btn-xs btn-danger" data-act="adDel" data-id="${a.id}">Delete</button>`
         ])) : '<p class="note">No adverts yet. Add one with a poster image.</p>'}</section>
         <section class="card"><h2>Poster guidelines</h2><ul class="note" style="line-height:1.7">
-          <li><b>Image:</b> PNG, JPG or WebP, up to 3 MB. Portrait posters work best (about 2:3, for example 1080 × 1620 px).</li>
+          <li><b>Image:</b> PNG, JPG or WebP, up to 3 MB. Landscape banners (16:9, for example 1600 × 900 px) or portrait posters (about 2:3) both fit.</li>
           <li><b>Title:</b> what the poster says, in a few words. It is read out to screen-reader users and shown under the pop-up.</li>
           <li><b>Link:</b> where a click goes: a section of the site (<span class="mono">#training</span>, <span class="mono">#internships</span>, <span class="mono">#contact</span>), a page (<span class="mono">/login.html</span>) or an <span class="mono">https://</span> address. Leave empty for no link.</li>
           <li><b>Order:</b> lower numbers show first.</li>

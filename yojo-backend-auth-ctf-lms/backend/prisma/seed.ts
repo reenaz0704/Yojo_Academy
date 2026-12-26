@@ -13,11 +13,15 @@ import { LAB_CONTENT } from './lab-content';
 import COURSE_CATALOG from './course-catalog.json';
 
 const LAUNCH_ADVERTS: Prisma.AdvertCreateInput[] = [
-  { title: 'Cyber Security Program', caption: 'Job-oriented training with EMI options. Limited seats.', linkUrl: '#training', linkLabel: 'Enroll now', placement: 'both', imagePath: 'assets/adverts/cyber-security-program.webp' },
-  { title: 'Cyber Security Internship Programs', caption: 'For students and graduates. Job-oriented programs also available.', linkUrl: '#internships', linkLabel: 'Explore internships', placement: 'both', imagePath: 'assets/adverts/internship-programs.webp' },
-  { title: "We're hiring: Cyber Security Trainers", caption: 'SOC Analyst Trainer and VAPT Trainer. Send your CV to info@yojosolutions.com.', linkUrl: '#contact', linkLabel: 'Apply now', placement: 'side', imagePath: 'assets/adverts/hiring-trainers.webp' },
-  { title: "We're hiring: Business Development Executive (Intern)", caption: 'Freshers, any graduate. Send your resume to info@yojosolutions.com.', linkUrl: '#contact', linkLabel: 'Apply now', placement: 'side', imagePath: 'assets/adverts/hiring-bde-intern.webp' },
+  { title: 'Career & Soft Skills Readiness', caption: 'Build the professional skills that make you job-ready.', linkUrl: '#training', linkLabel: 'Explore training', placement: 'side', imagePath: 'assets/adverts/career-soft-skills.webp' },
+  { title: 'From Student to Cybersecurity Professional', caption: 'Build your future-ready IT career with us.', linkUrl: '#training', linkLabel: 'Explore training', placement: 'side', imagePath: 'assets/adverts/student-to-professional.webp' },
+  { title: 'Cyber Security Internship', caption: 'Hands-on labs, VAPT, SOC operations and real-time projects.', linkUrl: '#internships', linkLabel: 'Explore internships', placement: 'side', imagePath: 'assets/adverts/cyber-security-internship.webp' },
+  { title: 'Internship Programs for Students & Graduates', caption: 'Cyber Security and AI/ML. Job-oriented programs also available.', linkUrl: '#internships', linkLabel: 'Explore internships', placement: 'side', imagePath: 'assets/adverts/internship-programs-2026.webp' },
+  { title: '1016+ Placements', caption: 'Your trusted path to a successful IT career.', linkUrl: '#placements', linkLabel: 'See placements', placement: 'side', imagePath: 'assets/adverts/placements-1016.webp' },
+  { title: 'AI / ML Internship Program', caption: 'For students and graduates. Build real-world AI projects.', linkUrl: '#internships', linkLabel: 'Explore internships', placement: 'side', imagePath: 'assets/adverts/ai-ml-internship.webp' },
 ];
+/** The four December posters the banners above replaced (owner, 26 Dec). */
+const OLD_ADVERTS = ['cyber-security-program', 'internship-programs', 'hiring-trainers', 'hiring-bde-intern'].map((n) => `assets/adverts/${n}.webp`);
 
 export async function seed(
   prisma: PrismaClient,
@@ -54,11 +58,16 @@ export async function seed(
     });
   }
 
-  // Website adverts (owner, 10 Dec): the four launch posters (files in the site's assets/adverts). Only when there are
-  // no adverts at all, so admin edits are never overwritten; to hide one, switch it off in Admin -> Adverts.
-  if ((await prisma.advert.count()) === 0)
-    for (const [i, a] of LAUNCH_ADVERTS.entries())
-      await prisma.advert.create({ data: { ...a, sortOrder: i + 1, active: true } });
+  // Website adverts (files in the site's assets/adverts). The banners are created once: on a new database, or when the
+  // old posters are still there. The old posters are then switched off, not deleted. Later admin edits are kept.
+  await prisma.$transaction(async (tx) => {
+    const banners = LAUNCH_ADVERTS.map((a) => a.imagePath as string);
+    if (await tx.advert.count({ where: { imagePath: { in: banners } } })) return;
+    const oldLive = await tx.advert.count({ where: { imagePath: { in: OLD_ADVERTS }, active: true } });
+    if (!oldLive && (await tx.advert.count()) > 0) return;
+    await tx.advert.updateMany({ where: { imagePath: { in: OLD_ADVERTS } }, data: { active: false } });
+    for (const [i, a] of LAUNCH_ADVERTS.entries()) await tx.advert.create({ data: { ...a, sortOrder: i + 1, active: true } });
+  });
 
   let eventsCreated = 0;
   for (const e of LISTED_EVENTS) {

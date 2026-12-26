@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   var api = window.YojoAPI, A = window.AdminAPI;
-  function boot() { var s = document.createElement('script'); s.src = 'admin.js'; document.body.appendChild(s); }
+  function boot() { var s = document.createElement('script'); s.src = 'admin.js?v=20261226b'; document.body.appendChild(s); }
   if (!api || !A) return boot();
 
   var ORIGIN = { signup: 'Website sign-up', yojo: 'Yojo (added by admin)', ctf: 'CTF registration', invite: 'Staff invite' };
