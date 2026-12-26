@@ -33,7 +33,7 @@
   const ME = API.me();
   $('#app').hidden = false;
   // live: the sidebar note says where the data comes from (it said "Demo data" before the backend existed)
-  if (LIVE) { const db = $('.demo-badge'); if (db) db.innerHTML = '<b>Live data.</b> Connected to the Yojo API on this computer (development).'; }
+  if (LIVE) { const db = $('.demo-badge'); if (db) db.innerHTML = '<b>Live data.</b> Connected to the Yojo server.'; }
   const paintAvatar = (name, photo) => { const b = $('#avBtn'); b.innerHTML = photo ? `<img src="${photo}" alt="">` : esc(initials(name)); $('#who').textContent = `${name} · ${ME.capability}`; };
   paintAvatar(ME.name, ((user.trainerProfile || {}).photo) || '');
   $('#who').textContent = `${ME.name} · ${ME.capability}`;

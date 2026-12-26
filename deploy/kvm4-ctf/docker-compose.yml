@@ -36,6 +36,7 @@ services:
       SESSION_SECRET: ${CTF_SESSION_SECRET:?}
       FLAG_SECRET: ${CTF_FLAG_SECRET:?}
       CSRF_SECRET: ${CTF_CSRF_SECRET:?}
+      ACADEMY_SYNC_SECRET: ${ACADEMY_SYNC_SECRET:-}
       PUBLIC_ORIGIN: https://ctf.yojoacademy.com
       APP_BASE_URL: https://ctf.yojoacademy.com
       EVENT_TIMEZONE: Asia/Kolkata

@@ -1382,7 +1382,7 @@ nav.main a::after{left:.95rem;right:.95rem}
     </div>
   </div>
   <div class="sec wrap" style="padding-top:1rem">
-    <div class="sec-head"><span class="eyebrow">Job Hunter <span class="chip" id="jhMode">Live + demo</span></span><h2 data-decrypt>Find openings that match you</h2><p class="lead">Upload your resume and we will find cybersecurity roles that fit your skills and experience, ranked by match. Your resume is read once to find your skills and is never stored.</p></div>
+    <div class="sec-head"><span class="eyebrow">Job Hunter <span class="chip" id="jhMode">Beta</span></span><h2 data-decrypt>Find openings that match you</h2><p class="lead">Upload your resume and we will find cybersecurity roles that fit your skills and experience, ranked by match. Your resume is read once to find your skills and is never stored.</p></div>
     <div class="jh">
       <div class="card drop" id="drop">
         <svg class="i" style="width:34px;height:34px;color:var(--green)"><use href="#i-upload"/></svg>
@@ -1937,7 +1937,7 @@ function drawMap(){
 
 /* ================= Job Hunter ================= */
 /* Owner, 14 Nov: the resume goes to our backend (POST /public/job-matches), which reads it, finds the skills and
-   fetches matching roles (live from Adzuna while the test budget lasts, otherwise demo roles). Visitors see three roles;
+   fetches matching roles (live from Adzuna while the test budget lasts, otherwise none). Visitors see three roles;
    the rest are blurred behind "See more", which opens sign-up. Signed-in students see every role. */
 const JH_API=()=> (window.YojoAPI&&window.YojoAPI.base)||'/api/v1';
 const jhEsc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1973,11 +1973,11 @@ async function runHunt(file){
   setTimeout(()=>{
     jhStage(3,'done');
     const live=r.source==='live';
-    $('#jhState').textContent=live?'Live openings':'Demo: sample roles'; $('#jhState').className='chip '+(live?'g':'a');
-    $('#jhMode').textContent=live?'Live':'Demo';
+    $('#jhState').textContent=live?'Live openings':'Live search is off'; $('#jhState').className='chip '+(live?'g':'a');
+    $('#jhMode').textContent=live?'Live':'Off';
     const roles=r.roles||[], shown=signed?roles:roles.slice(0,3), rest=signed?[]:roles.slice(3);
     const prof=`<div class="jhprof"><span>Best fit: <b style="color:var(--text)">${jhEsc(r.searchedFor)}</b> · ${jhEsc(r.level)}${r.experienceYears!=null?' ('+r.experienceYears+' yrs)':''}</span>${(r.skills||[]).slice(0,8).map(k=>`<i>${jhEsc(k)}</i>`).join('')}</div>`;
-    $('#jobs').innerHTML=prof+(roles.length?shown.map(jhCard).join(''):'<div class="empty">No matching roles found. Add your skills and tools to your resume and try again.</div>')+
+    $('#jobs').innerHTML=prof+(roles.length?shown.map(jhCard).join(''):live?'<div class="empty">No matching roles found. Add your skills and tools to your resume and try again.</div>':'')+
       (rest.length?`<div class="lockwrap">${rest.slice(0,4).map(j=>jhCard(j).replace('class="job"','class="job locked" aria-hidden="true"')).join('')}
         <div class="seemore"><b>${rest.length} more matching role${rest.length>1?'s':''}</b><p>Create your free account to see every role and apply.</p><button class="btn btn-primary btn-sm" id="jhMore" type="button">See more</button></div></div>`:'')+
       `<p class="note" style="font-size:.75rem;color:var(--dim);margin:.2rem 0 0">${jhEsc(r.sourceNote)}</p>`;

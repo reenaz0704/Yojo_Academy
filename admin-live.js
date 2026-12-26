@@ -27,11 +27,11 @@
   }
 
   function installLive(me) {
+    var badge = document.querySelector('.demo-badge'); if (badge) badge.innerHTML = '<b>Live data.</b> Connected to the Yojo server.';
     window.YojoLiveAdmin = {
       user: { email: me.email, name: me.displayName || me.email, role: 'admin', adminRole: 'platform', status: 'active', mfaSecret: 'LIVEMFAATLOGIN22' },
       logout: function () { return api.logout().catch(function () {}); },
     };
-    var demoSummary = A.summary;
     A.totalUsers = function () {
       return Promise.all([api.admin.totalUsers(), users('all', 1000)]).then(function (x) {
         var t = x[0], b = t.breakdown, rows = x[1].filter(function (u) { return u.role === 'student' || u.role === 'participant'; });
@@ -47,11 +47,51 @@
         };
       }, fail);
     };
+    // CTF registrations: read live from the CTF server (ctf.yojoacademy.com) through the Academy API. View only.
+    A.ctfRegistrations = function () {
+      return api.get('/admin/ctf-registrations').then(function (d) {
+        return (d.items || []).map(function (r) {
+          return {
+            id: 'CTF-' + r.id, name: r.name || r.email, email: r.email, phone: r.phone || '', institution: r.college || '', city: '',
+            level: [r.department, r.year_of_study].filter(Boolean).join(' · '), rollNo: r.registration_number || '', team: r.team || '',
+            loginCount: r.sign_ins || 0, lastLogin: r.last_sign_in_at, at: r.registered_at, event: d.event,
+            status: r.suspended ? 'Suspended' : 'Registered', source: 'ctf.yojoacademy.com',
+          };
+        });
+      }, fail);
+    };
     // Dashboard tiles: user counts from the server; the approval queue is still demo data.
     A.summary = function () {
-      return Promise.all([api.admin.totalUsers(), demoSummary()]).then(function (x) {
+      return Promise.all([api.admin.totalUsers(), api.get('/admin/finance/summary')]).then(function (x) {
         var b = x[0].breakdown;
-        return Object.assign({}, x[1], { total: b.students, free: b.free, paid: b.paid });
+        return { total: b.students, free: b.free, paid: b.paid, pending: x[1].awaitingApproval };
+      }, fail);
+    };
+    // Verified payments waiting for a decision; the decision itself is made in Finance.
+    A.approvals = function () {
+      return api.get('/admin/finance/orders?status=paid&approval=awaiting_approval&limit=25').then(function (r) { return r.items; }, fail);
+    };
+    A.overview = function () {
+      return api.get('/admin/lms/analytics').then(function (d) {
+        var avg = function (k) { var v = d.cohorts.map(function (c) { return c[k]; }).filter(function (n) { return n != null; }); return v.length ? Math.round(v.reduce(function (a, n) { return a + n; }, 0) / v.length) : null; };
+        var sum = function (k) { return d.assessments.reduce(function (a, x) { return a + (x[k] || 0); }, 0); };
+        return {
+          labsCleared: d.labs.reduce(function (a, l) { return a + l.clears; }, 0), attAvg: avg('attendanceAvg'), piAvg: avg('performanceAvg'),
+          submitted: sum('submissions'), graded: sum('graded'), activeWeek: d.engagement.activeLast7Days,
+        };
+      }, fail);
+    };
+    // Bell and "Needs your attention": what is really waiting on the server.
+    A.alerts = function () {
+      return api.get('/admin/nav-counts').then(function (n) {
+        var ids = n.ids || {}, out = [];
+        var add = function (key, count, one, many, href, kind) { if (count) out.push({ id: 'live-' + key, kind: kind, href: href, text: (count >= 200 ? '200+' : count) + ' ' + (count === 1 ? one : many) }); };
+        add('finance', (ids.finance || []).length, 'payment waiting for approval', 'payments waiting for approval', '#/admin/finance', 'blue');
+        add('enquiries', (ids.enquiries || []).length, 'new enquiry', 'new enquiries', '#/admin/enquiries', 'amber');
+        add('courses', (ids.courses || []).length, 'course change to review', 'course changes to review', '#/admin/courses', 'amber');
+        add('blogs', (ids.blogs || []).length, 'article to review', 'articles to review', '#/admin/blogs', 'amber');
+        add('notifications', (n.unread || {}).notifications, 'unread notification', 'unread notifications', '#/admin/notifications', 'amber');
+        return out;
       }, fail);
     };
     A.staff = function () {
@@ -129,9 +169,12 @@
         return (r.items || []).map(function (u) { CODE[u.code] = u.id; return { id: u.code, name: u.name || u.email, email: u.email, plan: u.plan === 'paid' ? 'Paid' : 'Free', batch: '', match: 'name, email or ID' }; });
       }, fail);
     };
-    var demoAudit = A.audit;
     A.audit = function (q) {
-      if (!q || !q.target) return demoAudit(q);
+      if (!q || !q.target) {
+        return api.get('/admin/audit?limit=60&actorId=' + encodeURIComponent(me.id)).then(function (r) {
+          return (r.items || []).map(function (x) { return { at: x.at, action: x.action, target: x.targetType || '', detail: x.reason || '' }; });
+        }, fail);
+      }
       return idOf(q.target).then(function (id) { return api.get('/admin/audit?limit=100'); }).then(function (r) {
         var id = CODE[q.target];
         return (r.items || []).filter(function (x) { return x.targetId === id; }).map(function (x) { return { at: x.at, who: x.actorRole + (x.adminRole ? ' (' + x.adminRole + ')' : ''), action: x.action, detail: x.reason || '' }; });

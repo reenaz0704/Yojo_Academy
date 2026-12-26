@@ -34,8 +34,8 @@
       if (location.protocol === 'file:') return show('This page was opened as a file, so it cannot reach the server. Open it through http://localhost:8000/ or VS Code Live Server ("Go Live"), then sign in.');
       if (!api) return show('The connection script did not load.');
       api.available().then(function (ok) {
-        show(ok ? 'You are not signed in, so this page shows sample data. Please sign in to see live data and the newest features.'
-                : 'The Yojo server is not running, so this page shows sample data. In VS Code run the task "Yojo: Start everything", then sign in.');
+        // server running but nobody signed in: the page already shows its own sign-in screen, no sample data
+        if (!ok) show('The Yojo server is not running, so this page shows sample data. In VS Code run the task "Yojo: Start everything", then sign in.');
       });
     });
   }

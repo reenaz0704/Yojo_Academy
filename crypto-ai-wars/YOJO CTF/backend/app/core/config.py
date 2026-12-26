@@ -39,6 +39,8 @@ class Settings(BaseSettings):
     flag_secret: str = PLACEHOLDER
     # Keys solve tokens / CSRF double-submit tokens.
     csrf_secret: str = PLACEHOLDER
+    # Shared with the Yojo Academy server so its admins can see registrations. Empty = the feed is off.
+    academy_sync_secret: str = ""
 
     # --- auth ----------------------------------------------------------
     session_ttl_hours: int = 12
@@ -91,6 +93,8 @@ class Settings(BaseSettings):
 
     def validate_production_secrets(self) -> None:
         """Fail fast if a secret is still the placeholder in a non-debug run."""
+        if self.academy_sync_secret and len(self.academy_sync_secret) < 32:
+            raise RuntimeError("Refusing to start: ACADEMY_SYNC_SECRET is shorter than 32 characters.")
         if self.debug and self.environment != "production":
             return
         bad = [

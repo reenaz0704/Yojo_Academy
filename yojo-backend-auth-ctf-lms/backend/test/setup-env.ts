@@ -24,6 +24,7 @@ process.env.LAB_PROVIDER_URL = '';
 process.env.MISSION_SERVICE_SECRET = '';
 // Payments run on the local test gateway (no network, no money); never on a developer's Razorpay keys.
 process.env.PAYMENT_PROVIDER = 'test';
+process.env.ADMIN_ACTION_CODES = 'true'; // the suites check the code prompts
 process.env.PAYMENT_TEST_SECRET = 'test-only-payment-gateway-secret-0123456789';
 process.env.PAYMENT_AUTO_APPROVE = 'false';
 process.env.RAZORPAY_KEY_ID = '';

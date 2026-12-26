@@ -85,7 +85,7 @@
   function mount(host) {
     var sec = document.createElement('section'); sec.className = 'card'; sec.id = 'plJobs'; sec.style.marginTop = '1rem';
     sec.innerHTML = '<h3>🎯 Job Hunter <span class="note">Roles you fit, from your resume</span></h3>' +
-      '<p class="note">We read your resume once to find your skills and experience, then match live openings (or sample roles when live search is unavailable). Nothing is stored.</p>' +
+      '<p class="note">We read your resume once to find your skills and experience, then match live openings. Nothing is stored.</p>' +
       '<div class="row" style="justify-content:flex-start;gap:.5rem;flex-wrap:wrap;margin:.6rem 0"><button type="button" class="btn btn-sm btn-primary" data-jh="mine">Match my Yojo resume</button>' +
       '<label class="btn btn-sm" style="cursor:pointer">Upload a PDF or DOCX<input type="file" accept=".pdf,.docx" hidden data-jh="file"></label></div><div data-jh="out"></div>';
     host.appendChild(sec);
@@ -102,7 +102,7 @@
         .then(function (res) { return res.json().then(function (j) { if (!res.ok) throw new Error(j.message || 'Could not read that resume.'); return j; }); })
         .then(function (r) {
           out.innerHTML = '<p class="note">Best fit: <b>' + esc(r.searchedFor) + '</b> · ' + esc(r.level) + (r.skills && r.skills.length ? ' · Skills found: ' + r.skills.slice(0, 8).map(esc).join(', ') : '') + '</p>' +
-            (r.roles.length ? '<div class="list">' + r.roles.map(card).join('') + '</div>' : '<p class="note">No matching roles yet. Add your skills and tools to your resume and try again.</p>') +
+            (r.roles.length ? '<div class="list">' + r.roles.map(card).join('') + '</div>' : r.source !== 'live' ? '' : '<p class="note">No matching roles yet. Add your skills and tools to your resume and try again.</p>') +
             '<p class="note" style="margin-top:.5rem">' + esc(r.sourceNote) + '</p>';
         }, function (e) { out.innerHTML = '<p class="note" style="color:var(--red,#ff5c5c)">' + esc(e.message) + '</p>'; });
     };

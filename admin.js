@@ -151,7 +151,7 @@
   /* ---------------- header: bell, search, profile ---------------- */
   async function refreshBell() {
     try { const n = await API.alerts(); const un = n.filter(x => !x.read).length; const b = $('#bellCnt'); b.hidden = !un; b.textContent = un;
-      $('#bellPop').innerHTML = `<div style="display:flex;align-items:center;padding:.3rem .5rem .5rem"><b>Alerts</b>${n.length ? '<button class="btn btn-xs" id="markRead" style="margin-left:auto">Mark all read</button>' : ''}</div><div style="max-height:60vh;overflow:auto">` +
+      $('#bellPop').innerHTML = `<div style="display:flex;align-items:center;padding:.3rem .5rem .5rem"><b>Alerts</b>${n.length && !(LIVE && LIVE.user) ? '<button class="btn btn-xs" id="markRead" style="margin-left:auto">Mark all read</button>' : ''}</div><div style="max-height:60vh;overflow:auto">` +
         (n.length ? n.map(x => `<a class="notif ${x.read ? 'read' : ''}" href="${x.href}"><i class="${x.kind}"></i><span>${esc(x.text)}<br><small class="note">${{ red: 'Below required level', amber: 'Due or waiting for you', blue: 'Approval' }[x.kind] || ''}</small></span></a>`).join('') : '<p class="note" style="padding:.5rem">Nothing needs you right now.</p>') + '</div>';
       $('#markRead')?.addEventListener('click', async e => { e.stopPropagation(); await API.readAlerts(); refreshBell(); });
       const cnt = { dashboard: n.filter(x => x.id.startsWith('ap-') && !x.read).length, finance: n.filter(x => /^(due|off)-/.test(x.id) && !x.read).length, notifications: n.filter(x => x.id.startsWith('bc-') && !x.read).length, insights: n.filter(x => x.id.startsWith('ins-') && !x.read).length };
@@ -159,7 +159,7 @@
       // section; opening a section marks its items seen (opening one record marks just that one), so the number drops
       // as items are seen and disappears when none are left. Seen state is kept per admin in this browser.
       if (LIVE && LIVE.user && window.YojoAPI) { try {
-        const nc = await window.YojoAPI.get('/admin/nav-counts'); navIds = nc.ids || {};
+        const nc = await window.YojoAPI.get('/admin/nav-counts'); navIds = nc.ids || {}; delete navIds.ctf; // old Academy CTF sign-ups; the CTF page lists ctf.yojoacademy.com
         const seen = seenGet();
         Object.keys(navIds).forEach(k => { cnt[k] = navIds[k].filter(id => !(seen[k] || []).includes(id)).length; });
         Object.keys(nc.unread || {}).forEach(k => { cnt[k] = nc.unread[k]; });
@@ -172,11 +172,11 @@
   togglePop($('#bellBtn'), $('#bellPop')); togglePop($('#avBtn'), $('#avPop'));
   document.addEventListener('click', e => { if (!e.target.closest('.pop') && !e.target.closest('.gsearch') && !e.target.closest('.bigsearch')) $$('.pop').forEach(p => p.hidden = true); });
   $('#avPop').innerHTML = `<div style="padding:.4rem .6rem .6rem"><b>${esc(ME.name)}</b><br><small class="note">${esc(ME.email)}</small><br>${chip(ME.roleName, 'b')} ${chip('MFA on', 'g')}</div>
-    <button class="pi" id="auditBtn">My audit log</button><button class="pi" id="gapBtn">What needs a real backend</button><button class="pi" id="outBtn" style="color:var(--red)">Sign out</button>`;
+    <button class="pi" id="auditBtn">My audit log</button>${LIVE && LIVE.user ? '' : '<button class="pi" id="gapBtn">What needs a real backend</button>'}<button class="pi" id="outBtn" style="color:var(--red)">Sign out</button>`;
   const signOut = async () => { sessionStorage.removeItem('yojo_demo_session'); if (LIVE) await LIVE.logout(); location.href = 'login.html'; };
   $('#outBtn').onclick = signOut;
   $('#auditBtn').onclick = async () => { const a = await API.audit(); modal('My audit log (read-only)', a.length ? tbl(['When', 'Action', 'Target', 'Detail'], a.slice(0, 60).map(x => [fDT(x.at), esc(x.action), `<span class="mono">${esc(x.target)}</span>`, esc(x.detail)])) + '<p class="note" style="margin-top:.6rem">Audit rows cannot be edited or deleted.</p>' : empty('Nothing recorded yet'), { wide: true }); };
-  $('#gapBtn').onclick = () => modal('What needs a real backend', `<p class="note">This console runs on demo data in the browser. The screens and rules are done; these parts must come from the server before launch:</p><ul>${API.gaps().map(g => `<li>${esc(g)}</li>`).join('')}</ul>`, { wide: true });
+  if ($('#gapBtn')) $('#gapBtn').onclick = () => modal('What needs a real backend', `<p class="note">This console runs on demo data in the browser. The screens and rules are done; these parts must come from the server before launch:</p><ul>${API.gaps().map(g => `<li>${esc(g)}</li>`).join('')}</ul>`, { wide: true });
   function wireSearch(input, pop) {
     let tm; input.addEventListener('input', () => { clearTimeout(tm); const q = input.value.trim(); if (q.length < 2) { pop.hidden = true; return; }
       pop.hidden = false; pop.innerHTML = '<p class="note" style="padding:.5rem">Searching…</p>';
@@ -207,26 +207,24 @@
         ${tile(sum.total, 'Total users', '#/admin/students', 'Everyone with a student account', 'cyan')}
         ${tile(sum.free, 'Free users', '#/admin/students?plan=free', 'On the free plan', 'blue')}
         ${tile(sum.paid, 'Paid users', '#/admin/students?plan=paid', 'Paid access approved', 'green')}
-        ${tile(sum.pending, 'Pending approvals', '#/admin/dashboard#queue', `Target: within ${sum.targetH} h [provisional]`, sum.pending ? 'amber' : 'green')}
+        ${tile(sum.pending, 'Pending approvals', '#/admin/dashboard#queue', sum.targetH ? `Target: within ${sum.targetH} h [provisional]` : 'Verified payments', sum.pending ? 'amber' : 'green')}
       </div>
       <div class="dash dash-simple">
-        <section class="card s12" id="queue"><div class="card-h"><h2>Paid-access approval queue</h2><div class="r">${LIVE && LIVE.user ? chip('Demo — needs payment provider', 'r') : ''}${queue ? chip(queue.filter(q => q.status === 'Awaiting approval').length + ' waiting', 'a') : ''}</div></div>
-          ${LIVE && LIVE.user ? '<p class="warn">Sample requests: paid access is approved here once the payment provider verifies payments (OPEN-ITEMS OI-58). Approving a sample changes nothing on the server.</p>' : ''}
-          ${queue ? (queue.length ? tbl(['Student', 'Plan', 'Amount', 'Payment', 'Reference', 'Requested', 'Status', 'Actions'], queue.map(q => {
+        <section class="card s12" id="queue"><div class="card-h"><h2>Paid-access approval queue</h2><div class="r">${queue ? chip((LIVE && LIVE.user ? sum.pending : queue.filter(q => q.status === 'Awaiting approval').length) + ' waiting', 'a') : ''}</div></div>
+          ${LIVE && LIVE.user ? (queue.length ? tbl(['Student', 'Course', 'Amount', 'Order', 'Requested', ''], queue.map(o => [`<b>${esc(o.student.name || o.student.email)}</b><br><small class="note">${esc(o.student.email)}</small>`, esc(o.course.title), rs(o.totalPaise / 100), `<span class="mono">${esc(o.code)}</span>`, fDT(o.createdAt), `<a class="btn btn-xs btn-primary" href="#/admin/finance?order=${o.id}">Review</a>`])) : empty('No paid-access requests', 'New requests appear here after a payment is verified.')) : queue ? (queue.length ? tbl(['Student', 'Plan', 'Amount', 'Payment', 'Reference', 'Requested', 'Status', 'Actions'], queue.map(q => {
             const can = API.can('approve') !== '-', open = q.status === 'Awaiting approval' || q.status === 'Info requested', verified = q.payStatus === 'Verified';
             return [`<b>${esc(q.name)}</b>${q.own ? '<br><small class="note">Your own subscription</small>' : ''}`, esc(q.plan), rs(q.amount), `${st(q.payStatus)}<br><small class="note">${esc(q.signature)}</small>`, `<span class="mono">${esc(q.ref)}</span>`, fDT(q.at), st(q.status) + (q.reason ? `<br><small class="note">${esc(q.reason)}</small>` : ''),
               can && open ? `<div class="toolbar"><button class="btn btn-xs btn-primary" data-act="appr" data-id="${q.id}" ${!verified || q.own ? 'disabled' : ''} title="${q.own ? 'You cannot approve your own subscription' : !verified ? 'Locked until payment is verified' : 'Approve paid access'}">Approve</button><button class="btn btn-xs btn-danger" data-act="rej" data-id="${q.id}" ${q.own ? 'disabled' : ''}>Reject</button><button class="btn btn-xs" data-act="info" data-id="${q.id}" ${q.own ? 'disabled' : ''}>Request info</button></div>${!verified ? '<small class="note">Locked: payment not verified</small>' : q.own ? '<small class="note">Another admin must decide</small>' : ''}` : can ? '<span class="note">Decided</span>' : '<span class="note">View only</span>'];
           })) : empty('No paid-access requests', 'New requests appear here after the payment gateway verifies a payment.')) : '<p class="note">The approval queue is for Platform and Payment admins.</p>'}
-          <p class="panel-note">Approve works only after the server verifies the payment. Paid features unlock only when the approval is saved. Reject needs a reason and starts the refund. You cannot approve your own subscription. Target: decided within ${sum.targetH} hours (an operational target, not a guarantee).</p></section>
-        <section class="card s6"><div class="card-h"><h2>Needs your attention</h2><div class="r">${LIVE && LIVE.user ? chip('Samples', 'r') : ''}${chip(alerts.length + ' alerts', alerts.length ? 'a' : 'g')}</div></div>
-          ${LIVE && LIVE.user ? '<p class="note">Sample alerts. Real pending work is in the bell, Course Management → Change requests, Intel Review and Student Reports → Requests from trainers.</p>' : ''}
+          <p class="panel-note" ${LIVE && LIVE.user ? 'hidden' : ''}>Approve works only after the server verifies the payment. Paid features unlock only when the approval is saved. Reject needs a reason and starts the refund. You cannot approve your own subscription. Target: decided within ${sum.targetH} hours (an operational target, not a guarantee).</p></section>
+        <section class="card s6"><div class="card-h"><h2>Needs your attention</h2><div class="r">${chip(alerts.length + ' alerts', alerts.length ? 'a' : 'g')}</div></div>
           <div class="list">${alerts.length ? alerts.slice(0, 7).map(a => `<a class="li ${a.kind}" href="${a.href}" style="color:var(--text);text-decoration:none"><div class="grow"><b>${esc(a.text)}</b></div></a>`).join('') + (alerts.length > 7 ? `<p class="note">and ${alerts.length - 7} more in the bell</p>` : '') : empty('Nothing needs you right now')}</div></section>
         <section class="card s6"><div class="card-h"><h2>Operational overview</h2></div>
           <p class="note" style="margin-bottom:.4rem">Users: free and paid</p><div class="split" role="img" aria-label="${sum.free} free and ${sum.paid} paid users"><i style="width:${sum.total ? sum.free / sum.total * 100 : 0}%;background:#3B82F6"></i><i style="width:${sum.total ? sum.paid / sum.total * 100 : 0}%;background:#34D399"></i></div>
           <div class="legend"><span style="--c:#3B82F6">Free ${sum.free}</span><span style="--c:#34D399">Paid ${sum.paid}</span></div>
-          <div style="margin-top:1rem">${bars([{ label: 'Lab completion', v: ov.labs.all ? Math.round(ov.labs.done / ov.labs.all * 100) : 0 }, { label: 'Attendance avg', v: ov.attAvg, c: ov.attAvg < 75 ? 'amber' : '' }, { label: 'Performance Index avg', v: ov.piAvg, unit: '', c: 'blue' }, { label: 'Assessments graded', v: ov.assess.submitted ? Math.round(ov.assess.graded / ov.assess.submitted * 100) : 0 }])}</div>
+          <div style="margin-top:1rem">${LIVE && LIVE.user ? `<dl class="kv2"><dt>Students active in the last 7 days</dt><dd>${ov.activeWeek}</dd><dt>Labs cleared</dt><dd>${ov.labsCleared}</dd><dt>Average attendance</dt><dd>${ov.attAvg == null ? 'No classes marked yet' : ov.attAvg + '%'}</dd><dt>Average Performance Index</dt><dd>${ov.piAvg == null ? 'Not enough data yet' : ov.piAvg}</dd><dt>Assessments graded</dt><dd>${ov.submitted ? ov.graded + ' of ' + ov.submitted : 'None handed in yet'}</dd></dl>` : bars([{ label: 'Lab completion', v: ov.labs.all ? Math.round(ov.labs.done / ov.labs.all * 100) : 0 }, { label: 'Attendance avg', v: ov.attAvg, c: ov.attAvg < 75 ? 'amber' : '' }, { label: 'Performance Index avg', v: ov.piAvg, unit: '', c: 'blue' }, { label: 'Assessments graded', v: ov.assess.submitted ? Math.round(ov.assess.graded / ov.assess.submitted * 100) : 0 }])}</div>
           ${ov.dues ? `<p class="note" style="margin-top:.8rem">Dues: ${rs(ov.dues.outstanding)} outstanding · ${ov.dues.overdue} students overdue · <a href="#/admin/finance">Open Finance</a></p>` : ''}
-          <p class="note" style="margin-top:.4rem">${LIVE && LIVE.user ? 'Free and paid users come from the server. Lab, attendance, index and dues bars are samples until their reports are connected here.' : 'Computed from the shared demo record at ' + fDT(Date.now()) + '.'}</p></section>
+          <p class="note" style="margin-top:.4rem">${LIVE && LIVE.user ? 'Live figures from the server.' : 'Computed from the shared demo record at ' + fDT(Date.now()) + '.'}</p></section>
       </div>`;
     if (API.can('userSearch') !== '-') wireSearch($('#dq'), $('#dRes'));
     const ck = setInterval(() => { const c = $('#clock'); if (!c) return clearInterval(ck); c.firstChild.textContent = new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: TZ }); }, 30000);
@@ -802,7 +800,7 @@
         : Array.isArray(v) ? `<label>${esc(k)} <span class="note">(list, JSON)</span><textarea data-s="${sec}" data-k="${k}" data-t="j" rows="${Math.min(10, 2 + v.length)}" class="mono">${esc(JSON.stringify(v))}</textarea></label>`
         : `<label>${esc(k)}<input data-s="${sec}" data-k="${k}" data-t="${typeof v === 'number' ? 'n' : v === null ? 'z' : 's'}" value="${esc(v === null ? '' : v)}" ${typeof v === 'number' ? 'type="number"' : ''} ${v === null ? 'placeholder="not set"' : ''}></label>`;
       view.innerHTML = `<div class="card-h"><h1>System Settings</h1>${chip('Live', 'g')}</div>
-        <div class="grid g2">${secs.map(sec => `<form class="card form" data-sub="sv" data-sec="${sec}"><h2>${esc(sec[0].toUpperCase() + sec.slice(1))} ${STEP.includes(sec) ? chip('Authenticator code needed', 'a') : ''}</h2><p class="note">${esc(SDESC[sec] || '')} · version ${r.sections[sec].version}</p>
+        <div class="grid g2">${secs.map(sec => `<form class="card form" data-sub="sv" data-sec="${sec}"><h2>${esc(sec[0].toUpperCase() + sec.slice(1))}</h2><p class="note">${esc(SDESC[sec] || '')} · version ${r.sections[sec].version}</p>
           <fieldset style="border:0;padding:0;margin:0;display:grid;gap:.6rem">${flat(r.sections[sec].value).map(([k, v]) => field(sec, k, v)).join('')}</fieldset><button class="btn btn-primary" type="submit">Save</button></form>`).join('')}</div>
         <section class="card" style="margin-top:1rem"><h2>Change history</h2>${hist.length ? tbl(['When', 'Section', 'Version', 'Changes'], hist.map(h => [fDT(h.at || h.createdAt), esc(h.section), esc(h.version ?? ''), `<span class="note">${esc(JSON.stringify(h.diff || h.changes || h.value || '').slice(0, 200))}</span>`])) : empty('No changes yet')}</section>`;
       H.sv = async f => {
@@ -810,9 +808,11 @@
         try { $$(`[data-s="${sec}"]`, f).forEach(i => { const t = i.dataset.t; setPath(val, i.dataset.k, t === 'b' ? i.checked : t === 'n' ? Number(i.value) : t === 'j' ? JSON.parse(i.value) : t === 'z' ? (i.value.trim() === '' ? null : (isNaN(+i.value) ? i.value : Number(i.value))) : i.value); }); }
         catch { toast('A list is not valid JSON.', true); return; }
         let code = null;
-        if (STEP.includes(sec)) { code = await ask('Confirm with your authenticator', { mfa: true, label: 'Authenticator code', ok: 'Save' }); if (!code) return; }
-        else if (!await confirmBox('Save settings', `Save ${esc(sec)}? This affects the live platform and is audited.`, 'Save')) return;
-        try { await api.raw('PUT', '/admin/settings/' + sec, { value: val }, Object.assign({ 'If-Match': '"' + r.sections[sec].version + '"' }, code ? { 'X-Step-Up-Code': code } : {})); toast('Saved.'); P.settings(); } catch (e) { fail(e); }
+        const save = () => api.raw('PUT', '/admin/settings/' + sec, { value: val }, Object.assign({ 'If-Match': '"' + r.sections[sec].version + '"' }, code ? { 'X-Step-Up-Code': code } : {}));
+        if (!await confirmBox('Save settings', `Save ${esc(sec)}? This affects the live platform and is audited.`, 'Save')) return;
+        try {
+          try { await save(); } catch (e) { if (e.status !== 428 || !STEP.includes(sec)) throw e; code = await ask('Confirm with your authenticator', { mfa: true, label: 'Authenticator code', ok: 'Save' }); if (!code) return; await save(); }
+          toast('Saved.'); P.settings(); } catch (e) { fail(e); }
       };
     });
     P.notifications = () => page([['Notifications']], async () => {
@@ -957,7 +957,7 @@
           const paise = amt.trim() ? Math.round(Number(amt) * 100) : null;
           if (amt.trim() && !(paise > 0)) return err('Enter an amount in rupees, for example 499.');
           const r = await ask('Refund', { placeholder: 'Reason (kept in the audit log)', ok: 'Continue' }); if (!r) return;
-          return run(() => stepped(h => api.post(`/admin/finance/orders/${id}/refunds`, paise ? { reason: r, amountPaise: paise } : { reason: r }, h), true), 'Refund sent to the provider.');
+          return run(() => stepped(h => api.post(`/admin/finance/orders/${id}/refunds`, paise ? { reason: r, amountPaise: paise } : { reason: r }, h)), 'Refund sent to the provider.');
         }
         if (o === 'ovr') {
           const r = await ask('Manual payment override', { placeholder: 'Evidence that the provider holds this payment (e.g. support ticket, settlement report)', text: 'First the order is checked with the provider again. If it still is not verified, a second admin must confirm. Use this only when the provider confirms out of band.', ok: 'Request override' }); if (!r) return;
@@ -1302,22 +1302,31 @@
       const rsOpts = RS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
       const tab = (k, l, cur, act) => `<button class="btn btn-sm ${cur === k ? 'btn-primary' : ''}" data-act="${act}" data-k="${k}">${l}</button>`;
       const isT = pplTab === 'trainer';
-      view.innerHTML = `<div class="card-h"><h1>Students & Trainers</h1><div class="r toolbar">${pplState === 'active' ? `<button class="btn btn-primary" data-act="pAdd">${isT ? 'Add trainer' : 'Add student'}</button>` : ''}</div></div>
+      view.innerHTML = `<div class="card-h"><h1>Students & Trainers</h1><div class="r toolbar">${pplState === 'active' ? `<button class="btn btn-primary" data-act="pAdd">${isT ? 'Add trainer' : 'Add student'}</button>${isT ? '' : '<button class="btn" data-act="pGive">Give Paid plan</button>'}` : ''}</div></div>
         <div class="card toolbar">${tab('student', 'Students', pplTab, 'pTab')}${tab('trainer', 'Trainers', pplTab, 'pTab')}<span style="width:1rem"></span>${tab('active', 'Active', pplState, 'pState')}${tab('archived', 'Archived', pplState, 'pState')}
           <label style="flex:1;min-width:200px;margin-left:auto">Search<input data-inp="pq" placeholder="Name, email or ID"></label></div>
         <section class="card" id="pList"></section>
         <p class="note" style="margin-top:.6rem">${isT ? 'Trainers can use any email (no company email needed). They get an invitation, set a password and authenticator, and see their batches.' : 'Students added here sign in later with the same email and land in a ready portal (college, plan and batch already set).'} Delete archives the record: sign-in stops, history is kept, and it can be restored. Permanent erase removes personal data and cannot be undone.</p>`;
       const draw = q => {
         const r = rows.filter(x => !q || [x.name, x.email, x.code].join(' ').toLowerCase().includes(q.toLowerCase()));
-        $('#pList').innerHTML = r.length ? tbl([isT ? 'Trainer' : 'Student', isT ? 'Designation' : 'College', 'Phone', 'Batches', pplState === 'archived' ? 'Archived' : 'Status', ''], r.map(x => [
+        $('#pList').innerHTML = r.length ? tbl([isT ? 'Trainer' : 'Student', isT ? 'Designation' : 'College', 'Phone', ...(isT ? [] : ['Plan']), 'Batches', pplState === 'archived' ? 'Archived' : 'Status', ''], r.map(x => [
           `<b>${esc(x.name || '–')}</b><br><span class="mono note">${esc(x.code || 'Invited')} · ${esc(x.email)}</span>`,
-          esc(isT ? [x.designation, x.speciality].filter(Boolean).join(' · ') || '–' : x.college || '–'), esc(x.phone || '–'), esc(x.batches.join(', ') || '–'),
+          esc(isT ? [x.designation, x.speciality].filter(Boolean).join(' · ') || '–' : x.college || '–'), esc(x.phone || '–'), ...(isT ? [] : [x.paid ? chip('Paid', 'g') : pplState === 'active' ? `<label class="chk"><input type="checkbox" class="pPaid" value="${x.id}" aria-label="Select ${esc(x.name || x.email)} for the Paid plan"> Free</label>` : 'Free']), esc(x.batches.join(', ') || '–'),
           pplState === 'archived' && x.archived ? `${fDT(x.archived.at)}<br><span class="note">${esc(x.archived.reasonCode)} · ${esc(x.archived.note)}</span>` : x.invite ? chip('Invitation sent', 'a') : chip(x.status === 'active' ? 'Active' : x.status === 'pending_verification' || x.status === 'invited' ? 'Not signed in yet' : x.status, x.status === 'active' ? 'g' : 'a'),
           x.invite ? '<span class="note">Waiting for them to accept the emailed invitation</span>' : pplState === 'archived'
             ? `<button class="btn btn-xs btn-primary" data-act="pRestore" data-id="${x.id}" data-n="${esc(x.name || x.email)}">Restore</button> <button class="btn btn-xs" data-act="pHist" data-id="${x.id}" data-n="${esc(x.name || x.email)}">History</button> <button class="btn btn-xs btn-danger" data-act="pErase" data-id="${x.id}" data-n="${esc(x.name || x.email)}">Erase</button>`
             : `<button class="btn btn-xs" data-act="pEdit" data-id="${x.id}">Edit</button> <button class="btn btn-xs" data-act="pHist" data-id="${x.id}" data-n="${esc(x.name || x.email)}">History</button> <button class="btn btn-xs btn-danger" data-act="pDel" data-id="${x.id}" data-n="${esc(x.name || x.email)}">Delete</button>`])) : empty(pplState === 'archived' ? 'Nothing archived' : 'No records yet', pplState === 'archived' ? '' : (isT ? ' Add a trainer to get started.' : ' Add a student to get started.'));
       };
       draw(''); H.pq = el => draw(el.value.trim());
+      H.pGive = async b => {
+        const ids = $$('#pList .pPaid:checked').map(i => i.value), who = rows.filter(r => ids.includes(r.id));
+        if (!who.length) return toast('Tick the students first, in the Plan column.', true);
+        if (!await confirmBox('Give Paid plan', `Give the Paid plan to ${who.length} student${who.length === 1 ? '' : 's'}: ${esc(who.map(r => r.name || r.email).join(', '))}? This opens paid courses without a payment and is recorded.`, 'Give Paid plan')) return;
+        b.disabled = true; let done = 0;
+        try { for (const r of who) { await withStepUp(() => apost(`/admin/students/${r.id}/entitlements`, { key: 'plan:paid', reason: 'Paid plan given by admin' })); done++; } toast(`Paid plan given to ${done} student${done === 1 ? '' : 's'}.`); }
+        catch (e) { toast(`Paid plan given to ${done} of ${who.length}. ${e.message}`, true); }
+        P.people();
+      };
       H.pTab = b => { pplTab = b.dataset.k; P.people(); }; H.pState = b => { pplState = b.dataset.k; P.people(); };
       const colOpts = sel => '<option value="">Not linked to a college</option>' + cols.map(c => `<option value="${c.id}" ${sel === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
       const batchOpts = '<option value="">No batch yet</option>' + bs.map(b => `<option value="${b.id}">${esc(b.code)} · ${esc(b.name || '')}</option>`).join('');
@@ -1356,9 +1365,9 @@
         const m = modal((erase ? 'Permanently erase ' : 'Delete (archive) ') + b.dataset.n, ffm('prF', `${erase ? '<div class="card" style="border-color:#c0392b"><b style="color:#ff8a80">This permanently removes the name, email, phone and profile. It cannot be undone.</b></div>' : '<p class="note">Sign-in stops at once and the record moves to Archived. History is kept and it can be restored.</p>'}
           <label>Reason<select name="reasonCode" required>${erase ? '<option value="data_erasure_request">Person asked for their data to be erased</option>' : ''}${rsOpts}</select></label>
           <label>Details<textarea name="note" required minlength="5" maxlength="1000" placeholder="${isT ? 'e.g. Resigned on 15 Nov 2026, last working day 30 Nov' : 'e.g. Student withdrew on 15 Nov 2026 by email'}"></textarea></label>
-          <label>Supporting document (required: PDF, image or Word, up to 10 MB)<input name="document" type="file" required accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx"></label>
+          <label>Supporting document (optional: PDF, image or Word, up to 10 MB)<input name="document" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx"></label>
           ${erase ? '<label>Type ERASE to confirm<input name="confirm" required autocomplete="off"></label>' : ''}`), { wide: true, foot: `<button class="btn" data-x>Cancel</button><button class="btn btn-danger" form="prF" type="submit">${erase ? 'Erase permanently' : 'Delete'}</button>` });
-        ssb(m, 'prF', async f => { if (!f.document.files.length) throw new Error('Upload the supporting document.'); await sendForm(`/admin/people/${b.dataset.id}/${erase ? 'erase' : 'archive'}`, f); m.close(); toast(erase ? 'Personal data erased.' : 'Archived. Sign-in stopped; restore it from Archived if needed.'); P.people(); });
+        ssb(m, 'prF', async f => { await sendForm(`/admin/people/${b.dataset.id}/${erase ? 'erase' : 'archive'}`, f); m.close(); toast(erase ? 'Personal data erased.' : 'Archived. Sign-in stopped; restore it from Archived if needed.'); P.people(); });
       };
       H.pDel = b => removal(b, false); H.pErase = b => removal(b, true);
       H.pRestore = b => { const m = modal('Restore ' + b.dataset.n, ffm('prsF', `<p class="note">Sign-in is switched back on with everything as it was.</p><label>Reason<textarea name="note" required minlength="5" maxlength="1000" placeholder="e.g. Student re-joined the course on 1 Dec 2026"></textarea></label>`), { foot: '<button class="btn" data-x>Cancel</button><button class="btn btn-primary" form="prsF" type="submit">Restore</button>' });
@@ -1410,6 +1419,39 @@
     });
   }
 
+  /* ---- CTF registrations, live: read-only list from the CTF server ---- */
+  const ctfLive = () => {
+    const when = t => t ? new Date(t).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '–';
+    const stat = r => chip(r.status, r.status === 'Suspended' ? 'r' : 'b');
+    P.ctf = id => page(id ? [['CTF Registrations', '#/admin/ctf'], [id]] : [['CTF Registrations']], async () => {
+      const rows = await API.ctfRegistrations();
+      if (id) {
+        const r = rows.find(x => x.id === id);
+        if (!r) { view.innerHTML = empty('Registration not found', ' It may have been removed.') + '<p><a class="btn" href="#/admin/ctf">Back to CTF Registrations</a></p>'; return; }
+        const row = (k, v) => `<tr><th style="text-align:left;width:34%">${k}</th><td>${esc(v || '–')}</td></tr>`;
+        view.innerHTML = `<div class="card-h"><h1>${esc(r.name)}</h1><div class="r"><a class="btn" href="#/admin/ctf">Back to all registrations</a></div></div>
+          <div class="card"><h2>Registration details</h2><table class="tbl">${row('ID', r.id)}${row('Email', r.email)}${row('Phone', r.phone)}${row('College', r.institution)}${row('Department and year', r.level)}${row('Roll number', r.rollNo)}${row('Team', r.team)}${row('Event', r.event)}${row('Registered', when(r.at))}${row('Sign-ins', String(r.loginCount))}${row('Last sign-in', when(r.lastLogin))}${row('Status', r.status)}</table></div>`;
+        return;
+      }
+      let q = '', col = '', pg = 0;
+      const colleges = [...new Set(rows.map(r => r.institution).filter(Boolean))].sort();
+      const render = () => {
+        const xs = rows.filter(r => (!q || [r.name, r.email, r.phone, r.institution, r.rollNo, r.team, r.id].join(' ').toLowerCase().includes(q)) && (!col || r.institution === col));
+        $('#cList').innerHTML = `<p class="note" style="margin:.4rem 0">${xs.length} of ${rows.length} registrations</p>` + (xs.length
+          ? tbl(['Registrant', 'Contact', 'College', 'Sign-ins', 'Registered', 'Status'], xs.slice(pg * pageSize, (pg + 1) * pageSize).map(r => [`<a href="#/admin/ctf/${encodeURIComponent(r.id)}"><b>${esc(r.name)}</b></a><br><span class="mono note">${esc(r.rollNo || r.id)}</span>`, `${esc(r.email)}<br><small class="note">${esc(r.phone)}</small>`, `${esc(r.institution || '–')}<br><small class="note">${esc(r.level)}</small>`, `<b>${r.loginCount}</b><br><small class="note">last ${when(r.lastLogin)}</small>`, when(r.at), stat(r)])) + pager(xs.length, pg, 'pg')
+          : empty(rows.length ? 'No registrations match' : 'No CTF registrations yet', rows.length ? '' : ' People who register on ctf.yojoacademy.com appear here.'));
+      };
+      view.innerHTML = `<div class="card-h"><h1>CTF Registrations</h1><div class="r"><button class="btn" data-act="reload">Refresh</button> <button class="btn" data-act="exp" ${rows.length ? '' : 'disabled'}>Export CSV</button></div></div>
+        <div class="grid g4"><div class="stat blue"><b>${rows.length}</b><span>Registered</span><small>${esc(rows[0] ? rows[0].event : '')}</small></div><div class="stat"><b>${rows.filter(r => r.loginCount).length}</b><span>Have signed in</span></div><div class="stat"><b>${colleges.length}</b><span>Colleges</span></div></div>
+        <div class="card toolbar" style="margin-top:1rem"><label style="flex:2;min-width:200px">Search<input data-inp="q" placeholder="Name, email, phone, roll number or team"></label><label>College<select data-chg="col"><option value="">All</option>${colleges.map(c => `<option>${esc(c)}</option>`).join('')}</select></label></div><div id="cList"></div>
+        <p class="note">Read live from ctf.yojoacademy.com. To suspend someone or start the competition, use the CTF's own admin page.</p>`;
+      H.q = el => { q = el.value.trim().toLowerCase(); pg = 0; render(); }; H.col = el => { col = el.value; pg = 0; render(); };
+      H.pg = b => { pg = +b.dataset.p; render(); }; H.reload = () => P.ctf();
+      H.exp = () => csv('ctf-registrations.csv', [['ID', 'Name', 'Email', 'Phone', 'College', 'Department and year', 'Roll number', 'Team', 'Sign-ins', 'Last sign-in', 'Event', 'Registered', 'Status']].concat(rows.map(r => [r.id, r.name, r.email, r.phone, r.institution, r.level, r.rollNo, r.team, r.loginCount, r.lastLogin || '', r.event, r.at, r.status].map(v => /^[=+\-@\t\r]/.test(String(v ?? '')) ? "'" + v : v))));
+      render();
+    });
+  };
+
   P.ctfOne = id => page([['CTF Registrations', '#/admin/ctf'], [id]], async () => {
     const r = (await API.ctfRegistrations()).find(x => x.id === id);
     if (!r) { view.innerHTML = empty('Registration not found', ' It may have been removed.') + '<p><a class="btn" href="#/admin/ctf">Back to CTF Registrations</a></p>'; return; }
@@ -1453,6 +1495,8 @@
     H.exp = () => csv('ctf-registrations.csv', [['ID', 'Username', 'Name', 'Email', 'Phone', 'Institution', 'City', 'Level', 'Logins', 'Last login', 'Event', 'Registered', 'Status', 'Source']].concat(rows.map(r => [r.id, r.username, r.name, r.email, r.phone, r.institution, r.city, r.level, (r.logins || []).length, r.lastLogin ? new Date(r.lastLogin).toISOString() : '', r.event, r.at, r.status, r.source])));
     render();
   });
+
+  if (LIVE && LIVE.user) ctfLive();
 
   /* ======================= TOTAL USERS ======================= */
   P.total = () => page([['Total Users']], async () => {

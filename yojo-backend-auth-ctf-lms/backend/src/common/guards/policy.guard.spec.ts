@@ -6,7 +6,8 @@ import type { PolicyService } from '../../access/policy.service';
 import type { AuditService } from '../../audit/audit.service';
 import type { MfaService } from '../../identity/mfa.service';
 import type { SettingsService } from '../../settings/settings.service';
-import { PERMISSION_KEY, REASON_KEY, STEP_UP_KEY } from '../decorators/auth.decorators';
+import type { AppConfig } from '../../config/config.schema';
+import { EVERYDAY_KEY, PERMISSION_KEY, REASON_KEY, STEP_UP_KEY } from '../decorators/auth.decorators';
 import { PolicyGuard } from './policy.guard';
 
 /**
@@ -45,7 +46,9 @@ function ctxFor(
   return { ctx, req };
 }
 
-const guard = new PolicyGuard(new Reflector(), policy, settings, mfa, audit);
+const make = (codes: boolean) =>
+  new PolicyGuard(new Reflector(), policy, settings, mfa, audit, { ADMIN_ACTION_CODES: codes } as AppConfig);
+const guard = make(true);
 const admin = (adminRole: AdminRole, extra: object = {}) => ({
   userId: 'u',
   role: 'admin',
@@ -89,6 +92,29 @@ describe('PolicyGuard × access matrix', () => {
     );
     await expect(guard.canActivate(ctx)).rejects.toMatchObject({ status: 428, opts: { needs: 'reason' } });
     expect(mfa.requireFreshCode).not.toHaveBeenCalled();
+  });
+
+  it('everyday actions ask for a code only when ADMIN_ACTION_CODES is on; the others always do', async () => {
+    const everyday = ctxFor({ [STEP_UP_KEY]: 'fresh', [EVERYDAY_KEY]: true }, admin('platform'));
+    await expect(make(false).canActivate(everyday.ctx)).resolves.toBe(true);
+    await expect(make(true).canActivate(everyday.ctx)).rejects.toMatchObject({ status: 428 });
+    const critical = ctxFor({ [STEP_UP_KEY]: 'fresh' }, admin('platform'));
+    await expect(make(false).canActivate(critical.ctx)).rejects.toMatchObject({ status: 428 });
+  });
+
+  it('everyday actions still need the permission and the reason', async () => {
+    const meta = {
+      [PERMISSION_KEY]: { permission: 'entitlements', min: 'Y' },
+      [STEP_UP_KEY]: 'fresh',
+      [EVERYDAY_KEY]: true,
+    };
+    const trainer = ctxFor(meta, { userId: 'u', role: 'trainer', adminRole: null });
+    await expect(make(false).canActivate(trainer.ctx)).rejects.toMatchObject({ status: 403 });
+    const noReason = ctxFor({ ...meta, [REASON_KEY]: true }, admin('platform'), {});
+    await expect(make(false).canActivate(noReason.ctx)).rejects.toMatchObject({
+      status: 428,
+      opts: { needs: 'reason' },
+    });
   });
 
   it('window step-up accepts a step-up younger than the window and refuses an older one', async () => {

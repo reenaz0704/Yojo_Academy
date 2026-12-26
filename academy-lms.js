@@ -14,11 +14,9 @@ const LMS_SECTIONS = [
   ['resume', '📄', 'My Resume', 'Built from your sign-up details', false]
 ];
 
-/* Demo data (owner, 9 Nov): until the Academy is hosted, every Training Grid section shows sample content so visiting
-   students see a full LMS, Premium sections included (as a preview). In the live Academy the sample content is used
-   only where the server has nothing yet (no batch); real data always wins. Set false (or window.YOJO_LMS_DEMO_DATA =
-   false before this file loads) to switch it off. */
-const LMS_DEMO_DATA = window.YOJO_LMS_DEMO_DATA !== false;
+/* Demo data is off (owner, 26 Dec): the Academy is live, so students see only their own records or a plain empty state.
+   For a local demo, set window.YOJO_LMS_DEMO_DATA = true before this file loads. */
+const LMS_DEMO_DATA = window.YOJO_LMS_DEMO_DATA === true;
 function lmsDemoNote(premium) { return `<div class="lms-demo" role="note">🧪 <b>Demo data</b> <span>${premium ? 'Premium preview with sample content.' : 'Sample content'} shown until the Academy goes live. Your own batch, classes and grades replace it automatically.</span></div>`; }
 /* sidebar open/closed, remembered per browser */
 function lmsSideOpen() { try { return localStorage.getItem('yojo_lms_side') !== '0'; } catch (e) { return true; } }
@@ -550,7 +548,7 @@ function vLms(sub) {
   const preview = false;
   const body = !paid ? lmsLock(sec[2], sec[3]) : (preview && !window.YojoAcademyLive ? lmsDemoNote(true) : '') + (chal != null ? PAGES.challenge(chal) : PAGES[key]());
   const open = lmsSideOpen();
-  $('#view').innerHTML = `<h1>Training Grid <span class="note" style="font-size:.8rem">· Student LMS</span></h1><p class="note" style="margin:.3rem 0 1rem">${paid ? (() => { const nx = nextSession(['class', 'lab', 'quiz']); return `Batch ${esc(me.stats.batch || 'SOC-B7')} · Mon-Fri 6:30-8:30 PM IST${nx ? ` · Next class: ${dkey(nx.date) === dkey(new Date()) ? 'Today' : fmtD(nx.date)} ${hhmm(nx.s)}` : ''}`; })() : 'Free plan: self-paced labs and the full LMS layout. ' + (LMS_DEMO_DATA ? 'Sections marked ⭐ are Premium, shown here as a preview with demo data.' : 'Sections marked 🔒 unlock with Premium.')}</p>
+  $('#view').innerHTML = `<h1>Training Grid <span class="note" style="font-size:.8rem">· Student LMS</span></h1><p class="note" style="margin:.3rem 0 1rem">${paid && !LMS_DEMO_DATA ? (me.stats.batch ? `Batch ${esc(me.stats.batch)}` : 'You are not in a batch yet. An admin adds you when your trainer-led course starts.') : paid ? (() => { const nx = nextSession(['class', 'lab', 'quiz']); return `Batch ${esc(me.stats.batch || 'SOC-B7')} · Mon-Fri 6:30-8:30 PM IST${nx ? ` · Next class: ${dkey(nx.date) === dkey(new Date()) ? 'Today' : fmtD(nx.date)} ${hhmm(nx.s)}` : ''}`; })() : 'Free plan: self-paced labs and the full LMS layout. ' + (LMS_DEMO_DATA ? 'Sections marked ⭐ are Premium, shown here as a preview with demo data.' : 'Sections marked 🔒 unlock with Premium.')}</p>
     <div class="row lms-bar"><button type="button" class="btn btn-sm lms-tog" id="lmsTog" aria-controls="lmsSide" aria-expanded="${open}">${open ? '⟨ Hide sections' : '☰ Show sections'}</button></div>
     <div class="lms ${open ? '' : 'collapsed'}">${side}<div class="lms-main" data-page="${chal != null ? 'challenge' : key}">${body}</div></div>`;
   $('#lmsTog').addEventListener('click', () => {
