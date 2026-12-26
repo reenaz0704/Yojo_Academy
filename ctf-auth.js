@@ -184,18 +184,20 @@
   const PAGE = { '/ctf/dashboard': 'ctf-dashboard.html' };
   const loadQr = () => window.QRCode ? Promise.resolve(true) : new Promise(res => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js'; sc.onload = () => res(!!window.QRCode); sc.onerror = () => res(false); document.head.append(sc); });
 
+  // Same rule as the server, checked before any code is emailed.
+  const pwNeeds = pw => [[pw.length >= 10, 'at least 10 characters'], [/[A-Z]/.test(pw), 'a capital letter'], [/[a-z]/.test(pw), 'a small letter'], [/\d/.test(pw), 'a number'], [/[^A-Za-z0-9]/.test(pw), 'a symbol']].filter(x => !x[0]).map(x => x[1]);
   function liveRegister(box) {
     registerForm(box); // same form as the demo; the capture listener below replaces the demo submit
     const f = $('form', box), err = $('.err', f);
     if (!f) return;
-    f.querySelector('#r-pw + .hint').textContent = 'At least 10 characters. Avoid common words and your username.';
+    f.querySelector('#r-pw + .hint').textContent = 'At least 10 characters with a capital letter, a small letter, a number and a symbol. Do not use your email name.';
     f.addEventListener('submit', e => {
       e.preventDefault(); e.stopImmediatePropagation();
       const v = k => (f[k].value || '').trim(), pw = f.password.value, bad = [];
       const r = { email: v('email').toLowerCase(), phone: v('phone').replace(/[^\d+ ]/g, ''), institution: v('institution'), city: v('city'), level: LEVEL[v('level')], username: v('username') };
       if (v('name').length < 2) bad.push('your full name'); if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(r.email)) bad.push('a valid email'); if (!/^\+?[\d ]{10,16}$/.test(r.phone)) bad.push('a valid phone number');
       if (!r.institution) bad.push('your college or company'); if (!r.level) bad.push('your experience'); if (!/^[A-Za-z0-9_]{3,24}$/.test(r.username)) bad.push('a username (3 to 24 letters, numbers or _)');
-      if (pw.length < 10) bad.push('a password of at least 10 characters'); else if (pw !== f.password2.value) bad.push('the same password twice');
+      if (pwNeeds(pw).length) bad.push('a password with ' + pwNeeds(pw).join(', ')); else if (r.email && pw.toLowerCase().includes(r.email.split('@')[0])) bad.push('a password that does not contain your email name'); else if (pw !== f.password2.value) bad.push('the same password twice');
       if (!f.rules.checked) bad.push('acceptance of the CTF rules'); if (!f.contact.checked) bad.push('consent to be contacted');
       if (bad.length) { err.textContent = 'Please add ' + bad.join(', ') + '.'; return; }
       busy(f, true);
@@ -315,13 +317,13 @@
   }
   function liveReset(box, token) {
     box.innerHTML = `<form class="form" novalidate><h2 style="font-family:var(--f-display);margin:0">Choose a new password</h2>
-      <div class="field"><label for="n-pw">New password</label><input id="n-pw" name="pw" type="password" autocomplete="new-password"><span class="hint">At least 10 characters</span></div>
+      <div class="field"><label for="n-pw">New password</label><input id="n-pw" name="pw" type="password" autocomplete="new-password"><span class="hint">At least 10 characters with a capital letter, a small letter, a number and a symbol</span></div>
       <div class="field"><label for="n-pw2">Confirm password</label><input id="n-pw2" name="pw2" type="password" autocomplete="new-password"></div>
       <div class="field"><label for="n-code">Authenticator code (if you set one up)</label><input id="n-code" name="code" class="otp" inputmode="numeric" maxlength="6"></div>
       <p class="err" role="alert" aria-live="polite"></p><button class="btn btn-primary" type="submit">Save new password</button></form>`;
     const f = $('form', box), err = $('.err', f);
     f.addEventListener('submit', e => { e.preventDefault();
-      if (f.pw.value.length < 10) { err.textContent = 'Use at least 10 characters.'; return; } if (f.pw.value !== f.pw2.value) { err.textContent = 'The two passwords do not match.'; return; }
+      if (pwNeeds(f.pw.value).length) { err.textContent = 'The password still needs ' + pwNeeds(f.pw.value).join(', ') + '.'; return; } if (f.pw.value !== f.pw2.value) { err.textContent = 'The two passwords do not match.'; return; }
       busy(f, true); const c = f.code.value.trim();
       api.ctf.reset(token, f.pw.value, /^\d{6}$/.test(c) ? c : undefined).then(() => { box.innerHTML = '<p class="lead">Password changed. Log in with your new password.</p><a class="btn btn-primary" href="ctf-login.html">Log in</a>'; }, e2 => { busy(f, false); err.textContent = msgOf(e2); }); });
   }

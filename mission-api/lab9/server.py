@@ -67,6 +67,9 @@ HTML = page().encode()
 
 
 class H(BaseHTTPRequestHandler):
+    timeout = 15  # slow or idle connections are dropped instead of holding a thread
+    server_version = "YOJO-Lab"
+    sys_version = ""
     def log_message(self, *a):
         pass
 

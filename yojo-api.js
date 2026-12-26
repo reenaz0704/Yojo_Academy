@@ -103,6 +103,10 @@
       // gate 'open' = NO path (email); verify answers next: 'signup' with a signupTicket, or 'done'
       sendOtp: function (o) { return post('/auth/student/otp', o); },
       verifyOtp: function (challengeId, code, gate) { return post('/auth/student/verify', { challengeId: challengeId, code: code, gate: gate }); },
+      // YES path with a password (owner, 10 Dec)
+      passwordLink: function (identifier) { return post('/auth/student/password-link', { identifier: identifier }); },
+      setPassword: function (token, password) { return post('/auth/student/set-password', { token: token, password: password }); },
+      passwordLogin: function (identifier, password) { return post('/auth/student/login', { identifier: identifier, password: password }); },
       google: function (idToken, gate) { return post('/auth/google', { idToken: idToken, gate: gate }); },
       // { signupTicket, name, institutionId | institutionName, city?, dob?, consents:{terms,privacy,aup,marketing?,parental?}, guardian? }
       signup: function (o) { return post('/auth/signup', o); },

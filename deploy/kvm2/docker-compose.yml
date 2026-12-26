@@ -24,6 +24,10 @@ x-backend-env: &backend-env
   MAIL_FROM: ${MAIL_FROM:?}
   ZEPTOMAIL_TOKEN: ${ZEPTOMAIL_TOKEN:-}
   ZEPTOMAIL_API_URL: ${ZEPTOMAIL_API_URL:-https://api.zeptomail.in/v1.1/email}
+  SMTP_HOST: ${SMTP_HOST:-}
+  SMTP_PORT: ${SMTP_PORT:-465}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASS: ${SMTP_PASS:-}
   ENQUIRY_NOTIFY_EMAIL: ${ENQUIRY_NOTIFY_EMAIL:-}
   PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-none}
   RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
@@ -87,7 +91,8 @@ services:
   migrate:
     image: ${REGISTRY:?}/yojo-api:${TAG:-latest}
     restart: "no"
-    command: ["npx", "prisma", "migrate", "deploy"]
+    # Schema migrations, then the idempotent seed (role permissions, settings, missions, cities; no users).
+    command: ["sh", "-c", "npx prisma migrate deploy && node dist-ops/prisma/seed.js"]
     environment:
       DATABASE_URL: postgresql://yojo_owner:${YOJO_OWNER_PASSWORD:?}@postgres:5432/yojo?schema=public
     networks: [data]
@@ -121,10 +126,26 @@ services:
       - traefik.http.routers.api-ready.middlewares=deny-all
       - traefik.http.middlewares.deny-all.ipallowlist.sourcerange=127.0.0.1/32
 
+  bootstrap-admin:
+    # One-off: creates the first Platform Admin invite and prints the link in this container's log.
+    # Only runs when BOOTSTRAP_ADMIN_EMAIL is set; refuses if an admin already exists.
+    image: ${REGISTRY:?}/yojo-api:${TAG:-latest}
+    restart: "no"
+    environment:
+      <<: *backend-env
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
+    command: ["sh", "-c", "if [ -n \"$$BOOTSTRAP_ADMIN_EMAIL\" ]; then node dist-ops/scripts/bootstrap-admin.js \"$$BOOTSTRAP_ADMIN_EMAIL\" || true; fi"]
+    networks: [data]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
   worker:
     image: ${REGISTRY:?}/yojo-api:${TAG:-latest}
     restart: unless-stopped
     command: ["node", "dist/worker.js"]
+    # The image's check calls the API port, which the worker does not open, so it always reported "unhealthy".
+    # A worker that crashes exits, and the restart policy brings it back.
+    healthcheck: { disable: true }
     environment: *backend-env
     volumes: [storage:/data/storage]
     read_only: true

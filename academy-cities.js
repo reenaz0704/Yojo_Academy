@@ -21,7 +21,35 @@
 
   var LABS = { 'INT-01': 'Introduction to Cybersecurity', 'REC-01': 'Reconnaissance Fundamentals', 'WEB-01': 'Web Technology Fingerprinting',
     'INFO-01': 'Information Gathering', 'DOM-01': 'Domain Expiration Intelligence', 'SUB-01': 'Subdomain Enumeration',
-    'END-01': 'Endpoint Discovery', 'DIR-01': 'Hidden Directory Discovery', 'IMG-01': 'Image Metadata Analysis' };
+    'END-01': 'Endpoint Discovery', 'DIR-01': 'Hidden Directory Discovery', 'IMG-01': 'Image Metadata Analysis',
+    'XSS-01': 'Reflected Cross-Site Scripting',
+    'DXSS-01': 'DOM-Based Cross-Site Scripting',
+    'SXSS-01': 'Stored Cross-Site Scripting',
+    'PATH-01': 'File Path Traversal',
+    'PATH-02': 'Path Traversal: Absolute Path Bypass',
+    'PATH-03': 'Path Traversal: Non-Recursive Filter Bypass',
+    'PATH-04': 'Path Traversal: Double URL-Encode Bypass',
+    'PATH-05': 'Path Traversal: Start-of-Path Validation Bypass',
+    'AC-01': 'Access Control: Unprotected Admin Functionality',
+    'AC-02': 'Access Control: Privilege Escalation via Mass Assignment',
+    'AC-03': 'Access Control: Insecure Direct Object Reference',
+    'AC-04': 'Access Control: HTTP Method Bypass',
+    'AC-05': 'Access Control: Multi-Step Bypass',
+    'BIZ-01': 'Business Logic: Client-Side Price Manipulation',
+    'BIZ-02': 'Business Logic: Coupon Validation Bypass',
+    'BIZ-03': 'Business Logic: Negative Quantity',
+    'BIZ-05': 'Business Logic: Password-Change Isolation',
+    'AUTH-02': 'Authentication: Password Reset Logic Flaw',
+    'AUTH-03': 'Authentication: Brute-Force Protection Bypass',
+    'AUTH-04': 'Authentication: Persistent Cookie Brute-Force',
+    'AUTH-05': 'Authentication: Brute-Force via Password Change',
+    'BIZ-06': 'Business Logic: Order-Confirmation Replay',
+    'SQLI-01': 'SQL Injection: Determining the Number of Columns',
+    'SQLI-02': 'SQL Injection: Retrieving Data from Other Tables',
+    'SQLI-03': 'SQL Injection: Retrieving Hidden Data',
+    'SQLI-04': 'SQL Injection: Listing Database Contents (Oracle)',
+    'SQLI-05': 'SQL Injection: Finding a Column Containing Text',
+    'SOC-01': 'SOC Lab 01: Brute Force Attack Investigation' };
   var LAB_SEQ = Object.keys(LABS);
 
   // order of the campaign: New Delhi, Mumbai, then the rest of the World Breach Map
@@ -242,7 +270,7 @@
       return;
     }
     // load lab progress from the mission service once, then catch up on any city saved since the last visit
-    var ms = ['M1', 'M2', 'M3', 'M4', 'M5', 'M6', 'M7', 'M8', 'M9'].map(function (k) { return window[k]; }).filter(function (m) { return m && m.progress; });
+    var ms = (window.YOJO_MKEYS || []).map(function (k) { return window[k]; }).filter(function (m) { return m && m.progress; });
     Promise.all(ms.map(function (m) { return m.progress().catch(function () {}); })).then(function () {
       refreshBoard();
       var d = read(), paid = payBonus(d), s = state(d);

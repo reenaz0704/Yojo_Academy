@@ -3,6 +3,7 @@
 FROM nginxinc/nginx-unprivileged:1.27-alpine
 COPY deploy/frontend/nginx.conf /etc/nginx/conf.d/default.conf
 COPY *.html *.js *.css /usr/share/nginx/html/
+COPY robots.txt sitemap.xml /usr/share/nginx/html/
 COPY assets /usr/share/nginx/html/assets
 COPY ["mascot video", "/usr/share/nginx/html/mascot video"]
 USER root

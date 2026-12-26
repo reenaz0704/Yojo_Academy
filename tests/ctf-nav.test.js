@@ -13,9 +13,9 @@ const res = []; const ok = (n, c) => res.push([c ? 'PASS' : 'FAIL', n]);
     await p.goto(B + 'index.html#ctf'); await settle();
     ok(T + 'Direct link to the landing CTF section works', /index\.html#ctf$/.test(p.url()) && await p.isVisible('#ctfRegInline a[data-ctf-nav=register]') && !(await p.$('#ctfRegInline a[data-ctf-nav=try]')) && !/Try Now/i.test(await p.textContent('#ctfRegInline')));
     ok(T + 'CTF links open in the same tab', await p.$$eval('#ctfRegInline a', as => as.every(a => !a.target)));
-    // Register
-    await p.click('#ctfRegInline a[data-ctf-nav=register]'); await settle();
-    ok(T + 'Register goes to ctf-register.html', /ctf-register\.html$/.test(p.url()));
+    // The landing page sends players to the CTF's own site; the old pages below still work on their own (production redirects them)
+    ok(T + 'Register and Log in point to the CTF site', JSON.stringify(await p.$$eval('#ctfRegInline a[data-ctf-nav]', as => as.map(a => a.href))) === JSON.stringify(['https://ctf.yojoacademy.com/register', 'https://ctf.yojoacademy.com/login']));
+    await p.goto(B + 'ctf-register.html'); await settle();
     await p.click('#ctfBox button[type=submit]'); await p.waitForTimeout(200);
     ok(T + 'Empty registration shows a clear error', /add|enter|please/i.test(await p.textContent('#ctfBox .err')));
     await p.goBack(); await settle();
@@ -24,8 +24,7 @@ const res = []; const ok = (n, c) => res.push([c ? 'PASS' : 'FAIL', n]);
     ok(T + 'Forward returns to the register page', /ctf-register\.html$/.test(p.url()));
     await p.goBack(); await settle();
     // Login
-    await p.click('#ctfRegInline a[data-ctf-nav=login]'); await settle();
-    ok(T + 'Login goes to ctf-login.html', /ctf-login\.html\?next=ctf-dashboard\.html$/.test(p.url()) && await p.isVisible('#ctfBox [name=username]'));
+    await p.goto(B + 'ctf-login.html?next=ctf-dashboard.html'); await settle();
     await p.reload(); await settle();
     ok(T + 'Refreshing the login page keeps it', /ctf-login\.html/.test(p.url()) && await p.isVisible('#ctfBox [name=username]'));
     await p.goto(B + 'index.html#ctf'); await settle();
@@ -61,8 +60,6 @@ const res = []; const ok = (n, c) => res.push([c ? 'PASS' : 'FAIL', n]);
     ok(T + 'Unsafe ?next= cannot send the player off-site', /^http:\/\/localhost:8765\/ctf-dashboard\.html$/.test(p.url()));
     await p.goto(B + 'ctf-register.html'); await settle();
     ok(T + 'Register page skips to the dashboard when signed in', /ctf-dashboard\.html$/.test(p.url()));
-    await p.goto(B + 'index.html#ctf'); await settle();
-    ok(T + 'Signed in, the CTF section offers Go to My CTF', await p.isVisible('#ctfRegInline a[data-ctf-nav=mine]'));
     await p.goto(B + 'ctf-dashboard.html'); await settle();
     // expired session
     await p.evaluate(() => { const s = JSON.parse(sessionStorage.getItem('yojo_ctf_session')); s.exp = Date.now() - 1000; sessionStorage.setItem('yojo_ctf_session', JSON.stringify(s)); });

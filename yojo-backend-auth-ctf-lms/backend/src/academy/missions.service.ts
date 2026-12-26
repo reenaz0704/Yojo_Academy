@@ -9,6 +9,8 @@ import type { AppConfig } from '../config/config.schema';
 import { EntitlementService, PAID_KEY } from '../entitlements/entitlement.service';
 import type { RequestMeta } from '../identity/types';
 import { PrismaService } from '../prisma/prisma.service';
+import { MISSION_API_LABS } from './campaign';
+import { LAB_HINTS } from './lab-hints';
 import { GamificationService } from './gamification.service';
 import { checkAnswer, saltedHash, sameHash, type AnswerFormat } from './lab-answers';
 import type { HintDto, MissionDto, MissionPatchDto } from './missions.dto';
@@ -29,6 +31,18 @@ const hashFlag = (salt: string, flag: string) =>
  * whole numbers (Math.round); base = the lab's reward (cut at completion) or the student's total XP (charged at
  * once), per gamification.hintBase. A hint is charged once per student and mission, never refunded by a retry.
  */
+/** Lab-service routes the Academy lab pages may call (method + path after /api/<lab>/). */
+const LAB_PASS = new Set([
+  'GET mission',
+  'GET progress',
+  'GET session/current',
+  'POST session/start',
+  'POST session/stop',
+  'POST submit',
+  'POST quiz/submit',
+  'POST lesson/complete',
+]);
+
 @Injectable()
 export class MissionsService {
   private health: { at: number; ok: boolean } | null = null;
@@ -304,7 +318,13 @@ export class MissionsService {
       ip: meta.ip,
       requestId: meta.requestId,
     });
-    return { cleared: true, firstClear, xp: reward, hintCutPct: cut, ...(await this.clearedNews(userId, m, firstClear)) };
+    return {
+      cleared: true,
+      firstClear,
+      xp: reward,
+      hintCutPct: cut,
+      ...(await this.clearedNews(userId, m, firstClear)),
+    };
   }
 
   /**
@@ -317,7 +337,9 @@ export class MissionsService {
     const i = order.findIndex((x) => x.code === m.code);
     let city: { code: string; name: string; country: string } | null = null;
     const cities = await this.prisma.city.findMany({ orderBy: { sortOrder: 'asc' } });
-    const c = (m.cityCode && cities.find((x) => x.code === m.cityCode)) || (cities.length ? cities[Math.max(0, i) % cities.length] : null);
+    const c =
+      (m.cityCode && cities.find((x) => x.code === m.cityCode)) ||
+      (cities.length ? cities[Math.max(0, i) % cities.length] : null);
     if (c) city = { code: c.code, name: c.name, country: c.country };
     const paid = await this.entitlements.has(userId, PAID_KEY);
     const next = order.slice(i + 1).find((x) => !(x.premium && !paid));
@@ -504,6 +526,85 @@ export class MissionsService {
     }
     const json = (await r.json().catch(() => ({}))) as Record<string, unknown>;
     return { status: r.status, json };
+  }
+
+  /**
+   * The Academy lab pages (academy-mission1.js) talk to their lab through this server: each call is signed for the
+   * signed-in student, so the lab service never trusts the browser. Only the lab routes below, for known labs.
+   */
+  async labPass(userId: string, method: 'GET' | 'POST', prefix: string, rest: string, body?: unknown) {
+    if (!MISSION_API_LABS.some(([p]) => p === prefix) || !LAB_PASS.has(`${method} ${rest}`)) throw Errors.notFound();
+    const payload =
+      method === 'POST' ? (body && typeof body === 'object' && !Array.isArray(body) ? body : {}) : undefined;
+    const r = await this.lab(method, `/api/${prefix}/${rest}`, userId, payload as object | undefined);
+    if (r.status === 200) return r.json;
+    const detail = typeof r.json.detail === 'string' ? r.json.detail.slice(0, 300) : null;
+    if (r.status === 503 || r.status === 502)
+      throw new AppError(503, 'LAB_ENVIRONMENT_UNAVAILABLE', detail ?? 'The lab could not be started.');
+    if (r.status === 401 || r.status >= 500) throw this.unavailable();
+    if ([400, 403, 404, 409, 422, 429].includes(r.status))
+      throw new AppError(r.status, 'LAB_REQUEST_REJECTED', detail ?? 'The lab did not accept that.');
+    throw this.unavailable();
+  }
+
+  /** Hints bought on a lab page, in order (1, 2, 3). */
+  async labHints(userId: string, prefix: string) {
+    if (!MISSION_API_LABS.some(([p]) => p === prefix)) throw Errors.notFound();
+    const rows = await this.prisma.hintUse.findMany({
+      where: { userId, missionCode: `lab:${prefix}` },
+      select: { n: true },
+    });
+    const rules = await this.game.rules();
+    const opened = rows.map((r) => r.n).sort();
+    return {
+      opened,
+      texts: Object.fromEntries(opened.map((n) => [n, LAB_HINTS[prefix]?.[n - 1] ?? ''])),
+      pcts: rules.hintPcts.slice(0, 3),
+      total: await this.game.totalXp(userId),
+    };
+  }
+
+  /**
+   * Owner, 10 Dec: on a lab page hint n costs hintPcts[n-1] % (5, 10, 15) of the student's current total XP, in order.
+   * Paying twice is impossible (one hint_uses row per hint); an opened hint stays open for free.
+   */
+  async buyLabHint(userId: string, prefix: string, n: number) {
+    const lab = MISSION_API_LABS.find(([p]) => p === prefix);
+    if (!lab) throw Errors.notFound();
+    const rules = await this.game.rules();
+    const max = Math.min(3, rules.hintPcts.length);
+    if (!Number.isInteger(n) || n < 1 || n > max) throw Errors.notFound('No such hint.');
+    const key = `lab:${prefix}`;
+    const pct = rules.hintPcts[n - 1];
+    let xpCost = 0;
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        const had = await tx.hintUse.findMany({ where: { userId, missionCode: key }, select: { n: true } });
+        if (had.some((h) => h.n === n)) return;
+        if (!had.some((h) => h.n === n - 1) && n > 1)
+          throw new AppError(409, 'HINT_ORDER', `Open hint ${n - 1} first.`);
+        const total = await this.game.totalXp(userId, tx);
+        xpCost = Math.round((total * pct) / 100);
+        await tx.hintUse.create({ data: { userId, missionCode: key, n, pct, basis: 'total_xp', xpCost } });
+        if (xpCost)
+          await this.game.award(
+            {
+              userId,
+              delta: -xpCost,
+              kind: 'penalty',
+              source: `lhint:${prefix}:${n}`,
+              reason: `Hint ${n} for ${lab[1]} (${pct}% of XP)`,
+            },
+            tx,
+          );
+      });
+    } catch (e) {
+      if (isUnique(e))
+        return { n, xpCost: 0, text: LAB_HINTS[prefix]?.[n - 1] ?? '', total: await this.game.totalXp(userId) };
+      throw e;
+    }
+    if (xpCost) await this.game.afterChange(userId);
+    return { n, xpCost, text: LAB_HINTS[prefix]?.[n - 1] ?? '', total: await this.game.totalXp(userId) };
   }
 
   private async labMission(code: string) {
@@ -729,9 +830,19 @@ export class MissionsService {
       take: 2000,
       select: { userId: true, status: true, submissions: true, startedAt: true, completedAt: true, xpAwarded: true },
     });
-    const by = new Map<string, { attempts: number; completedAt: Date | null; lastAt: Date; xp: number; status: string; wrong: number }>();
+    const by = new Map<
+      string,
+      { attempts: number; completedAt: Date | null; lastAt: Date; xp: number; status: string; wrong: number }
+    >();
     for (const r of rows) {
-      const cur = by.get(r.userId) ?? { attempts: 0, completedAt: null, lastAt: r.startedAt, xp: 0, status: r.status, wrong: 0 };
+      const cur = by.get(r.userId) ?? {
+        attempts: 0,
+        completedAt: null,
+        lastAt: r.startedAt,
+        xp: 0,
+        status: r.status,
+        wrong: 0,
+      };
       cur.attempts += 1;
       cur.wrong += r.submissions;
       cur.xp += r.xpAwarded ?? 0;

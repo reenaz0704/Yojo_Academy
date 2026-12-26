@@ -1,6 +1,6 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": { "rootDir": ".", "outDir": "dist-ops", "types": ["node"], "sourceMap": false },
-  "include": ["src/**/*.ts", "scripts/bootstrap-admin.ts"],
+  "include": ["src/**/*.ts", "scripts/bootstrap-admin.ts", "prisma/seed.ts", "prisma/lab-content.ts"],
   "exclude": ["**/*.spec.ts"]
 }

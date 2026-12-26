@@ -23,16 +23,37 @@ export class AdminNavCountsController {
     const ids = (rows: { id: string }[]) => rows.map((r) => r.id);
     const take = CAP;
     const [enquiries, paidPlan, ctf, courses, blogs, finance, notifications] = await Promise.all([
-      this.prisma.publicSubmission.findMany({ where: { status: 'new' }, select: { id: true }, take, orderBy: { createdAt: 'desc' } }),
-      this.prisma.publicSubmission.findMany({ where: { type: 'course_enrolment', status: { in: ['new', 'reviewing', 'assigned', 'in_progress'] } }, select: { id: true }, take, orderBy: { createdAt: 'desc' } }),
+      this.prisma.publicSubmission.findMany({
+        where: { status: 'new' },
+        select: { id: true },
+        take,
+        orderBy: { createdAt: 'desc' },
+      }),
+      this.prisma.publicSubmission.findMany({
+        where: { type: 'course_enrolment', status: { in: ['new', 'reviewing', 'assigned', 'in_progress'] } },
+        select: { id: true },
+        take,
+        orderBy: { createdAt: 'desc' },
+      }),
       this.prisma.ctfRegistration.findMany({ where: { status: 'registered' }, select: { id: true }, take }),
       this.prisma.courseChangeRequest.findMany({ where: { status: 'pending' }, select: { id: true }, take }),
       this.prisma.blog.findMany({ where: { status: 'in_review' }, select: { id: true }, take }),
-      this.prisma.order.findMany({ where: { approval: 'awaiting_approval', status: 'paid' }, select: { id: true }, take }),
+      this.prisma.order.findMany({
+        where: { approval: 'awaiting_approval', status: 'paid' },
+        select: { id: true },
+        take,
+      }),
       this.prisma.notification.count({ where: { userId: s.userId, readAt: null } }),
     ]);
     return {
-      ids: { enquiries: ids(enquiries), students: ids(paidPlan), ctf: ids(ctf), courses: ids(courses), blogs: ids(blogs), finance: ids(finance) },
+      ids: {
+        enquiries: ids(enquiries),
+        students: ids(paidPlan),
+        ctf: ids(ctf),
+        courses: ids(courses),
+        blogs: ids(blogs),
+        finance: ids(finance),
+      },
       unread: { notifications },
     };
   }

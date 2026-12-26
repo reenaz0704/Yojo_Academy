@@ -195,3 +195,17 @@ export class UpdateMeDto {
 export class ReasonDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MinLength(5) @MaxLength(500) reason?: string;
 }
+
+export class StudentPasswordLinkDto {
+  @ApiProperty({ description: 'Yojo email or student ID' }) @IsString() @Length(3, 254) identifier!: string;
+}
+
+export class StudentSetPasswordDto {
+  @ApiProperty() @IsString() @Length(20, 100) token!: string;
+  @ApiProperty() @IsString() @Length(10, 128) password!: string;
+}
+
+export class StudentPasswordLoginDto {
+  @ApiProperty({ description: 'Yojo email or student ID' }) @IsString() @Length(3, 254) identifier!: string;
+  @ApiProperty() @IsString() @Length(1, 128) password!: string;
+}

@@ -36,6 +36,7 @@
     reportArchive: M('Y', 'R', '-', '-'),
     certificates: M('Y', '-', 'Y', '-'),
     blogs: M('Y', '-', 'Y', 'R'), // Intel Review: student blog moderation
+    adverts: M('Y', '-', 'Y', '-'), // website adverts: side posters and the opening pop-up
     settings: M('Y', 'R', 'R', '-'),
     userSearch: M('Y', 'R', 'R', 'Y'),
     approve: M('Y', 'Y', '-', '-'),

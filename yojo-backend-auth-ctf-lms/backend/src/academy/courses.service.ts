@@ -324,14 +324,9 @@ export class CoursesService {
     const l = await this.lessonWithCourse(lessonId);
     const a = await this.accessFor(userId, l.course);
     if (a.state === 'locked')
-      throw new AppError(
-        403,
-        'COURSE_LOCKED',
-        'This lesson opens after you enrol in this course.',
-        {
-          details: { pendingReason: a.pendingReason },
-        },
-      );
+      throw new AppError(403, 'COURSE_LOCKED', 'This lesson opens after you enrol in this course.', {
+        details: { pendingReason: a.pendingReason },
+      });
     if (l.releaseAt && l.releaseAt > new Date())
       throw new AppError(403, 'NOT_RELEASED', `This lesson opens on ${l.releaseAt.toISOString().slice(0, 10)}.`);
     const now = new Date();
@@ -401,10 +396,20 @@ export class CoursesService {
     });
     await this.game.recordActivity(userId, 'lesson_completed', lessonId, { category: l.course.category });
     // XP for learning (owner, 9 Nov): every lesson and the finished course count on the leaderboard (once each)
-    await this.game.award({ userId, delta: LESSON_XP, source: `lesson:${lessonId}`, reason: `Lesson completed: ${l.title}` });
+    await this.game.award({
+      userId,
+      delta: LESSON_XP,
+      source: `lesson:${lessonId}`,
+      reason: `Lesson completed: ${l.title}`,
+    });
     const course = await this.courseProgress(userId, l.courseId);
     if (course.complete)
-      await this.game.award({ userId, delta: COURSE_XP, source: `course:${l.courseId}:complete`, reason: `Course completed: ${l.course.title}` });
+      await this.game.award({
+        userId,
+        delta: COURSE_XP,
+        source: `course:${l.courseId}:complete`,
+        reason: `Course completed: ${l.course.title}`,
+      });
     await this.game.afterChange(userId);
     return { lessonId, completed: true, alreadyDone: false, course };
   }
@@ -520,7 +525,10 @@ export class CoursesService {
     });
     if (!rows.length) return [];
     const ids = [...new Set(rows.map((r) => r.courseId))];
-    const courses = await this.prisma.course.findMany({ where: { id: { in: ids }, status: 'published' }, include: courseInclude });
+    const courses = await this.prisma.course.findMany({
+      where: { id: { in: ids }, status: 'published' },
+      include: courseInclude,
+    });
     const done = new Set(rows.map((r) => r.lessonId));
     return courses
       .filter((c) => this.progressOf(c, done).complete)

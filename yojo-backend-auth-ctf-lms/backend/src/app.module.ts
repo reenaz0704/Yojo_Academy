@@ -108,7 +108,8 @@ export const loggerModule = LoggerModule.forRootAsync({
     InstitutionModule,
     PeopleModule,
     HealthModule,
-    DevDemoModule, // local development only: the sign-in page demo panel (404 elsewhere)
+    // Local development only: the sign-in page demo panel. Not even registered in production (also 404s elsewhere).
+    ...(process.env.NODE_ENV === 'production' ? [] : [DevDemoModule]),
   ],
   providers: [
     { provide: APP_FILTER, useClass: ProblemFilter },

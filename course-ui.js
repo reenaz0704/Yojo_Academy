@@ -29,9 +29,9 @@
   const meta = c => { const m = [];
     if (c.level) m.push(c.level); if (c.duration) m.push(c.duration); if (c.format.length) m.push(c.format.join(' · '));
     if (c.lessonCount) m.push(`${c.moduleCount} module${c.moduleCount === 1 ? '' : 's'} · ${c.lessonCount} lesson${c.lessonCount === 1 ? '' : 's'}`);
-    if (c.labs.length) m.push(`${c.labs.length} hands-on lab${c.labs.length === 1 ? '' : 's'}`);
+    if (c.labs.length) m.push({ lab: `${c.labs.length} hands-on lab${c.labs.length === 1 ? '' : 's'}` });
     if (c.certificate) m.push('Certificate');
-    return (m.length ? `<div class="cx-meta">${m.map(x => `<span>${esc(x)}</span>`).join('')}</div>` : '') + price(c); };
+    return (m.length ? `<div class="cx-meta">${m.map(x => x && x.lab ? `<span class="cx-labchip"><i aria-hidden="true"></i>${esc(x.lab)}</span>` : `<span>${esc(x)}</span>`).join('')}</div>` : '') + price(c); };
   // Published price from the course catalog API (live mode only; the demo data has no prices). Shown, never sent back.
   const inr = p => '₹' + (p / 100).toLocaleString('en-IN', { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 });
   const price = c => c.access !== 'paid' || !('pricePaise' in c) || c.state === 'enrolled' ? ''
@@ -109,7 +109,7 @@
     return `<div class="cx"><nav class="cx-crumb" aria-label="Breadcrumb">${o.crumbs.map(([l, h], i) => h ? `<a href="${esc(h)}">${esc(l)}</a><span aria-hidden="true">›</span>` : `<span aria-current="page">${esc(l)}</span>`).join('')}</nav>
       <div class="cx-dhead"><div>${badge(c)} <span class="cx-badge">${esc(c.category)}</span><h1>${esc(c.title)}</h1><p style="color:var(--cx-mu);line-height:1.6;margin:0">${esc(c.overview || c.desc || 'Course details are being prepared.')}</p>${progress(c) ? `<div style="margin-top:1rem;max-width:420px">${progress(c)}</div>` : ''}
         ${sec('What you will learn', ul(c.outcomes))}${sec('Prerequisites', c.prerequisites ? `<p style="color:var(--cx-mu)">${esc(c.prerequisites)}</p>` : '')}${sec('Who this course is for', c.audience ? `<p style="color:var(--cx-mu)">${esc(c.audience)}</p>` : '')}
-        ${sec('Curriculum', cur)}${sec('Hands-on labs and projects', ul(c.labs))}
+        ${sec('Curriculum', cur)}${sec('Hands-on labs and projects', c.labs && c.labs.length ? `<ol class="cx-labs">${c.labs.map((x, i) => `<li style="--i:${i}"><span class="cx-lab-n">LAB ${String(i + 1).padStart(2, '0')}</span><span class="cx-lab-t">${esc(x)}</span><span class="cx-lab-s" aria-hidden="true">READY</span></li>`).join('')}</ol>` : '')}
         ${sec('Course access and pricing', `<p style="color:var(--cx-mu);line-height:1.6">${o.access(c)}</p>`)}
         ${sec('Frequently asked questions', faq(c.faqs))}
         ${o.related && o.related.length ? sec('Related courses', `<div class="cx-grid">${o.related.map(r => card(r, o)).join('')}</div>`) : ''}</div>

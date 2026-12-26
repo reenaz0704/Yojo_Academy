@@ -30,7 +30,12 @@ export const configSchema = z
     SESSION_COOKIE_SECURE: bool.default('true'),
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(1),
     SWAGGER_ENABLED: bool.default('false'),
-    MAIL_DRIVER: z.enum(['dev', 'disabled', 'zeptomail']).default('dev'),
+    MAIL_DRIVER: z.enum(['dev', 'disabled', 'zeptomail', 'smtp']).default('dev'),
+    // SMTP mailbox (MAIL_DRIVER=smtp), e.g. the hosting mail of yojosolutions.com. Port 465 = TLS, 587 = STARTTLS.
+    SMTP_HOST: optional(z.string().regex(/^[a-z0-9.-]+$/i)),
+    SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(465),
+    SMTP_USER: optional(z.string().min(3)),
+    SMTP_PASS: optional(z.string().min(1)),
     // Zoho ZeptoMail send-mail token (the part after "Zoho-enczapikey"); URL depends on the account's data centre.
     ZEPTOMAIL_TOKEN: optional(z.string().min(20)),
     ZEPTOMAIL_API_URL: z.string().url().default('https://api.zeptomail.in/v1.1/email'),
@@ -38,16 +43,16 @@ export const configSchema = z
     DEV_MAIL_DIR: z.string().default('.dev-mail'),
     // Job Hunter (website Placements page): Adzuna jobs API. Both unset = demo roles only. The call budget caps live
     // calls (the owner's test key allows 25); once it is used up the Job Hunter answers with demo roles.
-    ADZUNA_APP_ID: z.string().optional(),
-    ADZUNA_APP_KEY: z.string().optional(),
+    ADZUNA_APP_ID: optional(z.string()),
+    ADZUNA_APP_KEY: optional(z.string()),
     ADZUNA_COUNTRY: z
       .string()
       .regex(/^[a-z]{2}$/)
       .default('in'),
     JOB_API_CALL_LIMIT: z.coerce.number().int().min(0).default(25),
-    GOOGLE_CLIENT_ID: z.string().optional(),
+    GOOGLE_CLIENT_ID: optional(z.string()),
     // Team inbox that gets a short alert (reference and form only) for each new website enquiry. Unset = no alert.
-    ENQUIRY_NOTIFY_EMAIL: z.string().email().optional(),
+    ENQUIRY_NOTIFY_EMAIL: optional(z.string().email()),
     // Lab provider for missions that run in the Python mission service. Unset = those missions report the service
     // as unavailable (no fake labs). Requests are signed with MISSION_SERVICE_SECRET (same value in mission-api).
     LAB_PROVIDER_URL: z.preprocess((v) => (v === '' ? undefined : v), z.string().url().optional()),
@@ -91,6 +96,9 @@ export const configSchema = z
           message: 'the test gateway is only for local development and tests',
         });
     }
+    if (c.MAIL_DRIVER === 'smtp')
+      for (const k of ['SMTP_HOST', 'SMTP_USER', 'SMTP_PASS'] as const)
+        if (!c[k]) ctx.addIssue({ code: 'custom', path: [k], message: 'required when MAIL_DRIVER=smtp' });
     if (c.MAIL_DRIVER === 'zeptomail' && !c.ZEPTOMAIL_TOKEN)
       ctx.addIssue({ code: 'custom', path: ['ZEPTOMAIL_TOKEN'], message: 'required when MAIL_DRIVER=zeptomail' });
     for (const o of c.CORS_ALLOWED_ORIGINS.split(',')

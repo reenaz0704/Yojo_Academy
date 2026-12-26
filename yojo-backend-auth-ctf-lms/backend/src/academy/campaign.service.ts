@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { createHmac } from 'node:crypto';
 import { AuditService } from '../audit/audit.service';
 import { APP_CONFIG } from '../config/config.module';
 import type { AppConfig } from '../config/config.schema';
@@ -47,18 +48,14 @@ export class CampaignService {
 
   // ───────────── labs from mission-api ─────────────
 
-  private async missionProgress(base: string, prefix: string, email: string, name: string): Promise<MissionProgress | null> {
-    const post = await fetch(new URL(`/api/${prefix}/auth`, base), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, name }),
-      signal: AbortSignal.timeout(4000),
-    });
-    if (!post.ok) return null;
-    const { token } = (await post.json()) as { token?: string };
-    if (!token) return null;
-    const r = await fetch(new URL(`/api/${prefix}/mission`, base), {
-      headers: { Authorization: `Bearer ${token}` },
+  private async missionProgress(base: string, prefix: string, userId: string): Promise<MissionProgress | null> {
+    const path = `/api/${prefix}/mission`;
+    const ts = String(Math.floor(Date.now() / 1000));
+    const sig = createHmac('sha256', this.cfg.MISSION_SERVICE_SECRET ?? '')
+      .update(`${userId}|${ts}|GET|${path}`)
+      .digest('hex');
+    const r = await fetch(new URL(path, base), {
+      headers: { 'X-Academy-User': userId, 'X-Academy-Ts': ts, 'X-Academy-Sig': sig },
       signal: AbortSignal.timeout(4000),
     });
     if (!r.ok) return null;
@@ -69,12 +66,12 @@ export class CampaignService {
   /** Pays every cleared mission-api lab once. Returns the labs paid now and whether the lab service answered. */
   async syncLabs(userId: string) {
     const base = this.cfg.LAB_PROVIDER_URL;
-    if (!base) return { available: false, paid: [] as { code: string; xp: number }[] };
-    const u = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { email: true, displayName: true } });
+    if (!base || !this.cfg.MISSION_SERVICE_SECRET)
+      return { available: false, paid: [] as { code: string; xp: number }[] };
     const results = await Promise.all(
       MISSION_API_LABS.map(async ([prefix, code]) => {
         try {
-          return { code, p: await this.missionProgress(base, prefix, u.email, u.displayName ?? '') };
+          return { code, p: await this.missionProgress(base, prefix, userId) };
         } catch (e) {
           this.log.debug(`lab sync ${code}: ${(e as Error).message}`);
           return { code, p: null, failed: true };
@@ -84,8 +81,17 @@ export class CampaignService {
     const paid: { code: string; xp: number }[] = [];
     for (const r of results) {
       if (!r.p?.completed) continue;
-      const xp = Math.max(1, Math.min(LAB_XP_MAX, Math.floor(Number(r.p.max_xp) || LAB_XP_MAX), Math.floor(Number(r.p.xp) || 0)));
-      const ok = await this.game.award({ userId, delta: xp, source: `mlab:${r.code}`, reason: `Lab cleared: ${r.code}`, qualifies: true });
+      const xp = Math.max(
+        1,
+        Math.min(LAB_XP_MAX, Math.floor(Number(r.p.max_xp) || LAB_XP_MAX), Math.floor(Number(r.p.xp) || 0)),
+      );
+      const ok = await this.game.award({
+        userId,
+        delta: xp,
+        source: `mlab:${r.code}`,
+        reason: `Lab cleared: ${r.code}`,
+        qualifies: true,
+      });
       if (!ok) continue;
       await this.game.recordActivity(userId, 'lab_completed', r.code);
       paid.push({ code: r.code, xp });
@@ -99,14 +105,24 @@ export class CampaignService {
   /** Every verified event that fills a city, with the time it happened. */
   async events(userId: string): Promise<CampaignEvent[]> {
     const [labs, attempts, patches, lessons, courses] = await Promise.all([
-      this.prisma.studentActivity.findMany({ where: { userId, kind: 'lab_completed' }, orderBy: { at: 'asc' }, select: { refId: true, at: true } }),
+      this.prisma.studentActivity.findMany({
+        where: { userId, kind: 'lab_completed' },
+        orderBy: { at: 'asc' },
+        select: { refId: true, at: true },
+      }),
       this.prisma.attempt.findMany({
         where: { studentId: userId, submittedAt: { not: null } },
         orderBy: { submittedAt: 'asc' },
         select: { assessmentId: true, submittedAt: true },
       }),
-      this.prisma.xpLedger.findMany({ where: { userId, source: { startsWith: 'daily:' } }, select: { source: true, createdAt: true } }),
-      this.prisma.lessonProgress.findMany({ where: { userId, completedAt: { not: null } }, select: { lessonId: true, completedAt: true } }),
+      this.prisma.xpLedger.findMany({
+        where: { userId, source: { startsWith: 'daily:' } },
+        select: { source: true, createdAt: true },
+      }),
+      this.prisma.lessonProgress.findMany({
+        where: { userId, completedAt: { not: null } },
+        select: { lessonId: true, completedAt: true },
+      }),
       this.courses.completedCourseTimes(userId),
     ]);
     const out: CampaignEvent[] = [];
@@ -130,7 +146,10 @@ export class CampaignService {
       this.events(userId),
       this.game.totalXp(userId),
       this.prisma.studentCampaign.findUnique({ where: { userId } }),
-      this.prisma.xpLedger.findMany({ where: { userId, source: { startsWith: 'city_bonus:' } }, select: { source: true, delta: true } }),
+      this.prisma.xpLedger.findMany({
+        where: { userId, source: { startsWith: 'city_bonus:' } },
+        select: { source: true, delta: true },
+      }),
     ]);
     const r = replayCampaign(events);
     return {
@@ -159,7 +178,12 @@ export class CampaignService {
     for (const [city, pts] of Object.entries(r.bonusBy)) {
       const xp = Math.min(CITY_BONUS_MAX, pts ?? 0);
       if (xp < 1) continue;
-      const ok = await this.game.award({ userId, delta: xp, source: `city_bonus:${city}`, reason: `City campaign bonus: ${city} fully secured` });
+      const ok = await this.game.award({
+        userId,
+        delta: xp,
+        source: `city_bonus:${city}`,
+        reason: `City campaign bonus: ${city} fully secured`,
+      });
       if (!ok) continue;
       bonusPaid.push({ city, xp });
       await this.audit.record({
@@ -177,18 +201,32 @@ export class CampaignService {
   }
 
   /** Records which celebrations were shown. Counts only move forward; field ops are kept for the current week. */
-  async markSeen(userId: string, s: { saved?: number; clearance?: number; fieldOpsWeek?: string; fieldOps?: string[] }) {
+  async markSeen(
+    userId: string,
+    s: { saved?: number; clearance?: number; fieldOpsWeek?: string; fieldOps?: string[] },
+  ) {
     const cur = await this.prisma.studentCampaign.findUnique({ where: { userId } });
     const data = {
       seenSaved: Math.max(cur?.seenSaved ?? 0, s.saved ?? 0),
-      seenClearance: s.clearance === undefined ? (cur?.seenClearance ?? null) : Math.max(cur?.seenClearance ?? 0, s.clearance),
+      seenClearance:
+        s.clearance === undefined ? (cur?.seenClearance ?? null) : Math.max(cur?.seenClearance ?? 0, s.clearance),
       fieldOpsWeek: s.fieldOpsWeek ?? cur?.fieldOpsWeek ?? null,
       fieldOpsSeen:
         s.fieldOps === undefined
           ? (cur?.fieldOpsSeen ?? [])
-          : [...new Set([...(s.fieldOpsWeek && s.fieldOpsWeek !== cur?.fieldOpsWeek ? [] : (cur?.fieldOpsSeen ?? [])), ...s.fieldOps])].slice(0, 12),
+          : [
+              ...new Set([
+                ...(s.fieldOpsWeek && s.fieldOpsWeek !== cur?.fieldOpsWeek ? [] : (cur?.fieldOpsSeen ?? [])),
+                ...s.fieldOps,
+              ]),
+            ].slice(0, 12),
     };
     await this.prisma.studentCampaign.upsert({ where: { userId }, create: { userId, ...data }, update: data });
-    return { saved: data.seenSaved, clearance: data.seenClearance, fieldOpsWeek: data.fieldOpsWeek, fieldOps: data.fieldOpsSeen };
+    return {
+      saved: data.seenSaved,
+      clearance: data.seenClearance,
+      fieldOpsWeek: data.fieldOpsWeek,
+      fieldOps: data.fieldOpsSeen,
+    };
   }
 }

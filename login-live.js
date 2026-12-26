@@ -86,6 +86,11 @@
     var show = function (sel, e) { var el = $(sel); if (el) el.innerHTML = alertBox('err', esc(msgOf(e))); };
     var phone = function (v) { v = String(v || '').trim(); return (v[0] === '+' ? '+' : '') + v.replace(/\D/g, ''); };
     var split = function (v) { return String(v || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); };
+    // Same password rule as the server (password.service.ts); returns what is missing, or ''.
+    var weakPw = function (p) {
+      var miss = [[p.length >= 10, 'at least 10 characters'], [/[A-Z]/.test(p), 'a capital letter'], [/[a-z]/.test(p), 'a small letter'], [/\d/.test(p), 'a number'], [/[^A-Za-z0-9]/.test(p), 'a symbol']].filter(function (x) { return !x[0]; }).map(function (x) { return x[1]; });
+      return miss.length ? 'The password still needs ' + miss.join(', ') + '.' : '';
+    };
     var LIVE_SUBMIT = {};
     // Capture phase on document runs before the page's own submit handlers, so the demo handler never sees the event.
     document.addEventListener('submit', function (e) {
@@ -100,6 +105,50 @@
         if (DEMO) return demoGoogle(kind || 'student');
         $(sel).innerHTML = alertBox('info', 'Google sign-in is not switched on yet. Use the email option.');
       };
+    }
+    /* Real "Sign in with Google" for students (YES = gate 'yojo', NO = gate 'open'). Google's own button replaces #gBtn;
+       it returns a signed ID token and the server checks it (signature, audience, verified email). The client ID is
+       public and must match GOOGLE_CLIENT_ID on the server; the allowed sites are set in the Google Cloud console. */
+    var GOOGLE_CLIENT_ID = '1096031236188-f1go534sjce40i6c8ssrn9r7t54kjf3s.apps.googleusercontent.com';
+    var gisLoad = null;
+    function loadGoogle() {
+      if (window.google && window.google.accounts) return Promise.resolve();
+      if (!gisLoad) gisLoad = new Promise(function (res, rej) {
+        var s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
+        s.onload = res; s.onerror = function () { gisLoad = null; s.remove(); rej(new Error('blocked')); };
+        document.head.appendChild(s);
+      });
+      return gisLoad;
+    }
+    function studentGoogle(sel, gate, text) {
+      var btn = $('#gBtn'); if (!btn) return;
+      if (DEMO) { btn.addEventListener('click', googleUnavailable(sel, 'student'), true); return; }
+      var err = function (m) { var el = $(sel); if (el) el.innerHTML = alertBox('err', m); };
+      var blocked = 'Google sign-in could not load. Check your connection or ad blocker, or use the email option.', busyG = false;
+      var onToken = function (r) {
+        if (busyG || !r || !r.credential || !document.body.contains(box)) return;
+        busyG = true; var el = $(sel); if (el) el.innerHTML = alertBox('info', 'Signing you in with Google…');
+        api.student.google(r.credential, gate).then(function (x) {
+          if (x.next !== 'signup') return afterStudentLogin();
+          S.ctx.gate = 'no'; S.ctx.signup = { origin: (S.ctx.signup && S.ctx.signup.origin) || 'new', p: {}, email: x.email, google: true, ticket: x.signupTicket };
+          viewSignup();
+          $('#suErr').innerHTML = alertBox('info', x.upgrade === 'ctf'
+            ? 'This email has a Yojo CTF account. Add your student details to join the Academy on the same account.'
+            : 'Google verified your email. Fill in your details once to create your account.');
+        }).catch(function (e) { busyG = false; show(sel, e); });
+      };
+      var box = document.createElement('div'); box.id = 'gLive'; box.style.cssText = 'display:flex;justify-content:center;min-height:44px;color-scheme:light';
+      var render = function () {
+        return loadGoogle().then(function () {
+          if (!document.body.contains(btn)) return;
+          var width = Math.max(200, Math.min(400, Math.floor(btn.getBoundingClientRect().width) || 320));
+          window.google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: onToken, ux_mode: 'popup' });
+          btn.replaceWith(box);
+          window.google.accounts.id.renderButton(box, { type: 'standard', theme: 'outline', size: 'large', text: text, shape: 'pill', logo_alignment: 'center', width: width });
+        });
+      };
+      btn.addEventListener('click', function (e) { e.stopImmediatePropagation(); render().catch(function () { err(blocked); }); }, true);
+      render().catch(function () {}); // the page's own button stays and explains the problem when pressed
     }
     // LOCAL DEMO ONLY: the prototype's "Sign in with Google" account picker. Google is not connected, so the chosen
     // account continues with the real email-code sign-in (existing Yojo students) or sign-up (new accounts).
@@ -253,7 +302,8 @@
         $$('.or').forEach(function (o) { if (/OTP/.test(o.textContent)) o.textContent = 'OR SIGN IN WITH YOUR EMAIL'; });
       }
       var yojo = mode === 'yojo';
-      $('#gBtn').addEventListener('click', googleUnavailable('#slErr', 'student'), true);
+      studentGoogle('#slErr', yojo ? 'yojo' : 'open', 'continue_with');
+      if (yojo && !DEMO) return yesPassword();
       LIVE_SUBMIT.slForm = function (form) {
         var q = $('#sl-id').value.trim(), err = function (m) { $('#sl-id').setAttribute('aria-invalid', 'true'); $('#slErr').innerHTML = alertBox('err', m); };
         if (!q) return err(yojo ? 'Enter your Yojo email or student ID.' : 'Enter your email.');
@@ -278,6 +328,46 @@
       };
     };
 
+    /* YES path (owner, 10 Dec): Yojo email (or student ID) + password, or Google; no codes. The first password comes
+       from an emailed one-time link ("Set or forgot password?"); the admin only adds the student's email. */
+    function yesPassword() {
+      setHead('Welcome back', 'Sign in with your Yojo email and password');
+      $$('.or').forEach(function (o) { o.textContent = 'OR USE YOUR PASSWORD'; });
+      $('#sl-id').closest('.field').insertAdjacentHTML('afterend',
+        '<div class="field"><label for="sl-pw">Password</label><input id="sl-pw" type="password" autocomplete="current-password" required></div>' +
+        '<p class="note" style="margin:-.2rem 0 .6rem;text-align:right"><button type="button" class="linkbtn" id="slSet">Set or forgot password?</button></p>');
+      $('#slForm button[type=submit]').textContent = 'Sign in';
+      $('#slSet').addEventListener('click', function () {
+        var q = $('#sl-id').value.trim();
+        if (!q) { $('#slErr').innerHTML = alertBox('err', 'Enter your Yojo email or student ID first, then press "Set or forgot password?".'); $('#sl-id').focus(); return; }
+        $('#slSet').disabled = true;
+        api.student.passwordLink(q).then(function () {
+          $('#slErr').innerHTML = alertBox('ok', 'If ' + esc(q) + ' is a Yojo student account, we have emailed a link to set your password. It works for 30 minutes. Check your spam folder too.');
+        }, function (e) { show('#slErr', e); }).then(function () { $('#slSet').disabled = false; });
+      });
+      LIVE_SUBMIT.slForm = function (form) {
+        var q = $('#sl-id').value.trim(), pw = $('#sl-pw').value;
+        if (!q) { $('#slErr').innerHTML = alertBox('err', 'Enter your Yojo email or student ID.'); return; }
+        if (!pw) { $('#slErr').innerHTML = alertBox('err', 'Enter your password, or press "Set or forgot password?".'); return; }
+        busy(form, true);
+        api.student.passwordLogin(q, pw).then(function () { afterStudentLogin(); }, function (e) { busy(form, false); show('#slErr', e); });
+      };
+    }
+    function viewStudentSetPassword(token) {
+      landingMode(false); $('#tabsWrap').hidden = true; setHead('Set your password', 'Yojo Cyber Academy');
+      flow().innerHTML = '<form id="spForm" novalidate><div><h3>Choose your password</h3><p class="note">At least 10 characters with a capital letter, a small letter, a number and a symbol. Do not use your email name.</p></div>' +
+        '<div class="field"><label for="sp-1">New password</label><input id="sp-1" type="password" autocomplete="new-password"></div>' +
+        '<div class="field"><label for="sp-2">Confirm password</label><input id="sp-2" type="password" autocomplete="new-password"></div>' +
+        '<div id="spErr"></div><button class="btn btn-primary btn-block" type="submit">Save and sign in</button></form>';
+      LIVE_SUBMIT.spForm = function (form) {
+        var p1 = $('#sp-1').value;
+        if (weakPw(p1)) { $('#spErr').innerHTML = alertBox('err', weakPw(p1)); return; }
+        if (p1 !== $('#sp-2').value) { $('#spErr').innerHTML = alertBox('err', 'The two passwords do not match.'); return; }
+        busy(form, true);
+        api.student.setPassword(token, p1).then(function () { afterStudentLogin(); }, function (e) { busy(form, false); show('#spErr', e); });
+      };
+    }
+
     // Institution student tab: the institution picked from the list, sent by name (the server has no list yet)
     var instPicked = function (form) { var x = form && form.elements.inst; return x && x.value ? x.options[x.selectedIndex].text.replace(/\s*\(@[^)]*\)\s*$/, '').trim() : undefined; };
     // "No" path (owner, 29 Oct): verify the email first. An existing account signs straight in, so nobody fills the
@@ -289,7 +379,7 @@
         '<div id="seErr"></div><button class="btn btn-primary btn-block" type="submit">' + (DEMO ? 'Continue' : 'Send code') + '</button></form>' +
         '<div class="or" style="margin:1rem 0">OR</div><button class="btn google" type="button" id="gBtn">' + googleIcon() + 'Sign up with Google</button>';
       bindBack(viewGate);
-      $('#gBtn').addEventListener('click', googleUnavailable('#seErr', 'student'), true);
+      studentGoogle('#seErr', 'open', 'signup_with');
       LIVE_SUBMIT.seForm = function (form) {
         var em = lc($('#se-e').value);
         if (!isEmail(em)) { $('#seErr').innerHTML = alertBox('err', 'Enter a valid email address.'); return; }
@@ -332,7 +422,8 @@
           sel.addEventListener('change', function () { var t = form.elements.institution; if (t && sel.value && !t.readOnly) t.value = sel.options[sel.selectedIndex].text.replace(/\s*\([^)]*\)\s*$/, ''); });
         }, function () { wrap.hidden = true; });
       })();
-      var g = $('#gBtn'); if (g) g.addEventListener('click', googleUnavailable('#suErr', 'student'), true);
+      // The email is already verified by the time this form shows, so a second Google button would only confuse.
+      var g = $('#gBtn'); if (g) { var or = g.nextElementSibling; if (or && or.classList.contains('or')) or.remove(); g.remove(); }
       LIVE_SUBMIT.suForm = function (form) {
         var su = S.ctx.signup, p = su.p, fd = new FormData(form), errs = [];
         if (!su.ticket) su.email = String(fd.get('email') || '').trim();
@@ -637,7 +728,7 @@
       var titles = { invite: ['Accept your invitation', 'Choose a password for your staff account'], reset: ['Choose a new password', 'Staff accounts'], 'mfa-reenrol': ['Set up a new authenticator', 'Confirm your password first'] };
       landingMode(false); $('#tabsWrap').hidden = true; setHead(titles[kind][0], titles[kind][1]);
       var twoPw = kind !== 'mfa-reenrol';
-      flow().innerHTML = '<form id="tkForm" novalidate><div><h3>' + titles[kind][0] + '</h3><p class="note">' + (twoPw ? 'At least 10 characters. Avoid common words and your name.' : 'Enter your current password.') + '</p></div>' +
+      flow().innerHTML = '<form id="tkForm" novalidate><div><h3>' + titles[kind][0] + '</h3><p class="note">' + (twoPw ? 'At least 10 characters with a capital letter, a small letter, a number and a symbol. Avoid common words and your name.' : 'Enter your current password.') + '</p></div>' +
         '<div class="field"><label for="tk-p1">' + (twoPw ? 'New password' : 'Password') + '</label><input id="tk-p1" type="password" autocomplete="' + (twoPw ? 'new-password' : 'current-password') + '"></div>' +
         (twoPw ? '<div class="field"><label for="tk-p2">Confirm password</label><input id="tk-p2" type="password" autocomplete="new-password"></div>' +
           '<p class="note" id="tkSuggestNote">Type your own password, or <button class="btn btn-ghost btn-sm" type="button" id="tkSuggest">suggest a strong one</button></p>' : '') +
@@ -652,7 +743,7 @@
       });
       LIVE_SUBMIT.tkForm = function (form) {
         var p1 = $('#tk-p1').value;
-        if (twoPw && p1.length < 10) { $('#tkErr').innerHTML = alertBox('err', 'Use at least 10 characters.'); return; }
+        if (twoPw && weakPw(p1)) { $('#tkErr').innerHTML = alertBox('err', weakPw(p1)); return; }
         if (twoPw && p1 !== $('#tk-p2').value) { $('#tkErr').innerHTML = alertBox('err', 'The two passwords do not match.'); return; }
         busy(form, true);
         var done = function (e) { busy(form, false); show('#tkErr', e); };
@@ -782,6 +873,8 @@
     window.YojoLiveBoot = function () {
       var m = location.hash.match(/^#(invite|reset|mfa-reenrol)=([\w-]{20,100})$/);
       if (m) { history.replaceState(null, '', location.pathname + location.search); S.role = 'employee'; viewTokenPassword(m[1], m[2]); return true; }
+      var sp = location.hash.match(/^#spw=([\w-]{20,100})$/);
+      if (sp) { history.replaceState(null, '', location.pathname + location.search); selectRole('student'); viewStudentSetPassword(sp[1]); return true; }
       if (location.hash === '#join-academy') { // from the CTF dashboard (OI-14): sign in with the CTF email
         history.replaceState(null, '', location.pathname + location.search);
         selectRole('student'); viewStudentLogin('returning');

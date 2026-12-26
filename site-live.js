@@ -168,7 +168,7 @@
     };
     var student = api.get('/me').then(function (me) { return me.role === 'student'; }, function () { return false; });
     Promise.all([page(), student, api.get('/checkout/config').catch(function () { return { enabled: false }; })]).then(function (x) {
-      checkoutCfg = x[2]; signedIn = x[1];
+      checkoutCfg = x[2]; signedIn = x[1]; window.YojoCheckoutOn = !!(checkoutCfg && checkoutCfg.enabled);
       return Promise.all(x[0].map(function (c) {
         var pub = api.get('/courses/' + encodeURIComponent(c.slug));
         var mine = x[1] ? api.get('/student/courses/' + encodeURIComponent(c.slug)).catch(function () { return null; }) : Promise.resolve(null);
@@ -196,6 +196,8 @@
     if (held(p)) return out.concat([{ label: p.approval === 'awaiting_approval' ? 'Paid · awaiting approval' : 'Purchased · view order', href: 'checkout.html?order=' + p.orderId + '&from=site', cls: 'amb' }]);
     if (p && p.status === 'processing') return out.concat([{ label: 'Payment pending', href: 'checkout.html?order=' + p.orderId + '&from=site', cls: 'amb' }]);
     // Every paid course offers the purchase path; checkout shows the server price (or says it is not published yet).
+    // Owner, 9 Dec: visitors always get Enroll Now, which opens the login / sign-up pop-up (see the click handler below).
+    if (!signedIn) return out.concat([{ label: 'Enroll Now', href: enrolHref(c), cls: 'pri' }]);
     if (!checkoutCfg.enabled || c.pendingReason === 'batch_assignment' || c.pendingReason === 'approval') return out;
     return out.concat([signedIn
       ? { label: p && ['created', 'pending', 'failed'].indexOf(p.status) >= 0 ? 'Complete payment' : 'Buy Now', href: 'checkout.html?course=' + encodeURIComponent(c.slug) + '&from=site', cls: 'pri' }
@@ -215,8 +217,11 @@
     var a = e.target.closest('a[href^="login.html?mode=signup&next="]'); if (!a) return;
     if (a.closest('#cxSignup')) return; // the pop-up's own Sign up button goes straight on
     var next = decodeURIComponent(a.getAttribute('href').split('&next=')[1]);
-    try { sessionStorage.setItem('yojo_checkout_next', next); } catch (x) {}
+    if (!window.YojoCheckoutOn) next = ''; // payments off: after sign-up the student lands in the Academy instead
+    try { if (next) sessionStorage.setItem('yojo_checkout_next', next); } catch (x) {}
     if (e.button || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    // Owner, 9 Dec: Enroll Now opens the site's login / sign-up pop-up directly.
+    if (typeof window.openAuth === 'function') { e.preventDefault(); window.openAuth('', 'signup', next); return; }
     var slug = (next.match(/course=([a-z0-9-]+)/) || [])[1], hit = (window.YojoLiveCourses || []).filter(function (c) { return c.slug === slug; })[0];
     e.preventDefault(); signupPopup(a.getAttribute('href'), next, hit ? hit.title : '');
   });
@@ -286,3 +291,4 @@
 
   window.YojoSiteLive = ready;
 })();
+

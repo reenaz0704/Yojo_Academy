@@ -98,6 +98,9 @@ export class StudentDashboardService {
   }
 
   async dashboard(userId: string) {
+    // Owner, 10 Dec: every student starts with 50 XP, once (the ledger keeps one 'welcome' row per student).
+    if (!(await this.prisma.xpLedger.findUnique({ where: { userId_source: { userId, source: 'welcome' } } })))
+      await this.game.award({ userId, delta: 50, source: 'welcome', reason: 'Welcome bonus' });
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
       select: { code: true, displayName: true, studentProfile: { select: { name: true, displayName: true } } },

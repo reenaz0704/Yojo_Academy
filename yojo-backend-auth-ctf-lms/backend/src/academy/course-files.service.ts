@@ -19,11 +19,7 @@ const hasBadChar = (x: string) => [...x].some((ch) => ch.charCodeAt(0) < 32 || '
 /** "week 1/notes.pdf" style path from a folder upload: forward slashes, no "..", no leading slash, safe characters. */
 function cleanPath(raw: string | undefined, fallback: string) {
   const p = (raw || fallback).replace(/\\/g, '/').replace(/^\/+/, '').split('/').filter(Boolean);
-  if (
-    !p.length ||
-    p.length > 8 ||
-    p.some((x) => x === '..' || x === '.' || x.length > 120 || hasBadChar(x))
-  )
+  if (!p.length || p.length > 8 || p.some((x) => x === '..' || x === '.' || x.length > 120 || hasBadChar(x)))
     throw Errors.validation('That file or folder name cannot be used.', 'relPath');
   return p.join('/');
 }

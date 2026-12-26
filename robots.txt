@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /admin
+Disallow: /academy.html
+Disallow: /checkout.html
+
+Sitemap: https://yojoacademy.com/sitemap.xml
