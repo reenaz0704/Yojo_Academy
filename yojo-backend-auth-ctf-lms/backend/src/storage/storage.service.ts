@@ -8,7 +8,7 @@ import { AppError } from '../common/errors/app-error';
 import { APP_CONFIG } from '../config/config.module';
 import type { AppConfig } from '../config/config.schema';
 
-/** Where uploaded bytes live. Production needs an object store with signed URLs and malware scanning (OI-45). */
+/** Where uploaded bytes live: a private folder on the server's own disk (a Docker volume in production). */
 export interface StorageDriver {
   readonly name: string;
   put(key: string, data: Buffer): Promise<void>;
@@ -17,7 +17,7 @@ export interface StorageDriver {
 }
 
 /**
- * Development driver: a private folder outside the web root (never served directly; files go out only through
+ * A private folder outside the web root (never served directly; files go out only through
  * authorised API routes). Keys are server-generated UUID paths, so a client can never pick a path.
  */
 class LocalDiskDriver implements StorageDriver {
@@ -49,12 +49,14 @@ export class StorageService {
 
   constructor(@Inject(APP_CONFIG) cfg: AppConfig) {
     const env = cfg.APP_ENV;
-    // Local disk only outside production-like environments; staging/production wait for the object store (OI-45).
-    const allowed = process.env.NODE_ENV !== 'production' && ['local', 'development', 'test'].includes(env);
+    // Staging and production use the disk only when STORAGE_LOCAL_DIR names the persistent volume (the Docker image
+    // sets it and deploy/kvm2 mounts it), so uploads never land in a container layer that the next update deletes.
+    const local = process.env.NODE_ENV !== 'production' && ['local', 'development', 'test'].includes(env);
+    const allowed = local || !!cfg.STORAGE_LOCAL_DIR;
     const root =
       env === 'test'
         ? join(tmpdir(), 'yojo-test-storage')
-        : resolve(process.env.STORAGE_LOCAL_DIR || join(process.cwd(), '.local-storage'));
+        : resolve(cfg.STORAGE_LOCAL_DIR || join(process.cwd(), '.local-storage'));
     this.driver = allowed ? new LocalDiskDriver(root) : null;
   }
 

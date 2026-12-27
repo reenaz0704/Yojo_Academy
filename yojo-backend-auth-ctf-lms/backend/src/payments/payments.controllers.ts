@@ -22,7 +22,7 @@ import {
   RequireReason,
   Roles,
   SkipCsrf,
-  StepUp,
+  EverydayStepUp,
 } from '../common/decorators/auth.decorators';
 import { Errors } from '../common/errors/app-error';
 import type { AppRequest } from '../common/http/request-context';
@@ -289,7 +289,7 @@ export class AdminFinanceController {
 
   @Post('orders/:id/approve')
   @RequirePermission('finance.act', 'Y')
-  @StepUp('window')
+  @EverydayStepUp('window')
   @HttpCode(200)
   async approve(
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -305,7 +305,7 @@ export class AdminFinanceController {
   @Post('orders/:id/reject')
   @RequirePermission('finance.act', 'Y')
   @RequireReason()
-  @StepUp('window')
+  @EverydayStepUp('window')
   @HttpCode(200)
   async reject(
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -321,7 +321,7 @@ export class AdminFinanceController {
   @Post('orders/:id/refunds')
   @RequirePermission('finance.act', 'Y')
   @RequireReason()
-  @StepUp('fresh')
+  @EverydayStepUp('fresh')
   @HttpCode(201)
   async refund(
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -340,7 +340,7 @@ export class AdminFinanceController {
   @Post('orders/:id/override')
   @RequirePermission('finance.act', 'Y')
   @RequireReason()
-  @StepUp('window')
+  @EverydayStepUp('window')
   @HttpCode(201)
   override(
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -354,7 +354,7 @@ export class AdminFinanceController {
 
   @Post('overrides/:id/decide')
   @RequirePermission('finance.act', 'Y')
-  @StepUp('window')
+  @EverydayStepUp('window')
   @HttpCode(200)
   decide(
     @Param('id', new ParseUUIDPipe()) id: string,

@@ -1,6 +1,13 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, Req } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { CurrentSession, RequireReason, RequirePermission, Roles, StepUp } from '../common/decorators/auth.decorators';
+import {
+  CurrentSession,
+  RequireReason,
+  RequirePermission,
+  Roles,
+  StepUp,
+  EverydayStepUp,
+} from '../common/decorators/auth.decorators';
 import type { AppRequest } from '../common/http/request-context';
 import {
   CreateInviteDto,
@@ -70,7 +77,7 @@ export class StaffAdminController {
 
   @Patch('staff/:id/role')
   @RequirePermission('staff', 'Y')
-  @StepUp('fresh')
+  @EverydayStepUp('fresh')
   @RequireReason()
   role(
     @Param('id', new ParseUUIDPipe()) id: string,

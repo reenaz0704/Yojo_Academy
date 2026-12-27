@@ -19,7 +19,17 @@ class BaseModel(_Base):
 
 
 # --- auth ---------------------------------------------------------------
+class TeamMemberReq(BaseModel):
+    full_name: str = Field(default="", max_length=160)
+    registration_number: str = Field(default="", max_length=80)
+    email: str = Field(default="", max_length=255)
+    mobile: str = Field(default="", max_length=20)
+    department: str = Field(default="", max_length=120)
+    year_of_study: str = Field(default="", max_length=40)
+
+
 class RegisterReq(BaseModel):
+    """A single player, or a leader who registers the whole team."""
     full_name: str = Field(min_length=2, max_length=160)
     email: EmailStr
     password: str = Field(min_length=10, max_length=200)
@@ -28,6 +38,9 @@ class RegisterReq(BaseModel):
     department: str | None = Field(default=None, max_length=120)
     year_of_study: str | None = Field(default=None, max_length=40)
     registration_number: str | None = Field(default=None, max_length=80)
+    participation: str = Field(default="", max_length=10)  # "single" or "leader"
+    team_name: str = Field(default="", max_length=120)
+    members: list[TeamMemberReq] = Field(default_factory=list, max_length=100)  # everyone except the leader; no team size rule, the cap only stops abuse
 
 
 class LoginReq(BaseModel):

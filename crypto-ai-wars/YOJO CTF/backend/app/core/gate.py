@@ -13,7 +13,8 @@ import asyncio
 from app.core.config import settings
 
 _HASHING = {"/api/auth/login", "/api/auth/register", "/api/auth/reset-password"}
-_UNGATED = {"/healthz", "/readyz", "/api/events"}  # health checks, and streams that stay open for hours
+# Health checks, streams that stay open for hours, and the shared board (one request at a time builds it).
+_UNGATED = {"/healthz", "/readyz", "/api/events", "/api/scoreboard"}
 
 
 class RequestGate:

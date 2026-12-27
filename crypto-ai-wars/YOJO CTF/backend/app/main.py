@@ -18,6 +18,7 @@ from app.routers import (
     auth,
     challenges,
     dashboard,
+    integration,
     scoreboard,
     submissions,
     teams,
@@ -72,7 +73,7 @@ async def security_headers(request: Request, call_next):
 app.add_middleware(RequestGate)
 
 
-for r in (auth, teams, challenges, submissions, scoreboard, dashboard, admin):
+for r in (auth, teams, challenges, submissions, scoreboard, dashboard, admin, integration):
     app.include_router(r.router)
 
 

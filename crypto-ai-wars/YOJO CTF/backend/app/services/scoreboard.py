@@ -12,10 +12,16 @@ are excluded from participant-facing rankings so no hidden updates leak.
 from __future__ import annotations
 
 import datetime as dt
+import gzip
+import json
+import threading
+import time
+from typing import NamedTuple
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.models import (
     Category,
     Challenge,
@@ -26,6 +32,7 @@ from app.models import (
     Team,
     User,
 )
+from app.services import competition as comp_svc
 
 
 def _display_names(db: Session) -> dict[str, str]:
@@ -111,3 +118,45 @@ def build_scoreboard(db: Session, comp: Competition) -> list[dict]:
         e.pop("last_at", None)
         out.append(e)
     return out
+
+
+class Board(NamedTuple):
+    built: float  # time.monotonic()
+    entries: list[dict]
+    raw: bytes  # the JSON everybody receives
+    gz: bytes
+
+
+_lock = threading.Lock()
+_latest: Board | None = None
+
+
+def current_board(db: Session) -> Board:
+    """Everybody sees the same board, so it is built at most once per second however many people watch.
+
+    While one request rebuilds it, the others get the board from a moment ago instead of waiting in line.
+    """
+    global _latest
+    seen = _latest
+    age = time.monotonic() - seen.built if seen else float("inf")
+    if seen and age < settings.scoreboard_cache_seconds:
+        return seen
+    if not _lock.acquire(blocking=age > 10):
+        return seen
+    try:
+        if _latest and time.monotonic() - _latest.built < settings.scoreboard_cache_seconds:
+            return _latest
+        started = time.monotonic()
+        comp = comp_svc.get_competition(db)
+        entries = build_scoreboard(db, comp)
+        raw = json.dumps({
+            "frozen": comp.scoreboard_frozen,
+            "phase": comp_svc.effective_phase(comp).value,
+            "results_public": comp.results_public,
+            "podium": entries[:3],
+            "entries": entries,
+        }).encode()
+        _latest = Board(started, entries, raw, gzip.compress(raw, 5))
+        return _latest
+    finally:
+        _lock.release()

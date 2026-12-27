@@ -2,9 +2,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
-import threading
-import time
 
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import StreamingResponse
@@ -23,33 +20,18 @@ from app.models import (
 )
 from app.services import competition as comp_svc
 from app.services.events import publish, subscribe, unsubscribe
-from app.services.scoreboard import build_scoreboard
+from app.services.scoreboard import build_scoreboard, current_board
 
 router = APIRouter(prefix="/api", tags=["scoreboard"])
 
 
-_board_lock = threading.Lock()
-_board: tuple[float, bytes] = (float("-inf"), b"")  # when it was built, the JSON
-
-
 @router.get("/scoreboard")
-def scoreboard(db: Session = Depends(get_db)):
-    """Everybody sees the same board, so it is built at most once per second however many people watch."""
-    global _board
-    with _board_lock:
-        now = time.monotonic()
-        if now - _board[0] >= settings.scoreboard_cache_seconds:
-            comp = comp_svc.get_competition(db)
-            board = build_scoreboard(db, comp)
-            body = {
-                "frozen": comp.scoreboard_frozen,
-                "phase": comp_svc.effective_phase(comp).value,
-                "results_public": comp.results_public,
-                "podium": board[:3],
-                "entries": board,
-            }
-            _board = (now, json.dumps(body).encode())
-        return Response(_board[1], media_type="application/json")
+def scoreboard(request: Request, db: Session = Depends(get_db)):
+    board = current_board(db)
+    headers = {"Vary": "Accept-Encoding"}
+    if "gzip" in request.headers.get("accept-encoding", ""):
+        return Response(board.gz, media_type="application/json", headers=headers | {"Content-Encoding": "gzip"})
+    return Response(board.raw, media_type="application/json", headers=headers)
 
 
 @router.get("/competition/status")

@@ -72,7 +72,7 @@ export class CourseFilesService {
     });
     return {
       items: rows.map((f) => this.view(f)),
-      storage: this.storage.available ? 'local-disk (development)' : null,
+      storage: this.storage.available ? 'server disk' : null,
       kinds: Object.entries(KIND_RULES).map(([kind, r]) => ({
         kind,
         label: r.label,

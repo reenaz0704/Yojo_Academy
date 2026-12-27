@@ -57,6 +57,13 @@ export const configSchema = z
     // as unavailable (no fake labs). Requests are signed with MISSION_SERVICE_SECRET (same value in mission-api).
     LAB_PROVIDER_URL: z.preprocess((v) => (v === '' ? undefined : v), z.string().url().optional()),
     MISSION_SERVICE_SECRET: z.preprocess((v) => (v === '' ? undefined : v), z.string().min(32).optional()),
+    // Ask for an authenticator code again on admin actions (plans, status, orders, refunds, erase, roles, settings).
+    // Off (owner, 26 Dec): the code is asked at login only. Changing a password or resetting an authenticator
+    // still asks, because those change the login itself.
+    ADMIN_ACTION_CODES: bool.default('false'),
+    // CTF platform (ctf.yojoacademy.com): registrations shown read-only in the admin console. Unset = not connected.
+    CTF_API_URL: optional(z.string().url()),
+    CTF_SYNC_SECRET: optional(z.string().min(32)),
     // Payment gateway (spec chapter 13). none = online checkout is switched off (pages say so, nothing is charged);
     // razorpay = live or Razorpay test keys; test = the local test gateway (no money moves; refused in production).
     PAYMENT_PROVIDER: z.enum(['none', 'razorpay', 'test']).default('none'),

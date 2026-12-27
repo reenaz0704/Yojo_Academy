@@ -15,10 +15,10 @@ const results = []; const ok = (n, c, x = '') => results.push([c ? 'PASS' : 'FAI
   await p.click('a[href="#ctf"], nav a', { position: { x: 5, y: 5 } }).catch(() => {}); await p.waitForTimeout(200);
   ok('Page views are recorded internally with a pseudonymous id', await p.evaluate(() => (JSON.parse(localStorage.getItem('yojo_analytics_v1')) || []).some(e => e.name === 'page_view' && /^a_/.test(e.uid))));
   ok('Page load timing is recorded as an essential event', await p.evaluate(() => (JSON.parse(localStorage.getItem('yojo_analytics_v1')) || []).some(e => e.name === 'page_load')));
-  // header CTF opens a Register / Login chooser; registration and login are separate pages
-  await p.click('header nav [data-ctf-gate], nav [data-ctf-gate]'); await p.waitForTimeout(400);
-  ok('Header CTF opens a pop-up with Register and Log in', await p.isVisible('#modal a[href="ctf-register.html"]') && await p.isVisible('#modal a[href^="ctf-login.html"]'));
-  await p.click('#modal a[href="ctf-register.html"]'); await p.waitForLoadState(); await p.waitForTimeout(300);
+  // header CTF opens the page that explains the CTF; the old registration pages still work on their own
+  await p.click('header nav a[href="#ctf"]'); await p.waitForTimeout(1200);
+  ok('Header CTF opens the information page, no pop-up', await p.isVisible('#ctfHow') && !(await p.isVisible('#modal')));
+  await p.goto(B + 'ctf-register.html'); await p.waitForTimeout(300);
   ok('Register opens its own page', /ctf-register\.html$/.test(p.url()));
   ok('Register page has the "already registered, log in" tagline', /Already registered\?[\s\S]*log in/i.test(await p.textContent('.tagline')) && !!(await p.$('.tagline a[href="ctf-login.html"]')));
   const R = '#ctfBox';
@@ -57,8 +57,6 @@ const results = []; const ok = (n, c, x = '') => results.push([c ? 'PASS' : 'FAI
   await p.fill(R + ' [name=totp]', await p.textContent('#demoTotp'));
   const [tab] = await Promise.all([ctx.waitForEvent('page'), p.click(R + ' button[type=submit]')]); await tab.waitForLoadState(); await tab.waitForTimeout(400);
   ok('Correct code logs in to My CTF (new tab)', /ctf-dashboard\.html/.test(tab.url()) && /Welcome, Asha/.test(await tab.textContent(R))); await tab.close();
-  await p.goto(B + 'index.html'); await p.click('nav [data-ctf-gate]'); await p.waitForTimeout(300);
-  ok('Once logged in, the CTF pop-up offers My CTF', await p.isVisible('#modal a[href="ctf-dashboard.html"]'));
 
   // admin
   await p.goto(B + 'login.html?stay=1'); await p.evaluate(() => sessionStorage.setItem('yojo_demo_session', JSON.stringify({ email: 'platform.admin@yojo.demo', role: 'admin', at: Date.now() })));

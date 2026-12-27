@@ -13,7 +13,7 @@ import { REDIS } from '../redis/redis.module';
  *
  * Live roles come from the Adzuna jobs API (an official API, not scraping). Live calls are capped by
  * JOB_API_CALL_LIMIT (the test key allows 25); identical searches are cached for 24 h so they do not spend calls.
- * With no key, a used-up budget, or any API error, the Job Hunter answers with demo roles and says so.
+ * With no key, a used-up budget, or any API error, the Job Hunter shows no roles and says so.
  */
 
 export interface JobRole {
@@ -28,7 +28,7 @@ export interface JobRole {
 }
 
 export interface JobMatchResult {
-  source: 'live' | 'demo';
+  source: 'live' | 'off';
   sourceNote: string;
   skills: string[];
   experienceYears: number | null;
@@ -172,13 +172,13 @@ export class JobMatchService {
       try {
         const res = await fetch(url, { signal: AbortSignal.timeout(8000), headers: { Accept: 'application/json' } });
         if (!res.ok) {
-          this.log.warn(`Adzuna answered ${res.status}; using demo roles`);
+          this.log.warn(`Adzuna answered ${res.status}; no roles shown`);
           return null;
         }
         raw = await res.text();
         await this.redis.set(CACHE(h), raw, 'EX', CACHE_SEC);
       } catch {
-        this.log.warn('Adzuna unreachable; using demo roles');
+        this.log.warn('Adzuna unreachable; no roles shown');
         return null;
       }
     }
@@ -208,47 +208,18 @@ export class JobMatchService {
       });
   }
 
-  /* ---------------- demo ---------------- */
-  private demo(skills: string[], level: string): JobRole[] {
-    const day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
-    const D: [string, string, string, number, string][] = [
-      ['SOC Analyst L1', 'Sample Co. (Managed security provider)', 'Hyderabad', 2, 'SIEM alert triage, Splunk, incident response, network security'],
-      ['Junior Penetration Tester', 'Sample Co. (Security consultancy)', 'Bengaluru', 1, 'penetration testing, OWASP, Burp Suite, Nmap, Linux, VAPT'],
-      ['Security Operations Trainee', 'Sample Co. (Bank)', 'Visakhapatnam', 4, 'SOC monitoring, SIEM, incident handling, Linux'],
-      ['GRC Analyst', 'Sample Co. (Fintech)', 'Pune', 3, 'ISO 27001, risk assessment, audit, compliance, DPDP privacy'],
-      ['Cloud Security Associate', 'Sample Co. (SaaS)', 'Chennai', 5, 'cloud security, AWS security, IAM policies, Python, Linux'],
-      ['Threat Intelligence Analyst', 'Sample Co. (Telecom)', 'Gurugram', 6, 'threat intel, MITRE ATT&CK, IOC, SIEM'],
-      ['Vulnerability Management Analyst', 'Sample Co. (Healthcare)', 'Hyderabad', 2, 'vulnerability scan, Nessus, Qualys, patching, network security'],
-      ['Web Application Security Tester', 'Sample Co. (E-commerce)', 'Bengaluru', 7, 'web application security, OWASP, Burp, SQL injection, XSS'],
-      ['IT Auditor (Information Security)', 'Sample Co. (Audit firm)', 'Mumbai', 8, 'audit, ISO 27001, PCI DSS, NIST, compliance'],
-      ['Incident Response Analyst', 'Sample Co. (Insurance)', 'Noida', 3, 'incident response, DFIR, forensics, SIEM, threat hunting'],
-      ['Network Security Engineer', 'Sample Co. (Manufacturing)', 'Chennai', 9, 'firewall, IDS/IPS, CCNA networking, Active Directory, Linux'],
-      ['Digital Forensics Analyst', 'Sample Co. (Consulting)', 'Delhi', 10, 'forensics, Autopsy, Volatility, malware analysis'],
-    ];
-    return D.map(([title, company, location, d, body]) => ({
-      title,
-      company,
-      location,
-      posted: day(d),
-      salary: null,
-      url: null,
-      ...this.score(skills, level, title, body),
-    }));
-  }
-
   /* ---------------- match ---------------- */
   async match(text: string): Promise<JobMatchResult> {
     if (text.replace(/\s/g, '').length < 80)
       throw new AppError(422, 'RESUME_EMPTY', 'We could not find enough text in that resume. If it is a scanned image, upload a text PDF or DOCX.');
     const p = this.profile(text);
     const live = await this.live(p.family.query, p.level, p.skills);
-    const roles = (live && live.length ? live : this.demo(p.skills, p.level)).sort((a, b) => b.match - a.match).slice(0, 12);
-    const isLive = !!(live && live.length);
+    const roles = (live ?? []).sort((a, b) => b.match - a.match).slice(0, 12);
     return {
-      source: isLive ? 'live' : 'demo',
-      sourceNote: isLive
+      source: live ? 'live' : 'off',
+      sourceNote: live
         ? 'Live openings from Adzuna, matched to your resume.'
-        : 'Sample roles from sample companies (demo). Live search is off or its test budget is used up.',
+        : 'Live job search is not available right now, so no openings are shown. Please check again later.',
       skills: p.skills,
       experienceYears: p.experienceYears,
       level: p.level,

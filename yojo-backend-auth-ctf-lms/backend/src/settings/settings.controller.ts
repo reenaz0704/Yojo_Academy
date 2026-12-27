@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Param, Put, Req } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Param, Put, Req, Inject } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { IsObject } from 'class-validator';
 import { CurrentSession, RequirePermission, Roles } from '../common/decorators/auth.decorators';
@@ -6,6 +6,8 @@ import { AppError } from '../common/errors/app-error';
 import type { AppRequest } from '../common/http/request-context';
 import { MfaService } from '../identity/mfa.service';
 import { SettingsService } from './settings.service';
+import { APP_CONFIG } from '../config/config.module';
+import type { AppConfig } from '../config/config.schema';
 import { STEP_UP_SECTIONS } from './settings.schemas';
 
 class PutSettingsDto {
@@ -22,6 +24,7 @@ export class SettingsController {
   constructor(
     private readonly settings: SettingsService,
     private readonly mfa: MfaService,
+    @Inject(APP_CONFIG) private readonly cfg: AppConfig,
   ) {}
 
   @Get()
@@ -56,7 +59,8 @@ export class SettingsController {
     this.settings.assertEditable(s.adminRole!, section);
     if (!ifMatch || !/^"?\d+"?$/.test(ifMatch))
       throw new AppError(428, 'IF_MATCH_REQUIRED', 'Send If-Match with the version you are editing.');
-    if (STEP_UP_SECTIONS.includes(section)) await this.mfa.requireFreshCode(s.userId, stepUpCode);
+    if (this.cfg.ADMIN_ACTION_CODES && STEP_UP_SECTIONS.includes(section))
+      await this.mfa.requireFreshCode(s.userId, stepUpCode);
     return this.settings.update(section, body.value, Number(ifMatch.replace(/"/g, '')), {
       userId: s.userId,
       adminRole: s.adminRole!,

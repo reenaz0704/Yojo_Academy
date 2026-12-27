@@ -34,4 +34,4 @@ USER root
 RUN chmod +x /app/docker-entrypoint.sh
 USER appuser
 ENTRYPOINT ["/app/docker-entrypoint.sh"]
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2"]
+CMD ["python", "-m", "scripts.serve"]

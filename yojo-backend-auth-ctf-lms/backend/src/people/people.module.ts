@@ -21,7 +21,7 @@ import { ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { IsIn, IsOptional, IsString, IsUUID, Length, Matches, MaxLength } from 'class-validator';
 import type { Response } from 'express';
 import { AuditService } from '../audit/audit.service';
-import { CurrentSession, RequirePermission, Roles, StepUp } from '../common/decorators/auth.decorators';
+import { CurrentSession, RequirePermission, Roles, EverydayStepUp } from '../common/decorators/auth.decorators';
 import { AppError } from '../common/errors/app-error';
 import type { AppRequest } from '../common/http/request-context';
 import { metaOf } from '../identity/http';
@@ -29,6 +29,7 @@ import { IdentityModule } from '../identity/identity.module';
 import { SessionService } from '../identity/session.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageModule } from '../storage/storage.module';
+import { liveEntitlement, PAID_KEY } from '../entitlements/entitlement.service';
 import { StorageService } from '../storage/storage.service';
 
 /*
@@ -89,7 +90,8 @@ export class PeopleService {
     await this.audit.record({ action, actorId: actor.userId, actorRole: actor.role, adminRole: actor.adminRole, targetType: 'user', targetId, reason, detail, ip: m.ip, userAgent: m.userAgent, requestId: m.requestId });
   }
   private async saveDoc(file: Upload | undefined) {
-    if (!file || !file.buffer?.length) throw new AppError(400, 'DOCUMENT_REQUIRED', 'Upload the supporting document (PDF, image or Word).', { field: 'document' });
+    // The reason is enough; a supporting document is optional (owner, 26 Dec).
+    if (!file || !file.buffer?.length) return { docKey: null, docName: null, docMime: null, docSize: null };
     if (!DOC_TYPES.test(file.mimetype)) throw new AppError(415, 'DOCUMENT_TYPE', 'The document must be a PDF, PNG/JPG image or Word file.', { field: 'document' });
     if (file.size > MAX_DOC) throw new AppError(413, 'DOCUMENT_TOO_LARGE', 'The document must be 10 MB or smaller.', { field: 'document' });
     const key = `people-docs/${randomUUID()}`;
@@ -113,6 +115,7 @@ export class PeopleService {
         studentProfile: { select: { name: true, city: true, institutionName: true, institutionId: true } },
         staffProfile: { select: { displayName: true, title: true, speciality: true } },
         enrolments: { where: { status: 'active' }, select: { batch: { select: { code: true } } } },
+        entitlements: { where: { key: PAID_KEY, ...liveEntitlement() }, select: { id: true } },
         batchesLed: { select: { code: true } },
       },
     });
@@ -141,6 +144,7 @@ export class PeopleService {
       return {
         id: u.id, code: u.code, email: u.email, phone: u.phone, status: u.status, joinedAt: u.createdAt, lastLoginAt: u.lastLoginAt,
         name: u.studentProfile?.name ?? u.staffProfile?.displayName ?? u.displayName ?? null,
+        paid: u.entitlements.length > 0,
         college: u.studentProfile?.institutionName ?? null, institutionId: u.studentProfile?.institutionId ?? null, city: u.studentProfile?.city ?? null,
         designation: u.staffProfile?.title ?? null, speciality: u.staffProfile?.speciality ?? null,
         batches: role === 'trainer' ? u.batchesLed.map((b) => b.code) : u.enrolments.map((e) => e.batch.code),
@@ -257,7 +261,7 @@ export class PeopleController {
   @Post(':id/restore') @RequirePermission('students', 'Y') @HttpCode(200)
   restore(@Param('id', new ParseUUIDPipe()) id: string, @Body() dto: RestoreDto, @CurrentSession() s: Session, @Req() req: AppRequest) { return this.svc.restore(s, req, id, dto); }
 
-  @Post(':id/erase') @RequirePermission('students', 'Y') @StepUp('fresh') @HttpCode(200) @ApiConsumes('multipart/form-data') @UseInterceptors(docUpload)
+  @Post(':id/erase') @RequirePermission('students', 'Y') @EverydayStepUp('fresh') @HttpCode(200) @ApiConsumes('multipart/form-data') @UseInterceptors(docUpload)
   erase(@Param('id', new ParseUUIDPipe()) id: string, @Body() dto: RemoveDto, @UploadedFile() file: Upload | undefined, @CurrentSession() s: Session, @Req() req: AppRequest) { return this.svc.erase(s, req, id, dto, file); }
 
   @Get(':id/history') @RequirePermission('students')

@@ -27,7 +27,7 @@ class Settings(BaseSettings):
     db_pool_size: int = 10
     db_max_overflow: int = 20
     # Per worker; together they must stay below db_pool_size + db_max_overflow (see app/core/gate.py).
-    max_active_requests: int = 18
+    max_active_requests: int = 12
     max_hashing_requests: int = 6
     # The pages wait longer than this after a solve before they reload the board.
     scoreboard_cache_seconds: float = 1.0
@@ -39,6 +39,8 @@ class Settings(BaseSettings):
     flag_secret: str = PLACEHOLDER
     # Keys solve tokens / CSRF double-submit tokens.
     csrf_secret: str = PLACEHOLDER
+    # Shared with the Yojo Academy server so its admins can see registrations. Empty = the feed is off.
+    academy_sync_secret: str = ""
 
     # --- auth ----------------------------------------------------------
     session_ttl_hours: int = 12
@@ -79,7 +81,7 @@ class Settings(BaseSettings):
     submit_max_attempts: int = 20
     submit_window_seconds: int = 60
     # Per internet address, per hour. A whole college shares one address, so these must fit the full crowd.
-    register_max_per_ip: int = 600
+    register_max_per_ip: int = 3000
     email_link_max_per_ip: int = 300
     email_link_max_per_email: int = 5
 
@@ -91,6 +93,8 @@ class Settings(BaseSettings):
 
     def validate_production_secrets(self) -> None:
         """Fail fast if a secret is still the placeholder in a non-debug run."""
+        if self.academy_sync_secret and len(self.academy_sync_secret) < 32:
+            raise RuntimeError("Refusing to start: ACADEMY_SYNC_SECRET is shorter than 32 characters.")
         if self.debug and self.environment != "production":
             return
         bad = [

@@ -3,21 +3,25 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
+import secrets
 
+from email_validator import EmailNotValidError, validate_email
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.database import get_db, utcnow
 from app.core import ratelimit
-from app.models import AuditLog, AuthSession, Role, User
+from app.models import AuditLog, AuthSession, Role, Team, User
 from app.schemas import (
     ForgotPasswordReq,
     LoginReq,
     RegisterReq,
     ResendVerificationReq,
     ResetPasswordReq,
+    TeamMemberReq,
     UserOut,
     VerifyEmailReq,
 )
@@ -131,6 +135,51 @@ def _user_out(user: User) -> UserOut:
     )
 
 
+def _is_mobile(value: str) -> bool:
+    return value.isascii() and value.isdigit() and len(value) == 10
+
+
+def _check_team(req: RegisterReq) -> tuple[str, list[dict]]:
+    """The team name and the other members' details, or a 422 that says what to fix."""
+    name = " ".join(req.team_name.split())
+    if len(name) < 2:
+        raise HTTPException(422, "Please fill in: Team name.")
+    if not req.members:
+        raise HTTPException(422, "Please add your team members, or choose Single player.")
+    roster = []
+    for n, m in enumerate(req.members, start=1):
+        roster.append(_check_member(n, m))
+    # One person entered twice is a typing mistake; the leader counts too.
+    for key, label, first in (
+        ("registration_number", "registration number", req.registration_number),
+        ("email", "email", req.email),
+        ("mobile", "mobile number", req.mobile),
+    ):
+        seen = {(first or "").strip().lower()}
+        for n, m in enumerate(roster, start=1):
+            if m[key].lower() in seen:
+                raise HTTPException(422, f"Team member {n}: this {label} is already used by someone else in your team.")
+            seen.add(m[key].lower())
+    return name, roster
+
+
+def _check_member(n: int, m: TeamMemberReq) -> dict:
+    row = {k: v.strip() for k, v in m.model_dump().items()}
+    for key, label in (
+        ("full_name", "Full name"), ("registration_number", "College registration number"),
+        ("email", "Email"), ("mobile", "Mobile"), ("department", "Department"), ("year_of_study", "Year of study"),
+    ):
+        if not row[key]:
+            raise HTTPException(422, f"Team member {n}: please fill in {label}.")
+    if not _is_mobile(row["mobile"]):
+        raise HTTPException(422, f"Team member {n}: mobile number must be exactly 10 digits.")
+    try:
+        row["email"] = validate_email(row["email"], check_deliverability=False).normalized.lower()
+    except EmailNotValidError:
+        raise HTTPException(422, f"Team member {n}: please enter a valid email.")
+    return row
+
+
 @router.post("/register", response_model=UserOut)
 def register(req: RegisterReq, request: Request, response: Response, db: Session = Depends(get_db)):
     if not ratelimit.allow(f"register:{_client_ip(request)}", settings.register_max_per_ip, 3600):
@@ -148,8 +197,11 @@ def register(req: RegisterReq, request: Request, response: Response, db: Session
         if not (value or "").strip():
             raise HTTPException(422, f"Please fill in: {label}.")
     mobile = req.mobile.strip()
-    if not (mobile.isascii() and mobile.isdigit() and len(mobile) == 10):
+    if not _is_mobile(mobile):
         raise HTTPException(422, "Mobile number must be exactly 10 digits.")
+    if req.participation not in ("single", "leader"):
+        raise HTTPException(422, "Please choose: single player or team leader.")
+    team_name, roster = _check_team(req) if req.participation == "leader" else (None, [])
 
     if problem := password_problem(req.password):
         raise HTTPException(422, problem)
@@ -169,7 +221,10 @@ def register(req: RegisterReq, request: Request, response: Response, db: Session
     existing = db.scalar(select(User).where(func.lower(User.email) == email))
     if existing:
         raise HTTPException(409, "An account with this email already exists.")
+    if team_name and db.scalar(select(Team.id).where(func.lower(Team.name) == team_name.lower())):
+        raise HTTPException(409, "A team with this name is already registered. Please choose another name.")
 
+    team = Team(name=team_name, invite_code=secrets.token_hex(8).upper(), roster=roster) if team_name else None
     user = User(
         email=email,
         full_name=req.full_name.strip(),
@@ -181,14 +236,25 @@ def register(req: RegisterReq, request: Request, response: Response, db: Session
         department=req.department.strip(),
         year_of_study=req.year_of_study.strip(),
         registration_number=req.registration_number.strip(),
+        team=team,
     )
     db.add(user)
-    db.commit()
-    db.refresh(user)
     try:
-        _send_verification(user)
-    except Exception:  # pragma: no cover - never fail registration on mail issues
-        pass
+        db.flush()
+        if team:
+            team.captain_id = user.id
+        db.commit()
+    except IntegrityError:  # the same team name or email was sent twice at the same moment
+        db.rollback()
+        raise HTTPException(409, "This email or team name was just registered. If that was you, log in.")
+    db.refresh(user)
+    # Confirming the address is optional, so no email here: a full college signing up would use up the mailbox's
+    # daily limit, which password resets and the Academy's sign-in codes also need.
+    if settings.require_email_verification:
+        try:
+            _send_verification(user)
+        except Exception:  # pragma: no cover - never fail registration on mail issues
+            pass
     _issue_session(db, response, user)
     return _user_out(user)
 

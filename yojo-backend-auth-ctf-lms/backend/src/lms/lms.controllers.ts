@@ -1,6 +1,12 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, Req } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { CurrentSession, RequirePermission, RequireReason, Roles, StepUp } from '../common/decorators/auth.decorators';
+import {
+  CurrentSession,
+  RequirePermission,
+  RequireReason,
+  Roles,
+  EverydayStepUp,
+} from '../common/decorators/auth.decorators';
 import type { AppRequest } from '../common/http/request-context';
 import { EntitlementService } from '../entitlements/entitlement.service';
 import { metaOf } from '../identity/http';
@@ -51,7 +57,7 @@ export class AdminUsersController {
   @Patch('users/:id/status')
   @RequirePermission('users.manage', 'Y')
   @RequireReason()
-  @StepUp('window')
+  @EverydayStepUp('window')
   status(
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() dto: UserStatusDto,
@@ -83,7 +89,7 @@ export class AdminUsersController {
   @Post('students/:id/entitlements')
   @RequirePermission('entitlements', 'Y')
   @RequireReason()
-  @StepUp('fresh')
+  @EverydayStepUp('fresh')
   grant(
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() dto: GrantEntitlementDto,
@@ -96,7 +102,7 @@ export class AdminUsersController {
   @Post('students/:id/entitlements/:entitlementId/revoke')
   @RequirePermission('entitlements', 'Y')
   @RequireReason()
-  @StepUp('fresh')
+  @EverydayStepUp('fresh')
   revoke(
     @Param('id', new ParseUUIDPipe()) id: string,
     @Param('entitlementId', new ParseUUIDPipe()) entitlementId: string,

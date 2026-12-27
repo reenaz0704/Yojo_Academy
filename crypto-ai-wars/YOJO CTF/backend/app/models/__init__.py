@@ -13,6 +13,7 @@ import datetime as dt
 import enum
 
 from sqlalchemy import (
+    JSON,
     Boolean,
     CheckConstraint,
     DateTime,
@@ -128,6 +129,9 @@ class Team(Base):
     invite_code: Mapped[str] = mapped_column(String(32), unique=True, index=True)
     captain_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     locked: Mapped[bool] = mapped_column(Boolean, default=False)  # set at competition start
+    # The other members, as the leader typed them: they have no accounts, the team shares the leader's login.
+    # [{"full_name", "registration_number", "email", "mobile", "department", "year_of_study"}]; the college is the leader's.
+    roster: Mapped[list[dict] | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[dt.datetime] = _ts()
 
     members: Mapped[list[User]] = relationship(
