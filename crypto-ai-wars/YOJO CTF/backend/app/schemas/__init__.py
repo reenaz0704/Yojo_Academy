@@ -40,7 +40,7 @@ class RegisterReq(BaseModel):
     registration_number: str | None = Field(default=None, max_length=80)
     participation: str = Field(default="", max_length=10)  # "single" or "leader"
     team_name: str = Field(default="", max_length=120)
-    members: list[TeamMemberReq] = Field(default_factory=list, max_length=20)  # everyone except the leader
+    members: list[TeamMemberReq] = Field(default_factory=list, max_length=100)  # everyone except the leader; no team size rule, the cap only stops abuse
 
 
 class LoginReq(BaseModel):

@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   var api = window.YojoAPI, A = window.AdminAPI;
-  function boot() { var s = document.createElement('script'); s.src = 'admin.js?v=20261226c'; document.body.appendChild(s); }
+  function boot() { var s = document.createElement('script'); s.src = 'admin.js?v=20261227a'; document.body.appendChild(s); }
   if (!api || !A) return boot();
 
   var ORIGIN = { signup: 'Website sign-up', yojo: 'Yojo (added by admin)', ctf: 'CTF registration', invite: 'Staff invite' };
@@ -54,6 +54,10 @@
           return {
             id: 'CTF-' + r.id, name: r.name || r.email, email: r.email, phone: r.phone || '', institution: r.college || '', city: '',
             level: [r.department, r.year_of_study].filter(Boolean).join(' · '), rollNo: r.registration_number || '', team: r.team || '',
+            // The rest of the team, entered by the leader: they have no accounts of their own.
+            members: (r.team_members || []).map(function (m) {
+              return { name: m.full_name || '', email: m.email || '', phone: m.mobile || '', rollNo: m.registration_number || '', level: [m.department, m.year_of_study].filter(Boolean).join(' · ') };
+            }),
             loginCount: r.sign_ins || 0, lastLogin: r.last_sign_in_at, at: r.registered_at, event: d.event,
             status: r.suspended ? 'Suspended' : 'Registered', source: 'ctf.yojoacademy.com',
           };

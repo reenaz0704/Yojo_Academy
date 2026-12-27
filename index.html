@@ -1439,7 +1439,7 @@ nav.main a::after{left:.95rem;right:.95rem}
         <div class="side">
         <div class="kpi"><b id="ctfScore">0</b><span>Your points</span></div>
         <div class="kpi"><b id="ctfSolved">0/4</b><span>Warm-up flags</span></div>
-        <div class="kpi"><b>1-4</b><span>Players per team</span></div>
+        <div class="kpi"><b>Any</b><span>Team size</span></div>
         <div class="kpi"><b>Cert</b><span>For every scoring team</span></div>
         </div>
       </div>
@@ -1468,7 +1468,7 @@ nav.main a::after{left:.95rem;right:.95rem}
       <div class="card event live scan" style="align-self:start">
         <span class="eyebrow" id="ctfEvState">Upcoming event</span>
         <h2 style="font-size:1.8rem">Crypto AI Wars</h2>
-        <div class="meta"><span><svg class="i"><use href="#i-cal"/></svg> Wednesday, 30 December 2026</span><span><svg class="i"><use href="#i-users"/></svg> Single player, or a team of 2 to 4</span></div>
+        <div class="meta"><span><svg class="i"><use href="#i-cal"/></svg> Wednesday, 30 December 2026</span><span><svg class="i"><use href="#i-users"/></svg> Single player or team</span></div>
         <p class="lead" style="font-size:.95rem">The Yojo Solutions and Vignan CTF. Hunt threats, break ciphers and capture flags across 10 missions worth 3,500 points.</p>
         <div id="ctfCdBox"><div class="note" style="margin-bottom:.5rem">The CTF starts in</div>
         <div class="countdown" id="cd" role="timer" aria-label="Time until the CTF starts"><div><b>00</b><span>DAYS</span></div><div><b>00</b><span>HRS</span></div><div><b>00</b><span>MIN</span></div><div><b>00</b><span>SEC</span></div></div></div>
@@ -1491,7 +1491,7 @@ nav.main a::after{left:.95rem;right:.95rem}
   <div class="sec wrap" style="padding-top:0" id="ctfHow">
     <div class="sec-head"><span class="eyebrow">Yojo CTF</span><h2 data-decrypt>How it works</h2></div>
     <div class="grid g4">
-      <div class="card scan"><span class="ic"><svg class="i"><use href="#i-users"/></svg></span><h3 style="margin-top:.8rem">1. Play solo or as a team</h3><p style="margin-top:.5rem;color:var(--muted);font-size:.95rem">Play alone, or in a team of 2 to 4. One leader registers the whole team.</p></div>
+      <div class="card scan"><span class="ic"><svg class="i"><use href="#i-users"/></svg></span><h3 style="margin-top:.8rem">1. Play solo or as a team</h3><p style="margin-top:.5rem;color:var(--muted);font-size:.95rem">Play alone, or in a team of any size. One leader registers the whole team.</p></div>
       <div class="card scan"><span class="ic"><svg class="i"><use href="#i-search"/></svg></span><h3 style="margin-top:.8rem">2. Open a mission</h3><p style="margin-top:.5rem;color:var(--muted);font-size:.95rem">Read the story and download the evidence. Solve one mission to unlock the next.</p></div>
       <div class="card scan"><span class="ic"><svg class="i"><use href="#i-flag"/></svg></span><h3 style="margin-top:.8rem">3. Submit the flag</h3><p style="margin-top:.5rem;color:var(--muted);font-size:.95rem">A correct flag gives points at once. Stuck? A hint costs a few points.</p></div>
       <div class="card scan"><span class="ic"><svg class="i"><use href="#i-trophy"/></svg></span><h3 style="margin-top:.8rem">4. Climb the board</h3><p style="margin-top:.5rem;color:var(--muted);font-size:.95rem">Most points wins. On equal points, the team that got there first ranks higher.</p></div>
@@ -2110,7 +2110,7 @@ $('#chatX').addEventListener('click',()=>{chat.hidden=true});
 function reply(q){q=q.toLowerCase();
   if(/track|suit|which|course/.test(q))return 'If you like breaking things, try <b>Offensive</b>. If you like investigating, <b>Defensive (SOC)</b>. If you like process and policy, <b>GRC</b>. The free 18-question quiz after sign-up places you.';
   if(/free|price|cost|fee/.test(q))return 'The free plan lets you <b>start a free lab</b> right away, with XP and streaks. No card needed. Courses are paid; a counsellor shares pricing and arranges a course demo.';
-  if(/ctf|flag|hack/.test(q))return 'The <b>Yojo CTF</b> is a contest for single players and teams of 2 to 4. The next one, <b>Crypto AI Wars</b>, is on Wednesday, 30 December. The CTF page explains how it works and has four warm-up flags to try. Organisers share the link to register.';
+  if(/ctf|flag|hack/.test(q))return 'The <b>Yojo CTF</b> is a contest for single players and teams of any size. The next one, <b>Crypto AI Wars</b>, is on Wednesday, 30 December. The CTF page explains how it works and has four warm-up flags to try. Organisers share the link to register.';
   if(/place|job|hire/.test(q))return 'Learners who complete the programme get resume reviews, mock interviews and referrals until placed. Try <b>Job Hunter</b> on the Placements page.';
   if(/human|call|talk|counsel/.test(q))return 'Call +91-9800049797 or email info@yojosolutions.com. You can also book free counselling on the Contact page.';
   return 'I can help with tracks, the free plan, CTF events and placements. For anything else, a counsellor can call you back from the Contact page.';}

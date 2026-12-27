@@ -34,7 +34,7 @@ export default function Rules() {
         <Points cols={3} items={[
           { icon: <Download size={20} />, title: "Evidence downloads", text: "Open a challenge, hit Download and check the SHA-256 first." },
           { icon: <Wrench size={20} />, title: "Your own tools", text: "CyberChef, Wireshark, hashcat, John and scripts are all fair game." },
-          { icon: <Users size={20} />, title: "Solo or team", text: "Play alone or in a team of 2 to 4. One leader registers the team, which shares that login." },
+          { icon: <Users size={20} />, title: "Solo or team", text: "Play alone or in a team of any size. One leader registers the team, which shares that login." },
         ]} />
       </main>
       <Footer />

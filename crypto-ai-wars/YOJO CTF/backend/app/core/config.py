@@ -76,8 +76,6 @@ class Settings(BaseSettings):
     require_email_verification: bool = False        # if true, unverified users cannot submit
 
     # --- rate limits (requests / window seconds) -----------------------
-    team_min_size: int = 2  # with the leader; same numbers in frontend/app/register/page.tsx
-    team_max_size: int = 4
     login_max_attempts: int = 10
     login_window_seconds: int = 300
     submit_max_attempts: int = 20

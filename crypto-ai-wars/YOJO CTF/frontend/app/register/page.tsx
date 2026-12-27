@@ -10,8 +10,6 @@ import { api, ApiError } from "@/lib/api";
 import { useGuestOnly } from "@/lib/useGuestOnly";
 import { passwordProblem } from "@/lib/password";
 
-const MIN_TEAM = 2; // with the leader; same numbers in backend/app/core/config.py
-const MAX_TEAM = 4;
 const newMember = () => ({ key: Math.random().toString(36).slice(2), full_name: "", registration_number: "", email: "", mobile: "", department: "", year_of_study: "" });
 const MEMBER_LABELS = { full_name: "Full name", registration_number: "College registration number", email: "Email", mobile: "Mobile", department: "Department", year_of_study: "Year of study" };
 const digits = (s: string) => s.replace(/\D/g, "").slice(0, 10);
@@ -24,7 +22,7 @@ export default function Register() {
   const [f, setF] = useState({ team_name: "", full_name: "", email: "", password: "", mobile: "", college: "", department: "", year_of_study: "", registration_number: "" });
   const [kind, setKind] = useState<"" | "single" | "leader">("");
   const leader = kind === "leader";
-  const [members, setMembers] = useState(() => Array.from({ length: MAX_TEAM - 1 }, newMember));
+  const [members, setMembers] = useState<ReturnType<typeof newMember>[]>([]);
   const [confirm, setConfirm] = useState("");
   const [show, setShow] = useState(false);
   const [err, setErr] = useState("");
@@ -37,13 +35,14 @@ export default function Register() {
     setErr("");
     if (!kind) { setErr("Please choose: single player or team leader."); return; }
     if (leader && !f.team_name.trim()) { setErr("Please fill in: Team name."); return; }
+    if (leader && !members.length) { setErr("Please add your team members, or choose Single player."); return; }
     const blank = Object.entries(LABELS).find(([k]) => !f[k as keyof typeof f].trim());
     if (blank) { setErr(`Please fill in: ${blank[1]}.`); return; }
     if (f.mobile.length !== 10) { setErr("Mobile number must be exactly 10 digits."); return; }
     for (const [i, m] of (leader ? members : []).entries()) {
       const empty = Object.entries(MEMBER_LABELS).find(([k]) => !m[k as keyof typeof m].trim());
-      if (empty) { setErr(`Member ${i + 2}: please fill in ${empty[1]}.`); return; }
-      if (m.mobile.length !== 10) { setErr(`Member ${i + 2}: mobile number must be exactly 10 digits.`); return; }
+      if (empty) { setErr(`Team member ${i + 1}: please fill in ${empty[1]}.`); return; }
+      if (m.mobile.length !== 10) { setErr(`Team member ${i + 1}: mobile number must be exactly 10 digits.`); return; }
     }
     const weak = passwordProblem(f.password);
     if (weak) { setErr(weak); return; }
@@ -76,7 +75,7 @@ export default function Register() {
                 <option value="leader">Team leader</option>
               </select>
               <p className="hint" id="reg-kind-hint" style={{ marginTop: 6 }}>{leader
-                ? `Fill in your details and every member's details. A team has ${MIN_TEAM} to ${MAX_TEAM} people, including you. Your members do not register.`
+                ? "Fill in your details, then add each team member with the + button. Your members do not register."
                 : kind === "single" ? "You play alone. Only your own details are needed."
                 : "In a team, only the team leader registers. The members do not."}</p>
             </div>
@@ -94,11 +93,11 @@ export default function Register() {
             </div>
             {leader && members.map((m, i) => (
               <div key={m.key} role="group" aria-labelledby={`reg-m${i}-title`}>
-                <div className="row reg-part"><h3 id={`reg-m${i}-title`}>Member {i + 2}</h3><div className="spacer" />
-                  {members.length > MIN_TEAM - 1 && <button type="button" className="btn btn-ghost" aria-label={`Remove member ${i + 2}`} onClick={() => setMembers(members.filter((_, j) => j !== i))}>Remove</button>}
+                <div className="row reg-part"><h3 id={`reg-m${i}-title`}>Team member {i + 1}</h3><div className="spacer" />
+                  <button type="button" className="btn btn-ghost" aria-label={`Remove team member ${i + 1}`} onClick={() => setMembers(members.filter((_, j) => j !== i))}>Remove</button>
                 </div>
                 <div className="grid reg-grid">
-                  <div className="field"><label htmlFor={`reg-m${i}-name`}>Full name *</label><input id={`reg-m${i}-name`} className="input" value={m.full_name} onChange={(e) => setMember(i, "full_name", e.target.value)} autoComplete="off" required /></div>
+                  <div className="field"><label htmlFor={`reg-m${i}-name`}>Full name *</label><input id={`reg-m${i}-name`} className="input" value={m.full_name} onChange={(e) => setMember(i, "full_name", e.target.value)} autoFocus autoComplete="off" required /></div>
                   <div className="field"><label htmlFor={`reg-m${i}-regno`}>College registration number *</label><input id={`reg-m${i}-regno`} className="input" value={m.registration_number} onChange={(e) => setMember(i, "registration_number", e.target.value)} autoComplete="off" required /></div>
                   <div className="field"><label htmlFor={`reg-m${i}-email`}>Email *</label><input id={`reg-m${i}-email`} className="input" type="email" value={m.email} onChange={(e) => setMember(i, "email", e.target.value)} autoComplete="off" required /></div>
                   <div className="field"><label htmlFor={`reg-m${i}-mobile`}>Mobile *</label><input id={`reg-m${i}-mobile`} className="input" type="tel" inputMode="numeric" pattern="\d{10}" placeholder="10-digit number" value={m.mobile} onChange={(e) => setMember(i, "mobile", digits(e.target.value))} autoComplete="off" required /></div>
@@ -107,7 +106,7 @@ export default function Register() {
                 </div>
               </div>
             ))}
-            {leader && members.length < MAX_TEAM - 1 && <button type="button" className="btn" style={{ marginTop: 16 }} onClick={() => setMembers([...members, newMember()])}>Add member {members.length + 2}</button>}
+            {leader && <button type="button" className="btn" style={{ marginTop: 16 }} onClick={() => setMembers([...members, newMember()])}>+ Add team member</button>}
             <h3 className="reg-part">{leader ? "Team login" : "Your login"}</h3>
             {leader && <p className="hint">The whole team logs in with the leader's email and this password. Do not use a password you use anywhere else.</p>}
             <div className="field" style={{ marginTop: 16 }}>

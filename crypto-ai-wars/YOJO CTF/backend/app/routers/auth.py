@@ -144,13 +144,10 @@ def _check_team(req: RegisterReq) -> tuple[str, list[dict]]:
     name = " ".join(req.team_name.split())
     if len(name) < 2:
         raise HTTPException(422, "Please fill in: Team name.")
-    size = len(req.members) + 1
-    if not settings.team_min_size <= size <= settings.team_max_size:
-        raise HTTPException(
-            422, f"A team needs {settings.team_min_size} to {settings.team_max_size} people, including the leader."
-        )
+    if not req.members:
+        raise HTTPException(422, "Please add your team members, or choose Single player.")
     roster = []
-    for n, m in enumerate(req.members, start=2):
+    for n, m in enumerate(req.members, start=1):
         roster.append(_check_member(n, m))
     # One person entered twice is a typing mistake; the leader counts too.
     for key, label, first in (
@@ -159,9 +156,9 @@ def _check_team(req: RegisterReq) -> tuple[str, list[dict]]:
         ("mobile", "mobile number", req.mobile),
     ):
         seen = {(first or "").strip().lower()}
-        for n, m in enumerate(roster, start=2):
+        for n, m in enumerate(roster, start=1):
             if m[key].lower() in seen:
-                raise HTTPException(422, f"Member {n}: this {label} is already used by someone else in your team.")
+                raise HTTPException(422, f"Team member {n}: this {label} is already used by someone else in your team.")
             seen.add(m[key].lower())
     return name, roster
 
@@ -173,13 +170,13 @@ def _check_member(n: int, m: TeamMemberReq) -> dict:
         ("email", "Email"), ("mobile", "Mobile"), ("department", "Department"), ("year_of_study", "Year of study"),
     ):
         if not row[key]:
-            raise HTTPException(422, f"Member {n}: please fill in {label}.")
+            raise HTTPException(422, f"Team member {n}: please fill in {label}.")
     if not _is_mobile(row["mobile"]):
-        raise HTTPException(422, f"Member {n}: mobile number must be exactly 10 digits.")
+        raise HTTPException(422, f"Team member {n}: mobile number must be exactly 10 digits.")
     try:
         row["email"] = validate_email(row["email"], check_deliverability=False).normalized.lower()
     except EmailNotValidError:
-        raise HTTPException(422, f"Member {n}: please enter a valid email.")
+        raise HTTPException(422, f"Team member {n}: please enter a valid email.")
     return row
 
 

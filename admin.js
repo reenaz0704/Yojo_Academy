@@ -1423,6 +1423,7 @@
   const ctfLive = () => {
     const when = t => t ? new Date(t).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '–';
     const stat = r => chip(r.status, r.status === 'Suspended' ? 'r' : 'b');
+    const kind = r => r.team ? 'Team leader' : 'Single player';
     P.ctf = id => page(id ? [['CTF Registrations', '#/admin/ctf'], [id]] : [['CTF Registrations']], async () => {
       const rows = await API.ctfRegistrations();
       if (id) {
@@ -1430,24 +1431,25 @@
         if (!r) { view.innerHTML = empty('Registration not found', ' It may have been removed.') + '<p><a class="btn" href="#/admin/ctf">Back to CTF Registrations</a></p>'; return; }
         const row = (k, v) => `<tr><th style="text-align:left;width:34%">${k}</th><td>${esc(v || '–')}</td></tr>`;
         view.innerHTML = `<div class="card-h"><h1>${esc(r.name)}</h1><div class="r"><a class="btn" href="#/admin/ctf">Back to all registrations</a></div></div>
-          <div class="card"><h2>Registration details</h2><table class="tbl">${row('ID', r.id)}${row('Email', r.email)}${row('Phone', r.phone)}${row('College', r.institution)}${row('Department and year', r.level)}${row('Roll number', r.rollNo)}${row('Team', r.team)}${row('Event', r.event)}${row('Registered', when(r.at))}${row('Sign-ins', String(r.loginCount))}${row('Last sign-in', when(r.lastLogin))}${row('Status', r.status)}</table></div>`;
+          <div class="card"><h2>Registration details</h2><table class="tbl">${row('ID', r.id)}${row('Email', r.email)}${row('Phone', r.phone)}${row('College', r.institution)}${row('Department and year', r.level)}${row('Roll number', r.rollNo)}${row('Playing as', kind(r))}${row('Team', r.team)}${row('Event', r.event)}${row('Registered', when(r.at))}${row('Sign-ins', String(r.loginCount))}${row('Last sign-in', when(r.lastLogin))}${row('Status', r.status)}</table></div>
+          ${r.team ? `<div class="card" style="margin-top:1rem"><h2>Team members (${r.members.length})</h2>${r.members.length ? tbl(['Name', 'Roll number', 'Email', 'Phone', 'Department and year'], r.members.map(m => [`<b>${esc(m.name)}</b>`, esc(m.rollNo), esc(m.email), esc(m.phone), esc(m.level)])) : '<p class="note">No other members.</p>'}</div>` : ''}`;
         return;
       }
       let q = '', col = '', pg = 0;
       const colleges = [...new Set(rows.map(r => r.institution).filter(Boolean))].sort();
       const render = () => {
-        const xs = rows.filter(r => (!q || [r.name, r.email, r.phone, r.institution, r.rollNo, r.team, r.id].join(' ').toLowerCase().includes(q)) && (!col || r.institution === col));
+        const xs = rows.filter(r => (!q || [r.name, r.email, r.phone, r.institution, r.rollNo, r.team, r.id, ...r.members.flatMap(m => [m.name, m.email, m.phone, m.rollNo])].join(' ').toLowerCase().includes(q)) && (!col || r.institution === col));
         $('#cList').innerHTML = `<p class="note" style="margin:.4rem 0">${xs.length} of ${rows.length} registrations</p>` + (xs.length
-          ? tbl(['Registrant', 'Contact', 'College', 'Sign-ins', 'Registered', 'Status'], xs.slice(pg * pageSize, (pg + 1) * pageSize).map(r => [`<a href="#/admin/ctf/${encodeURIComponent(r.id)}"><b>${esc(r.name)}</b></a><br><span class="mono note">${esc(r.rollNo || r.id)}</span>`, `${esc(r.email)}<br><small class="note">${esc(r.phone)}</small>`, `${esc(r.institution || '–')}<br><small class="note">${esc(r.level)}</small>`, `<b>${r.loginCount}</b><br><small class="note">last ${when(r.lastLogin)}</small>`, when(r.at), stat(r)])) + pager(xs.length, pg, 'pg')
+          ? tbl(['Registrant', 'Team', 'Contact', 'College', 'Sign-ins', 'Registered', 'Status'], xs.slice(pg * pageSize, (pg + 1) * pageSize).map(r => [`<a href="#/admin/ctf/${encodeURIComponent(r.id)}"><b>${esc(r.name)}</b></a><br><span class="mono note">${esc(r.rollNo || r.id)}</span>`, r.team ? `${esc(r.team)}<br><small class="note">${r.members.length + 1} people</small>` : 'Single player', `${esc(r.email)}<br><small class="note">${esc(r.phone)}</small>`, `${esc(r.institution || '–')}<br><small class="note">${esc(r.level)}</small>`, `<b>${r.loginCount}</b><br><small class="note">last ${when(r.lastLogin)}</small>`, when(r.at), stat(r)])) + pager(xs.length, pg, 'pg')
           : empty(rows.length ? 'No registrations match' : 'No CTF registrations yet', rows.length ? '' : ' People who register on ctf.yojoacademy.com appear here.'));
       };
       view.innerHTML = `<div class="card-h"><h1>CTF Registrations</h1><div class="r"><button class="btn" data-act="reload">Refresh</button> <button class="btn" data-act="exp" ${rows.length ? '' : 'disabled'}>Export CSV</button></div></div>
-        <div class="grid g4"><div class="stat blue"><b>${rows.length}</b><span>Registered</span><small>${esc(rows[0] ? rows[0].event : '')}</small></div><div class="stat"><b>${rows.filter(r => r.loginCount).length}</b><span>Have signed in</span></div><div class="stat"><b>${colleges.length}</b><span>Colleges</span></div></div>
-        <div class="card toolbar" style="margin-top:1rem"><label style="flex:2;min-width:200px">Search<input data-inp="q" placeholder="Name, email, phone, roll number or team"></label><label>College<select data-chg="col"><option value="">All</option>${colleges.map(c => `<option>${esc(c)}</option>`).join('')}</select></label></div><div id="cList"></div>
+        <div class="grid g4"><div class="stat blue"><b>${rows.reduce((n, r) => n + 1 + r.members.length, 0)}</b><span>People</span><small>${rows.length} registrations</small></div><div class="stat"><b>${rows.filter(r => r.team).length}</b><span>Teams</span></div><div class="stat"><b>${rows.filter(r => r.loginCount).length}</b><span>Have signed in</span></div><div class="stat"><b>${colleges.length}</b><span>Colleges</span></div></div>
+        <div class="card toolbar" style="margin-top:1rem"><label style="flex:2;min-width:200px">Search<input data-inp="q" placeholder="Leader, member, email, phone, roll number or team"></label><label>College<select data-chg="col"><option value="">All</option>${colleges.map(c => `<option>${esc(c)}</option>`).join('')}</select></label></div><div id="cList"></div>
         <p class="note">Read live from ctf.yojoacademy.com. To suspend someone or start the competition, use the CTF's own admin page.</p>`;
       H.q = el => { q = el.value.trim().toLowerCase(); pg = 0; render(); }; H.col = el => { col = el.value; pg = 0; render(); };
       H.pg = b => { pg = +b.dataset.p; render(); }; H.reload = () => P.ctf();
-      H.exp = () => csv('ctf-registrations.csv', [['ID', 'Name', 'Email', 'Phone', 'College', 'Department and year', 'Roll number', 'Team', 'Sign-ins', 'Last sign-in', 'Event', 'Registered', 'Status']].concat(rows.map(r => [r.id, r.name, r.email, r.phone, r.institution, r.level, r.rollNo, r.team, r.loginCount, r.lastLogin || '', r.event, r.at, r.status].map(v => /^[=+\-@\t\r]/.test(String(v ?? '')) ? "'" + v : v))));
+      H.exp = () => csv('ctf-registrations.csv', [['ID', 'Name', 'Email', 'Phone', 'College', 'Department and year', 'Roll number', 'Team', 'Playing as', 'Sign-ins', 'Last sign-in', 'Event', 'Registered', 'Status']].concat(rows.flatMap(r => [[r.id, r.name, r.email, r.phone, r.institution, r.level, r.rollNo, r.team, kind(r), r.loginCount, r.lastLogin || '', r.event, r.at, r.status], ...r.members.map(m => [r.id, m.name, m.email, m.phone, r.institution, m.level, m.rollNo, r.team, 'Team member', '', '', r.event, r.at, r.status])]).map(a => a.map(v => /^[=+\-@\t\r]/.test(String(v ?? '')) ? "'" + v : v))));
       render();
     });
   };
