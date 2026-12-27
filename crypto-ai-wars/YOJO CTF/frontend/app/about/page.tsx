@@ -106,7 +106,7 @@ export default function About() {
             { icon: <Lightbulb size={20} />, title: "Hints", text: "Stuck? Buy a hint. Its cost is deducted once, never below zero." },
             { icon: <Zap size={20} />, title: "Speed matters", text: "Equal points? The earlier finisher ranks higher." },
             { icon: <Timer size={20} />, title: "Board freeze", text: "The scoreboard may freeze near the end for a dramatic reveal." },
-            { icon: <Users size={20} />, title: "Solo or team", text: "Set by the organisers. Team scores are shared." },
+            { icon: <Users size={20} />, title: "Solo or team", text: "Play alone or in a team of 2 to 4. A team shares one login and one score." },
             { icon: <Cpu size={20} />, title: "Synthetic data", text: "All evidence is made for the event. No real victims." },
             { icon: <ShieldCheck size={20} />, title: "Play clean", text: "No attacking the platform, no flag sharing, no brute force." },
           ]} />

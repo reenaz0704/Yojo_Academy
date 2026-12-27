@@ -47,6 +47,7 @@ def registrations(response: Response, db: Session = Depends(get_db)):
             "id": u.id, "name": u.full_name, "email": u.email, "phone": u.mobile, "college": u.college,
             "department": u.department, "year_of_study": u.year_of_study,
             "registration_number": u.registration_number, "team": u.team.name if u.team else None,
+            "team_members": (u.team.roster or []) if u.team else [],
             "suspended": u.is_suspended, "registered_at": aware(u.created_at).isoformat(),
             "sign_ins": count, "last_sign_in_at": aware(last).isoformat() if last else None,
         })

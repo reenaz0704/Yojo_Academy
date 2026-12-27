@@ -848,7 +848,7 @@ nav.main a::after{left:.95rem;right:.95rem}
         </div>
       </div>
       <a href="#placements" data-go="placements">Placements</a>
-      <a href="#ctf" data-ctf-gate>CTF<span class="tag">LIVE</span></a>
+      <a href="#ctf" data-go="ctf">CTF</a>
       <a href="#contact" data-go="contact">Contact Us</a>
     </nav>
     <div class="hdr-actions">
@@ -866,7 +866,7 @@ nav.main a::after{left:.95rem;right:.95rem}
   <a href="#internships" data-go="internships">Internships <span>/02</span></a>
   <a href="#mentorship" data-go="mentorship" class="sub">↳ Mentorship <span>/02.1</span></a>
   <a href="#placements" data-go="placements">Placements <span>/03</span></a>
-  <a href="#ctf" data-ctf-gate>CTF <span>/04</span></a>
+  <a href="#ctf" data-go="ctf">CTF <span>/04</span></a>
   <a href="#contact" data-go="contact">Contact Us <span>/05</span></a>
 </nav>
 
@@ -948,11 +948,11 @@ nav.main a::after{left:.95rem;right:.95rem}
   <div class="sec wrap" style="padding-top:0">
     <div class="card scan" style="padding:clamp(1.3rem,3vw,2.2rem);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1.5rem;align-items:center;border-color:rgba(248,113,113,.4);background:linear-gradient(120deg,rgba(248,113,113,.10),rgba(17,28,48,.75) 45%)" id="ctfTeaser">
       <div style="display:flex;flex-direction:column;gap:.7rem;min-width:0">
-        <span class="livedot"><i></i>LIVE NOW · YOJO WINTER CTF</span>
+        <span class="eyebrow">Capture the Flag</span>
         <h2 data-decrypt>Hack. Solve. Win.</h2>
-        <p class="lead">Jeopardy board, 24 hours, teams of 1 to 4. Browse freely; sign up to play. Try four warm-up flags right now without an account.</p>
+        <p class="lead">Crypto AI Wars is on Wednesday, 30 December. See how a CTF works and try four warm-up flags without an account.</p>
       </div>
-      <button class="btn btn-primary" data-go="ctf"><svg class="i"><use href="#i-flag"/></svg>Enter the arena</button>
+      <button class="btn btn-primary" data-go="ctf"><svg class="i"><use href="#i-flag"/></svg>See how it works</button>
     </div>
   </div>
 
@@ -1435,11 +1435,11 @@ nav.main a::after{left:.95rem;right:.95rem}
     <div class="wrap">
       <div>
         <h1 style="margin-top:.8rem" data-decrypt>Hack. Solve. Win.</h1>
-        <p class="lead">CTF hackathons for every participant. Browse events freely. Sign up or log in to play ranked events. Flags use the format <span class="mono" style="color:var(--amber)">YOJO{...}</span>.</p>
+        <p class="lead">See the next event and how the Yojo CTF works, and try four warm-up flags here.</p>
         <div class="side">
         <div class="kpi"><b id="ctfScore">0</b><span>Your points</span></div>
         <div class="kpi"><b id="ctfSolved">0/4</b><span>Warm-up flags</span></div>
-        <div class="kpi"><b>1-4</b><span>Team size</span></div>
+        <div class="kpi"><b>1-4</b><span>Players per team</span></div>
         <div class="kpi"><b>Cert</b><span>For every scoring team</span></div>
         </div>
       </div>
@@ -1463,32 +1463,49 @@ nav.main a::after{left:.95rem;right:.95rem}
 </svg></div>
     </div>
   </div>
-  <div class="sec wrap" style="padding-top:1rem">
+  <div class="sec wrap" style="padding-top:1rem" id="ctfEvent">
     <div class="events">
-      <div class="card event live scan">
-        <span class="livedot"><i></i>LIVE</span>
-        <h2 style="font-size:1.8rem">Yojo Winter CTF</h2>
-        <div class="meta"><span><svg class="i"><use href="#i-cal"/></svg> 12-13 Dec</span><span><svg class="i"><use href="#i-clock"/></svg> 24 h</span><span><svg class="i"><use href="#i-users"/></svg> Teams 1-4</span></div>
-        <p class="lead" style="font-size:.95rem">Jeopardy board across web, crypto, forensics, OSINT and pwn. A certificate for every team that scores.</p>
-        <div class="note">Time left</div>
-        <div class="countdown" id="cd"><div><b>00</b><span>HRS</span></div><div><b>00</b><span>MIN</span></div><div><b>00</b><span>SEC</span></div></div>
-        <div style="display:flex;gap:.6rem;flex-wrap:wrap"><a class="btn btn-primary" href="https://ctf.yojoacademy.com/register">Register to join</a><button class="btn btn-ghost" id="toBoard">Try warm-up board</button></div>
+      <div class="card event live scan" style="align-self:start">
+        <span class="eyebrow" id="ctfEvState">Upcoming event</span>
+        <h2 style="font-size:1.8rem">Crypto AI Wars</h2>
+        <div class="meta"><span><svg class="i"><use href="#i-cal"/></svg> Wednesday, 30 December 2026</span><span><svg class="i"><use href="#i-users"/></svg> Single player, or a team of 2 to 4</span></div>
+        <p class="lead" style="font-size:.95rem">The Yojo Solutions and Vignan CTF. Hunt threats, break ciphers and capture flags across 10 missions worth 3,500 points.</p>
+        <div id="ctfCdBox"><div class="note" style="margin-bottom:.5rem">The CTF starts in</div>
+        <div class="countdown" id="cd" role="timer" aria-label="Time until the CTF starts"><div><b>00</b><span>DAYS</span></div><div><b>00</b><span>HRS</span></div><div><b>00</b><span>MIN</span></div><div><b>00</b><span>SEC</span></div></div></div>
       </div>
       <div class="grid" style="gap:1rem">
-        <div class="card event scan"><span class="chip b">Upcoming</span><h3>Web Breakers Sprint</h3><div class="meta"><span>18 Jan 2027</span><span>6 h</span><span>Solo</span></div><button class="btn btn-sm btn-ghost" data-remind data-event="web-breakers-sprint">Remind me</button></div>
-        <div class="card event scan"><span class="chip b">Upcoming</span><h3>Blue Team Hunt: SOC edition</h3><div class="meta"><span>08 Feb 2027</span><span>12 h</span><span>Teams 1-3</span></div><button class="btn btn-sm btn-ghost" data-remind data-event="blue-team-hunt-soc">Remind me</button></div>
-        <div class="card event past"><span class="chip">Past</span><h3>Monsoon CTF</h3><div class="meta"><span>Winner: team null_byte</span><span>142 teams (sample)</span></div></div>
+        <div class="card event"><span class="chip b" style="justify-self:start">Day 1 · Mon 28 Dec</span><h3>Workshop: Intelligent Threat Detection</h3><p style="color:var(--muted);font-size:.95rem">Investigate alerts, logs and network traffic with the help of AI.</p></div>
+        <div class="card event"><span class="chip b" style="justify-self:start">Day 2 · Tue 29 Dec</span><h3>Workshop: Cryptography</h3><p style="color:var(--muted);font-size:.95rem">Encoding, hash cracking, weak ciphers and hidden messages.</p></div>
+        <div class="card event"><span class="chip a" style="justify-self:start">Day 3 · Wed 30 Dec</span><h3>Capture the Flag</h3><p style="color:var(--muted);font-size:.95rem">The live contest: one scoreboard, and the most points wins.</p></div>
       </div>
     </div>
   </div>
+  <div class="sec wrap" style="padding-top:0" id="ctfAbout">
+    <div class="sec-head"><span class="eyebrow">What is a CTF?</span><h2 data-decrypt>A cybersecurity contest, played as a game</h2><p class="lead">CTF means Capture the Flag. Teams study evidence such as logs, emails and coded messages. Each solved mission gives a secret text called a flag. You submit the flag and earn points.</p></div>
+    <div class="grid g3">
+      <div class="card scan"><span class="ic"><svg class="i"><use href="#i-radar"/></svg></span><h3 style="margin-top:.8rem">Threat hunting</h3><p style="margin-top:.5rem;color:var(--muted);font-size:.95rem">Read the evidence, find what the attacker did and prove it.</p></div>
+      <div class="card scan"><span class="ic"><svg class="i"><use href="#i-lock"/></svg></span><h3 style="margin-top:.8rem">Cryptography</h3><p style="margin-top:.5rem;color:var(--muted);font-size:.95rem">Work out how a message was hidden or protected, then recover it.</p></div>
+      <div class="card scan"><span class="ic"><svg class="i"><use href="#i-shield"/></svg></span><h3 style="margin-top:.8rem">Safe practice</h3><p style="margin-top:.5rem;color:var(--muted);font-size:.95rem">All evidence is made for the event. No real systems or people are attacked.</p></div>
+    </div>
+  </div>
+  <div class="sec wrap" style="padding-top:0" id="ctfHow">
+    <div class="sec-head"><span class="eyebrow">Yojo CTF</span><h2 data-decrypt>How it works</h2></div>
+    <div class="grid g4">
+      <div class="card scan"><span class="ic"><svg class="i"><use href="#i-users"/></svg></span><h3 style="margin-top:.8rem">1. Play solo or as a team</h3><p style="margin-top:.5rem;color:var(--muted);font-size:.95rem">Play alone, or in a team of 2 to 4. One leader registers the whole team.</p></div>
+      <div class="card scan"><span class="ic"><svg class="i"><use href="#i-search"/></svg></span><h3 style="margin-top:.8rem">2. Open a mission</h3><p style="margin-top:.5rem;color:var(--muted);font-size:.95rem">Read the story and download the evidence. Solve one mission to unlock the next.</p></div>
+      <div class="card scan"><span class="ic"><svg class="i"><use href="#i-flag"/></svg></span><h3 style="margin-top:.8rem">3. Submit the flag</h3><p style="margin-top:.5rem;color:var(--muted);font-size:.95rem">A correct flag gives points at once. Stuck? A hint costs a few points.</p></div>
+      <div class="card scan"><span class="ic"><svg class="i"><use href="#i-trophy"/></svg></span><h3 style="margin-top:.8rem">4. Climb the board</h3><p style="margin-top:.5rem;color:var(--muted);font-size:.95rem">Most points wins. On equal points, the team that got there first ranks higher.</p></div>
+    </div>
+    <p style="margin-top:1.2rem"><button class="btn btn-primary" id="toBoard">Try a warm-up flag</button></p>
+  </div>
   <div class="sec wrap" style="padding-top:0" id="boardSec">
-    <div class="sec-head row"><div><span class="eyebrow">Warm-up board</span><h2 data-decrypt>Capture your first flag</h2><p class="lead">Four challenges are open to guests. Everything else unlocks when you sign up.</p></div><span class="chip a">Hint: decode, don't brute force</span></div>
+    <div class="sec-head row"><div><span class="eyebrow">Warm-up board</span><h2 data-decrypt>Capture your first flag</h2><p class="lead">Four challenges are open to everyone. No account needed. Flags here look like <span class="mono" style="color:var(--amber)">YOJO{...}</span>.</p></div><span class="chip a">Hint: decode, don't brute force</span></div>
     <div class="board-wrap"><div class="board" id="board"></div></div>
   </div>
   <div class="sec wrap" style="padding-top:0">
     <div class="grid g2" style="align-items:start;gap:2rem">
       <div>
-        <div class="sec-head"><span class="eyebrow">League</span><h2 data-decrypt>Scoreboard</h2></div>
+        <div class="sec-head"><span class="eyebrow">Sample</span><h2 data-decrypt>How the scoreboard looks</h2></div>
         <div class="card" style="padding:.5rem;overflow-x:auto"><table class="lb" id="lb"><thead><tr><th>#</th><th>Team</th><th>Flags</th><th>Points</th></tr></thead><tbody></tbody></table></div>
       </div>
       <div>
@@ -1497,14 +1514,13 @@ nav.main a::after{left:.95rem;right:.95rem}
           <li><svg class="i"><use href="#i-check"/></svg>Attack only the targets on the board. Never the platform or other players.</li>
           <li><svg class="i"><use href="#i-check"/></svg>No flag sharing between teams. Write-ups after the event are welcome.</li>
           <li><svg class="i"><use href="#i-check"/></svg>Automated scanners are rate-limited; brute forcing flags is not needed.</li>
-          <li><svg class="i"><use href="#i-check"/></svg>Playing requires an account (OTP or Google) and accepting the CTF rules.</li>
+          <li><svg class="i"><use href="#i-check"/></svg>Each team uses one login, created by the team leader.</li>
         </ul>
       </div>
     </div>
   </div>
-  <div class="sec wrap ctfreg-sec" id="ctfRegSec" style="max-width:900px">
-    <div class="sec-head"><span class="eyebrow">Yojo Winter CTF</span><h2 data-decrypt>Register for the CTF</h2><p class="lead" style="font-size:1rem">Free to join. Each participant registers individually.</p></div>
-    <div class="card ctfreg-card" id="ctfRegInline"></div>
+  <div class="sec wrap" style="padding-top:0;max-width:900px" id="ctfJoin">
+    <div class="card" style="padding:1.6rem"><h3>Taking part in a Yojo CTF?</h3><p class="lead" style="font-size:1rem;margin-top:.5rem">The CTF runs on its own website. Your college or the organisers will give your team the link to register and play.</p></div>
   </div>
 </section>
 
@@ -1781,12 +1797,10 @@ function afterShow(p){
   const pg=$(`.page[data-page="${p}"]`);
   observe(pg); bindDyn(pg); drawCovers();
   if(p==='contact')drawMap();
-  if(p==='ctf'){renderCtfInline()}
   if(p==='home')dispatchEvent(new Event('resize'));
   onScroll();
 }
 document.addEventListener('click',e=>{
-  const cg=e.target.closest('[data-ctf-gate]'); if(cg){e.preventDefault();$('#mnav').hidden=true;ctfGate();return}
   const g=e.target.closest('[data-go]');
   if(g){e.preventDefault();$('#mnav').hidden=true;const p=g.dataset.go;try{history.pushState(null,'','#'+p)}catch(_){location.hash=p}show(p);return}
   const t=e.target.closest('[data-track]');
@@ -2005,7 +2019,7 @@ function renderBoard(){
   $('#lb tbody').innerHTML=all.map((t,i)=>`<tr class="${t===me?'me':''}"><td class="rk">${String(i+1).padStart(2,'0')}</td><td>${t[0]}</td><td>${t[1]}</td><td>${t[2]}</td></tr>`).join('');
 }
 renderBoard();
-$('#board').addEventListener('click',e=>{const b=e.target.closest('.cell');if(!b)return;const k=b.dataset.k;if(!CHAL[k]){openAuth('Sign up to unlock this challenge');return}openChal(k)});
+$('#board').addEventListener('click',e=>{const b=e.target.closest('.cell');if(!b)return;const k=b.dataset.k;if(!CHAL[k]){toast('<span class="x">SAMPLE</span><span>Only the four unlocked warm-ups can be played here.</span>');return}openChal(k)});
 $('#toBoard').addEventListener('click',()=>$('#boardSec').scrollIntoView({behavior:RM?'auto':'smooth'}));
 function openChal(k){
   const c=CHAL[k];
@@ -2017,9 +2031,13 @@ function openChal(k){
     else{f.classList.remove('shake');void f.offsetWidth;f.classList.add('shake');$('#flagMsg').innerHTML='<span style="color:var(--red)">Access denied. That is not the flag.</span> Check the encoding and try again.'}});
 }
 function burst(x0,y0){if(RM)return;for(let i=0;i<22;i++){const s=document.createElement('span');s.className='burst';s.textContent=['1','0','{','}','#','+XP','◆'][i%7];s.style.left=x0+'px';s.style.top=y0+'px';s.style.color=i%3?'var(--green)':'var(--amber)';document.body.appendChild(s);const a=Math.random()*Math.PI*2,d=80+Math.random()*160;s.animate([{transform:'translate(-50%,-50%)',opacity:1},{transform:`translate(${Math.cos(a)*d}px,${Math.sin(a)*d}px)`,opacity:0}],{duration:900+Math.random()*400,easing:'cubic-bezier(.2,.8,.2,1)'}).onfinish=()=>s.remove()}}
-// countdown (sample: ends 19h from first visit)
-(()=>{let end=store.get('ctfEnd',0);if(!end||end<Date.now()){end=Date.now()+19*3600e3+27*60e3;store.set('ctfEnd',end)}
-  const b=$$('#cd b');const t=()=>{let s=Math.max(0,(end-Date.now())/1000|0);b[0].textContent=String(s/3600|0).padStart(2,'0');b[1].textContent=String((s%3600)/60|0).padStart(2,'0');b[2].textContent=String(s%60).padStart(2,'0')};t();setInterval(t,1000)})();
+// Countdown to the next CTF, the same moment for every visitor. For a new event change this date and the card #ctfEvent.
+const CTF_START=Date.parse('2026-12-30T09:00:00+05:30'),CTF_OVER=Date.parse('2026-12-31T00:00:00+05:30');
+(()=>{const b=$$('#cd b'),pad=n=>String(n).padStart(2,'0');let timer;
+  const t=()=>{const now=Date.now(),s=Math.max(0,Math.floor((CTF_START-now)/1000));
+    if(!s){$('#ctfCdBox').hidden=true;$('#ctfEvState').textContent=now<CTF_OVER?'Event day':'Finished event';clearInterval(timer);return}
+    [s/86400,s%86400/3600,s%3600/60,s%60].forEach((n,k)=>b[k].textContent=pad(Math.floor(n)))};
+  timer=setInterval(t,1000);t()})();
 
 /* ================= Modals ================= */
 let lastFocus=null;
@@ -2064,24 +2082,8 @@ function openPost(id){const p=POSTS.find(x=>x.id===id);
   if(!S.read[id]){S.read[id]=1;save();renderBlog()}
 }
 
-/* ================= CTF registration (popup on the CTF page + form above the footer) =================
-   DEMO: registrations are kept in this browser under yojo_ctf_registrations so the admin console can list them.
-   A real build posts to /public/ctf/registrations and the server stores and validates them. */
-const CTF_KEY='yojo_ctf_registrations',CTF_EVENT='Yojo Winter CTF';
-const ctfAll=()=>{try{return JSON.parse(localStorage.getItem(CTF_KEY))||[]}catch(e){return[]}};
-const ctfMine=()=>{const id=store.get('ctfRegId','');return id?ctfAll().find(r=>r.id===id):null};
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-// The CTF has its own site with its own accounts: every CTF button goes there (old ctf-*.html addresses are redirected in deploy/frontend/nginx.conf)
-const CTF_SITE='https://ctf.yojoacademy.com';
-const ctfButtons=()=>`<a class="btn btn-primary" href="${CTF_SITE}/register" data-ctf-nav="register">Register</a><a class="btn btn-ghost" href="${CTF_SITE}/login" data-ctf-nav="login">Log in</a>`;
-function renderCtfInline(){const box=$('#ctfRegInline');if(!box)return;
-  box.innerHTML=`<div style="display:flex;gap:.7rem;flex-wrap:wrap">${ctfButtons()}</div><p class="note" style="margin-top:.8rem">Registration opens on our CTF site, ctf.yojoacademy.com. Already registered there? Log in with your email and password.</p>`}
-function ctfGate(){modal(`<span class="chip a">${CTF_EVENT}</span><h2 style="font-size:1.6rem;margin:.8rem 0 .3rem">Capture the Flag</h2><p class="lead" style="font-size:.92rem;margin-bottom:1rem">Free to join. Register individually to take part.</p>
-  <div style="display:flex;gap:.7rem;flex-wrap:wrap">${ctfButtons()}</div>
-  <p class="note" style="margin-top:.9rem">New here? Register. If you are already registered, you can log in.</p>
-  <p style="margin-top:.6rem"><a href="#ctf" data-go="ctf" onclick="document.getElementById('mx').click()">Just look around the CTF page ▸</a></p>`);
-  window.YojoInsight&&YojoInsight.track('popup_shown',{feature:'ctf_gate'})}
-renderCtfInline();
+// The CTF runs on its own site and server. This page only explains it: no links there (owner, 27 Dec), students get the link from the organisers.
 
 /* forms */
 /* Mentorship, Internship and Contact forms. DEMO: saved in this browser under yojo_enquiries so the admin LMS (Enquiries) lists them.
@@ -2108,7 +2110,7 @@ $('#chatX').addEventListener('click',()=>{chat.hidden=true});
 function reply(q){q=q.toLowerCase();
   if(/track|suit|which|course/.test(q))return 'If you like breaking things, try <b>Offensive</b>. If you like investigating, <b>Defensive (SOC)</b>. If you like process and policy, <b>GRC</b>. The free 18-question quiz after sign-up places you.';
   if(/free|price|cost|fee/.test(q))return 'The free plan lets you <b>start a free lab</b> right away, with XP and streaks. No card needed. Courses are paid; a counsellor shares pricing and arranges a course demo.';
-  if(/ctf|flag|hack/.test(q))return '<b>Yojo Winter CTF</b> is live now: 24 h, teams of 1-4. You can try four warm-up flags on the CTF page without an account.';
+  if(/ctf|flag|hack/.test(q))return 'The <b>Yojo CTF</b> is a contest for single players and teams of 2 to 4. The next one, <b>Crypto AI Wars</b>, is on Wednesday, 30 December. The CTF page explains how it works and has four warm-up flags to try. Organisers share the link to register.';
   if(/place|job|hire/.test(q))return 'Learners who complete the programme get resume reviews, mock interviews and referrals until placed. Try <b>Job Hunter</b> on the Placements page.';
   if(/human|call|talk|counsel/.test(q))return 'Call +91-9800049797 or email info@yojosolutions.com. You can also book free counselling on the Contact page.';
   return 'I can help with tracks, the free plan, CTF events and placements. For anything else, a counsellor can call you back from the Contact page.';}

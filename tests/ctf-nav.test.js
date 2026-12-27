@@ -11,15 +11,16 @@ const res = []; const ok = (n, c) => res.push([c ? 'PASS' : 'FAIL', n]);
     const T = vp.tag + ': ';
     await p.goto(B + 'index.html'); await p.evaluate(() => { localStorage.removeItem('yojo_ctf_registrations'); sessionStorage.clear(); });
     await p.goto(B + 'index.html#ctf'); await settle();
-    ok(T + 'Direct link to the landing CTF section works', /index\.html#ctf$/.test(p.url()) && await p.isVisible('#ctfRegInline a[data-ctf-nav=register]') && !(await p.$('#ctfRegInline a[data-ctf-nav=try]')) && !/Try Now/i.test(await p.textContent('#ctfRegInline')));
-    ok(T + 'CTF links open in the same tab', await p.$$eval('#ctfRegInline a', as => as.every(a => !a.target)));
-    // The landing page sends players to the CTF's own site; the old pages below still work on their own (production redirects them)
-    ok(T + 'Register and Log in point to the CTF site', JSON.stringify(await p.$$eval('#ctfRegInline a[data-ctf-nav]', as => as.map(a => a.href))) === JSON.stringify(['https://ctf.yojoacademy.com/register', 'https://ctf.yojoacademy.com/login']));
+    ok(T + 'Direct link opens the CTF information page', /index\.html#ctf$/.test(p.url()) && await p.isVisible('#ctfHow'));
+    // The Academy only explains the CTF: students get the CTF link from the organisers (owner, 27 Dec)
+    ok(T + 'The page has no link to the CTF site', !/ctf\.yojoacademy\.com|ctf-(register|login)\.html/.test(await p.content()));
+    await p.click('.cell.lock');
+    ok(T + 'A locked sample challenge does not open the login', !(await p.$('#authPop')));
     await p.goto(B + 'ctf-register.html'); await settle();
     await p.click('#ctfBox button[type=submit]'); await p.waitForTimeout(200);
     ok(T + 'Empty registration shows a clear error', /add|enter|please/i.test(await p.textContent('#ctfBox .err')));
     await p.goBack(); await settle();
-    ok(T + 'Back returns to the landing CTF section', /index\.html#ctf$/.test(p.url()) && await p.isVisible('#ctfRegInline'));
+    ok(T + 'Back returns to the landing CTF section', /index\.html#ctf$/.test(p.url()) && await p.isVisible('#ctfHow'));
     await p.goForward(); await settle();
     ok(T + 'Forward returns to the register page', /ctf-register\.html$/.test(p.url()));
     await p.goBack(); await settle();

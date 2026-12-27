@@ -27,7 +27,7 @@ class Settings(BaseSettings):
     db_pool_size: int = 10
     db_max_overflow: int = 20
     # Per worker; together they must stay below db_pool_size + db_max_overflow (see app/core/gate.py).
-    max_active_requests: int = 18
+    max_active_requests: int = 12
     max_hashing_requests: int = 6
     # The pages wait longer than this after a solve before they reload the board.
     scoreboard_cache_seconds: float = 1.0
@@ -76,12 +76,14 @@ class Settings(BaseSettings):
     require_email_verification: bool = False        # if true, unverified users cannot submit
 
     # --- rate limits (requests / window seconds) -----------------------
+    team_min_size: int = 2  # with the leader; same numbers in frontend/app/register/page.tsx
+    team_max_size: int = 4
     login_max_attempts: int = 10
     login_window_seconds: int = 300
     submit_max_attempts: int = 20
     submit_window_seconds: int = 60
     # Per internet address, per hour. A whole college shares one address, so these must fit the full crowd.
-    register_max_per_ip: int = 600
+    register_max_per_ip: int = 3000
     email_link_max_per_ip: int = 300
     email_link_max_per_email: int = 5
 

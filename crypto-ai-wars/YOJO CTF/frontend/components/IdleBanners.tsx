@@ -2,6 +2,8 @@
 // Yojo Solutions banners (owner, 26 Dec): a banner pops up when the site opens (once per browser session,
 // after the intro) and again after 30 seconds with no mouse, touch, key or scroll.
 // They change every 5 seconds while it is open, and the next pop-up starts with the banner after the last one shown.
+// If a browser extension hides the picture, or it does not load, the banner is shown as text. Names here avoid words
+// like "advert", which ad blockers look for.
 // Never on the projector, the admin page or the challenge pages, and never while someone is filling in a form.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
@@ -29,6 +31,8 @@ export default function IdleBanners() {
   const path = usePathname() || "/";
   const [shown, setShown] = useState<number | null>(null);
   const [paused, setPaused] = useState(false);
+  const [noPicture, setNoPicture] = useState(false);
+  const picture = useRef<HTMLImageElement>(null);
   const open = shown !== null;
   const next = useRef(0);
   const closeBtn = useRef<HTMLButtonElement>(null);
@@ -69,10 +73,19 @@ export default function IdleBanners() {
   // Every pop-up starts moving, unless the visitor asked their device for less motion.
   useEffect(() => { if (open) setPaused(window.matchMedia("(prefers-reduced-motion: reduce)").matches); }, [open]);
 
+  // A loading picture already takes up its space, so no height means something has hidden it.
+  useEffect(() => {
+    setNoPicture(false);
+    if (shown === null) return;
+    const look = () => { if (picture.current && picture.current.offsetHeight < 40) setNoPicture(true); };
+    const timers = [50, 600, 2000].map((ms) => setTimeout(look, ms));
+    return () => timers.forEach(clearTimeout);
+  }, [shown]);
+
   useEffect(() => {
     if (shown === null) return;
     next.current = shown + 1;
-    new Image().src = `/adverts/${BANNERS[next.current % BANNERS.length].img}.webp`; // ready before its turn
+    new Image().src = `/slides/${BANNERS[next.current % BANNERS.length].img}.webp`; // ready before its turn
     if (paused) return;
     const t = setInterval(() => { if (!document.hidden) setShown((shown + 1) % BANNERS.length); }, SLIDE_MS);
     return () => clearInterval(t);
@@ -90,18 +103,20 @@ export default function IdleBanners() {
   if (shown === null || QUIET.test(path)) return null;
   const b = BANNERS[shown];
   return (
-    <div className="idle-ad" role="dialog" aria-modal="true" aria-label={b.title} onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
-      <div className="idle-ad-box">
-        <button ref={closeBtn} type="button" className="idle-ad-x" aria-label="Close" onClick={close}>&times;</button>
+    <div className="yojo-slide" role="dialog" aria-modal="true" aria-label={b.title} onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
+      <div className={noPicture ? "yojo-slide-box yojo-slide-text" : "yojo-slide-box"}>
+        <button ref={closeBtn} type="button" className="yojo-slide-x" aria-label="Close" onClick={close}>&times;</button>
         <a href={b.href} target="_blank" rel="noopener noreferrer" onClick={close}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img key={b.img} src={`/adverts/${b.img}.webp`} alt={b.title} width={1600} height={900} />
+          {noPicture
+            ? <span className="yojo-slide-title">{b.title}</span>
+            // eslint-disable-next-line @next/next/no-img-element
+            : <img key={b.img} ref={picture} onError={() => setNoPicture(true)} src={`/slides/${b.img}.webp`} alt={b.title} width={1600} height={900} />}
         </a>
-        <div className="idle-ad-foot">
-          <div><b>{b.title}</b><small>{b.caption}</small></div>
-          <a className="idle-ad-go" href={b.href} target="_blank" rel="noopener noreferrer" onClick={close}>{b.label}</a>
+        <div className="yojo-slide-foot">
+          <div>{!noPicture && <b>{b.title}</b>}<small>{b.caption}</small></div>
+          <a className="yojo-slide-go" href={b.href} target="_blank" rel="noopener noreferrer" onClick={close}>{b.label}</a>
         </div>
-        <div className="idle-ad-nav">
+        <div className="yojo-slide-nav">
           {BANNERS.map((x, i) => (
             <button key={x.img} type="button" aria-label={`Show ${x.title}`} aria-current={i === shown || undefined} onClick={() => setShown(i)}><i /></button>
           ))}

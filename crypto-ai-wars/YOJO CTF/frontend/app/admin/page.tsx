@@ -135,10 +135,10 @@ export default function Admin() {
 
         {tab === "Participants" && (
           <div className="card">
-            <div className="row-wrap"><h3 style={{ margin: 0 }}>Participants ({participants.length})</h3><div className="spacer" /><a className="btn" href={`${base}/api/admin/export/participants`}>Export CSV</a></div>
+            <div className="row-wrap"><h3 style={{ margin: 0 }}>Participants ({participants.length} accounts, {participants.reduce((n, p) => n + 1 + p.members.length, 0)} people)</h3><div className="spacer" /><a className="btn" href={`${base}/api/admin/export/participants`}>Export CSV</a></div>
             <table className="board"><thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>College</th><th>Team</th><th>Status</th><th></th></tr></thead>
               <tbody>{participants.map((p) => (
-                <tr key={p.id}><td>{p.full_name}</td><td className="mono">{p.email}</td><td className="mono">{p.mobile || "—"}</td><td>{p.college || "—"}</td><td>{p.team || "—"}</td>
+                <tr key={p.id}><td>{p.full_name}</td><td className="mono">{p.email}</td><td className="mono">{p.mobile || "—"}</td><td>{p.college || "—"}</td><td>{p.team || "Single player"}{p.members.length > 0 && <details><summary className="hint">{p.members.length + 1} people</summary>{p.members.map((m: any) => <div key={m.registration_number} className="hint">{[m.full_name, m.registration_number, m.department, m.year_of_study, m.email, m.mobile].filter(Boolean).join(" · ")}</div>)}</details>}</td>
                   <td>{p.suspended ? <span className="tag extreme">suspended</span> : <span className="tag">active</span>}</td>
                   <td>{p.suspended ? <button className="btn btn-ghost" onClick={() => participantAction(p.id, "reactivate")}>Reactivate</button> : <button className="btn btn-ghost" onClick={() => participantAction(p.id, "suspend")}>Suspend</button>}</td></tr>
               ))}</tbody>

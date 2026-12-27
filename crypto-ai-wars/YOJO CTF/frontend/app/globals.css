@@ -295,7 +295,6 @@ label { font-size: 13px; font-weight: 600; color: var(--text-dim); display: bloc
 
 /* Hero emblem: a single intentional illustration with a slow, subtle float. */
 @keyframes floaty { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
-.hero-emblem { animation: floaty 6s ease-in-out infinite; }
 
 /* Flag submission feedback. */
 @keyframes popSuccess { 0% { transform: scale(.6); opacity: 0; } 55% { transform: scale(1.12); opacity: 1; } 100% { transform: scale(1); } }
@@ -344,7 +343,6 @@ table.board { width: 100%; border-collapse: collapse; font-size: 14px; }
   .btn:hover, .btn:active { transform: none; }
   /* Never leave reveal content hidden if animations are suppressed entirely. */
   .reveal { opacity: 1 !important; transform: none !important; }
-  .hero-emblem { animation: none !important; }
 }
 
 /* ==========================================================================
@@ -437,6 +435,8 @@ table.board { width: 100%; border-collapse: collapse; font-size: 14px; }
 /* Register form: keep paired fields (name/email, …) on one line down to phones */
 .reg-grid { grid-template-columns: 1fr; align-items: start; }
 .reg-grid .field { margin: 0; }
+.reg-part { margin: 26px 0 12px; }
+.reg-part h3 { margin: 0; }
 @media (min-width: 540px) { .reg-grid { grid-template-columns: 1fr 1fr; } }
 
 /* Projector — fullscreen button, achievement overlay, finale */
@@ -537,9 +537,7 @@ h2::after { content: ""; display: block; width: 64px; height: 2px; margin-top: 1
 .crypto-core canvas { width: 100% !important; height: 100% !important; display: block; filter: drop-shadow(0 0 40px rgba(var(--toxic-rgb), .35)); }
 .crypto-core::before { content: ""; position: absolute; inset: 14%; border-radius: 50%; background: radial-gradient(circle, rgba(var(--lime-rgb), .16), transparent 65%); z-index: -1; }
 .core-fallback { background: center / 60% no-repeat url("/brand/hero-emblem-solar.webp"); }
-.hero-badge { position: absolute; right: 4%; bottom: 2%; width: 92px; opacity: .92; filter: drop-shadow(0 0 18px rgba(var(--lime-rgb), .4)); }
-.hero-badge img, .hero-badge svg { width: 100% !important; height: auto; }
-@media (max-width: 899px) { .hero-art { min-height: 300px; } .crypto-core { width: min(340px, 86vw); } .hero-badge { width: 64px; } }
+@media (max-width: 899px) { .hero-art { min-height: 300px; } .crypto-core { width: min(340px, 86vw); } }
 
 /* buttons: forged plates with a toxic core */
 .btn { border-radius: 2px; letter-spacing: .06em; text-transform: uppercase; font-size: 13px;

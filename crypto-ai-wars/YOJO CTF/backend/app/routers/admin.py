@@ -185,6 +185,7 @@ def participants(db: Session = Depends(get_db)):
                 "college": u.college, "department": u.department, "year_of_study": u.year_of_study,
                 "registration_number": u.registration_number,
                 "team": u.team.name if u.team else None,
+                "members": (u.team.roster or []) if u.team else [],
                 "suspended": u.is_suspended, "created_at": u.created_at.isoformat(),
             }
             for u in rows
@@ -305,12 +306,18 @@ def export(what: str, db: Session = Depends(get_db)):
     buf = io.StringIO()
     w = csv.writer(buf)
     if what == "participants":
-        w.writerow(["id", "full_name", "email", "mobile", "college", "department", "year", "reg_no", "team"])
-        for u in db.scalars(select(User).where(User.role == Role.participant)):
+        w.writerow(["id", "full_name", "email", "mobile", "college", "department", "year", "reg_no", "team", "participant_type"])
+        # One row per person: the leader, who has the account, then the other members of the team.
+        for u in db.scalars(select(User).where(User.role == Role.participant).order_by(User.id)):
             w.writerow([_csv_safe(x) for x in [
                 u.id, u.full_name, u.email, u.mobile, u.college, u.department, u.year_of_study,
-                u.registration_number, u.team.name if u.team else "",
+                u.registration_number, u.team.name if u.team else "", "Team leader" if u.team else "Single player",
             ]])
+            for m in (u.team.roster or []) if u.team else []:
+                w.writerow([_csv_safe(x) for x in [
+                    "", m["full_name"], m["email"], m["mobile"], u.college, m.get("department", ""),
+                    m.get("year_of_study", ""), m["registration_number"], u.team.name, "Team member",
+                ]])
     elif what == "scoreboard":
         comp = comp_svc.get_competition(db)
         w.writerow(["rank", "name", "total", "solved", "threat_solves", "crypto_solves", "first_bloods"])

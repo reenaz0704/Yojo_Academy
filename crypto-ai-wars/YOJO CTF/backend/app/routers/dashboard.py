@@ -18,7 +18,7 @@ from app.schemas import DbId
 from app.security.deps import competitor_key, current_user, require_csrf
 from app.services import competition as comp_svc
 from app.services.scoring import competitor_total
-from app.services.scoreboard import build_scoreboard
+from app.services.scoreboard import current_board
 
 router = APIRouter(prefix="/api", tags=["dashboard"])
 
@@ -38,7 +38,7 @@ def dashboard(db: Session = Depends(get_db), user: User = Depends(current_user))
         select(func.count()).select_from(FirstBlood).where(FirstBlood.competitor_key == ckey)
     ) or 0
 
-    board = build_scoreboard(db, comp)
+    board = current_board(db).entries
     rank = next((e["rank"] for e in board if e["competitor_key"] == ckey), None)
 
     return {
