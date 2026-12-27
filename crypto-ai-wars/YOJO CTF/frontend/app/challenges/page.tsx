@@ -1,10 +1,11 @@
 "use client";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { CheckCircle2, Radar, Lock, Droplet } from "lucide-react";
 import Decrypt from "@/components/Decrypt";
 import HashTicker from "@/components/HashTicker";
+import LockedNotice from "@/components/LockedNotice";
 import Points from "@/components/Points";
 import { Download, Flag, Lightbulb } from "lucide-react";
 import Nav from "@/components/Nav";
@@ -25,10 +26,15 @@ function preview(s: string): string {
     .trim();
 }
 
-// Missions open one at a time: a locked one is a plain card, not a link (the server refuses it too).
-function ChallengeCard({ c, i, children }: { c: Ch; i: number; children: React.ReactNode }) {
+// Missions open one at a time: a locked one explains why instead of opening (the server refuses it too).
+function ChallengeCard({ c, i, onLocked, children }: { c: Ch; i: number; onLocked: (code: string) => void; children: React.ReactNode }) {
   const style = { color: "inherit", textDecoration: "none", ["--i" as any]: Math.min(i, 8) };
-  if (c.locked) return <div className="card reveal chal" data-diff={c.difficulty} data-locked="1" aria-disabled="true" style={style}>{children}</div>;
+  if (c.locked) return (
+    <div className="card reveal chal" data-diff={c.difficulty} data-locked="1" style={style}
+      role="button" tabIndex={0} aria-haspopup="dialog" aria-label={`${c.code}, ${c.name}: locked. Show why`}
+      onClick={() => onLocked(c.code)}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onLocked(c.code); } }}>{children}</div>
+  );
   return <Link href={`/challenges/${c.code}`} className="card card-hover reveal chal" data-diff={c.difficulty} data-solved={c.solved ? "1" : undefined} style={style}>{children}</Link>;
 }
 
@@ -42,12 +48,17 @@ function ArenaInner() {
   const [status, setStatus] = useState("all");
   const [sort, setSort] = useState("points");
   const [q, setQ] = useState("");
+  const [lockedCode, setLockedCode] = useState<string | null>(null);
 
-  useEffect(() => {
+  const load = useCallback(() => {
     api.get<{ challenges: Ch[]; started: boolean }>("/challenges").then((d) => { setStarted(d.started); setList(d.challenges); }).catch((e) => {
       if (e instanceof ApiError && e.status === 401) router.push("/login");
     });
-  }, []);
+  }, [router]);
+  useEffect(() => { load(); }, [load]);
+
+  // Ask the server again, so a page left open since before the start never shows an old reason.
+  const showLocked = (code: string) => { setLockedCode(code); load(); };
 
   const shown = useMemo(() => {
     let xs = (list ?? []).filter((c) =>
@@ -98,7 +109,7 @@ function ArenaInner() {
           {!list && Array.from({ length: 6 }).map((_, i) => <div key={i} className="card"><div className="skeleton" style={{ height: 80 }} /></div>)}
           {list && shown.length === 0 && <div className="empty">No challenges match your filters.</div>}
           {shown.map((c, i) => (
-            <ChallengeCard key={c.code} c={c} i={i}>
+            <ChallengeCard key={c.code} c={c} i={i} onLocked={showLocked}>
               <div className="row-wrap" style={{ gap: 8 }}>
                 <span className="tag cat">{c.category === "threat-hunting" ? <Radar size={13} /> : <Lock size={13} />}{c.code}</span>
                 <span className={`tag ${c.difficulty}`}>{c.difficulty}</span>
@@ -117,6 +128,7 @@ function ArenaInner() {
             </ChallengeCard>
           ))}
         </div>
+        {lockedCode && <LockedNotice code={lockedCode} list={list ?? []} started={started} onClose={() => setLockedCode(null)} />}
       </main>
       <Footer />
     </>

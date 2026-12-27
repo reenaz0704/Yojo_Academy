@@ -789,7 +789,14 @@ html, body { overflow-x: clip; }
 @media (prefers-reduced-motion: reduce) { .m-edge { stroke-dashoffset: 0; } .m-node { opacity: 1; transform: none; } }
 
 /* ---- Missions open one by one ---- */
-.chal[data-locked] { cursor: not-allowed; }
+.chal[data-locked] { cursor: pointer; }
+.chal[data-locked]:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.locked-notice { position: fixed; inset: 0; margin: auto; width: min(460px, calc(100vw - 32px)); height: fit-content; max-height: calc(100dvh - 32px); overflow: auto; color: var(--text); text-align: center; }
+.locked-notice::backdrop { background: rgba(3, 8, 18, .72); }
+.locked-notice h2 { margin: 10px 0 8px; font-size: 20px; text-wrap: balance; }
+.locked-notice h2::after { margin-left: auto; margin-right: auto; left: 0; right: 0; }
+.locked-notice p { margin: 0 0 10px; }
+.locked-notice .row-wrap { justify-content: center; margin-top: 18px; }
 .chal[data-locked]::after { background: var(--line-strong); box-shadow: none; }
 .chal[data-locked] h3, .chal[data-locked] .chal-pts { color: var(--text-dim); text-shadow: none; }
 .chal[data-locked] .tag { color: var(--text-dim); border-color: var(--line-strong); }
