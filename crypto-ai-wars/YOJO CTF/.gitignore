@@ -34,3 +34,8 @@ backups/
 # accident; keep local copies for running the event.
 private-authoring/**/solution.md
 private-authoring/CHALLENGE-QA.md
+
+# Operation Nightjar master design (private)
+private-authoring/INCIDENT-NIGHTJAR.md
+private-authoring/**/verification.py
+private-authoring/SOLVE-GUIDE.*

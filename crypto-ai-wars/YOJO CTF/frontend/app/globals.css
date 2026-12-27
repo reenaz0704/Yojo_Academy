@@ -166,6 +166,9 @@ code, pre, .mono { font-family: var(--font-mono); }
 .spacer { flex: 1; }
 .grid { display: grid; gap: 16px; }
 @media (min-width: 720px) { .grid-2 { grid-template-columns: 1fr 1fr; } .grid-3 { grid-template-columns: repeat(3,1fr); } }
+/* Mission page: hints and notes sit beside the briefing, and below it on a phone. */
+.lab-cols { align-items: start; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .lab-cols { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); } }
 
 /* --- top nav --- */
 .nav {

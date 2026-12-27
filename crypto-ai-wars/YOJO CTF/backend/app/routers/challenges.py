@@ -21,6 +21,7 @@ from app.models import (
     ChallengeSolve,
     Competition,
     FirstBlood,
+    FlagSubmission,
     HintUsage,
     InvestigationNote,
     User,
@@ -41,20 +42,38 @@ def _open_challenge(db: Session, code: str, ckey: str) -> Challenge:
     ch = next((c for c in path if c.code == code.upper()), None)
     if ch is None:
         raise HTTPException(404, "Challenge not found.")
-    if ch.id not in progression.unlocked_ids(path, progression.solved_ids(db, ckey)):
+    if ch.id not in progression.unlocked_ids(path, progression.answered_ids(db, ckey)):
         raise HTTPException(403, progression.LOCKED_MESSAGE)
     return ch
 
 
 def _solve_counts(db: Session, comp: Competition) -> dict[int, int]:
-    q = select(ChallengeSolve.challenge_id, func.count()).group_by(ChallengeSolve.challenge_id)
+    # Forfeits (limited-attempt labs closed at 0 points) are completions but NOT
+    # solves — they never count toward a challenge's public solve tally.
+    q = (
+        select(ChallengeSolve.challenge_id, func.count())
+        .where(ChallengeSolve.forfeit == False)  # noqa: E712
+        .group_by(ChallengeSolve.challenge_id)
+    )
     if comp.scoreboard_frozen and comp.scoreboard_frozen_at:
         q = q.where(ChallengeSolve.solved_at <= comp.scoreboard_frozen_at)
     rows = db.execute(q).all()
     return {cid: n for cid, n in rows}
 
 
-def _card(ch: Challenge, *, step: int, locked: bool, solved: bool, solves: int, first_blood_key: str | None) -> dict:
+def _awarded_ids(db: Session, ckey: str) -> set[int]:
+    """Challenge ids this competitor actually SOLVED (forfeits excluded)."""
+    return set(
+        db.scalars(
+            select(ChallengeSolve.challenge_id).where(
+                ChallengeSolve.competitor_key == ckey,
+                ChallengeSolve.forfeit == False,  # noqa: E712
+            )
+        )
+    )
+
+
+def _card(ch: Challenge, *, step: int, locked: bool, solved: bool, closed: bool, solves: int, first_blood_key: str | None) -> dict:
     return {
         "code": ch.code,
         "name": ch.name,
@@ -69,6 +88,8 @@ def _card(ch: Challenge, *, step: int, locked: bool, solved: bool, solves: int, 
         "short_description": "" if locked else (ch.description or "")[:180],
         "solve_count": solves,
         "solved": solved,
+        # Completed without a correct flag (a single-attempt lab that was used up).
+        "closed": closed and not solved,
         "workspace": ch.workspace,
         "first_blood": bool(first_blood_key),
     }
@@ -79,9 +100,11 @@ def list_challenges(db: Session = Depends(get_db), user: User = Depends(current_
     comp = comp_svc.get_competition(db)
     started = comp_svc.missions_open(comp)
     solves = _solve_counts(db, comp)
-    my_solved = progression.solved_ids(db, competitor_key(user))
+    ckey = competitor_key(user)
+    my_completed = progression.solved_ids(db, ckey)  # solved OR forfeited → drives the "closed" badge
+    my_awarded = _awarded_ids(db, ckey)              # correct solves only → drives the badge
     path = progression.ordered_visible(db)
-    unlocked = progression.unlocked_ids(path, my_solved) if started else set()
+    unlocked = progression.unlocked_ids(path, progression.answered_ids(db, ckey)) if started else set()
     fb_q = select(FirstBlood)
     if comp.scoreboard_frozen and comp.scoreboard_frozen_at:
         fb_q = fb_q.where(FirstBlood.created_at <= comp.scoreboard_frozen_at)
@@ -94,7 +117,8 @@ def list_challenges(db: Session = Depends(get_db), user: User = Depends(current_
                 ch,
                 step=step,
                 locked=ch.id not in unlocked,
-                solved=ch.id in my_solved,
+                solved=ch.id in my_awarded,
+                closed=ch.id in my_completed,
                 solves=solves.get(ch.id, 0),
                 first_blood_key=fb.get(ch.id),
             )
@@ -107,11 +131,20 @@ def challenge_detail(code: str, db: Session = Depends(get_db), user: User = Depe
     comp = comp_svc.get_competition(db)
     ckey = competitor_key(user)
     ch = _open_challenge(db, code, ckey)
-    solved = db.scalar(
+    solve_row = db.scalar(
         select(ChallengeSolve).where(
             ChallengeSolve.competitor_key == ckey, ChallengeSolve.challenge_id == ch.id
         )
-    ) is not None
+    )
+    solved = solve_row is not None and not solve_row.forfeit
+    forfeited = solve_row is not None and solve_row.forfeit
+    attempts_used = db.scalar(
+        select(func.count()).select_from(FlagSubmission).where(
+            FlagSubmission.competitor_key == ckey,
+            FlagSubmission.challenge_id == ch.id,
+            FlagSubmission.correct == False,  # noqa: E712
+        )
+    ) or 0
     owned_hints = {
         hu.hint_id
         for hu in db.scalars(select(HintUsage).where(HintUsage.competitor_key == ckey))
@@ -137,6 +170,13 @@ def challenge_detail(code: str, db: Session = Depends(get_db), user: User = Depe
         "flag_format": ch.flag_format,
         "solve_count": solves,
         "solved": solved,
+        # Single/limited-attempt state for the lab UI.
+        "max_attempts": ch.max_attempts,
+        "single_attempt": ch.max_attempts == 1,
+        "attempts_used": attempts_used,
+        "attempts_left": (max(0, ch.max_attempts - attempts_used) if ch.max_attempts is not None else None),
+        "forfeited": forfeited,
+        "closed": solved or forfeited,
         "attachments": [
             {
                 "id": a.id,

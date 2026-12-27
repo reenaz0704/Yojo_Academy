@@ -2,7 +2,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { CheckCircle2, Radar, Lock, Droplet } from "lucide-react";
+import { CheckCircle2, Radar, Lock } from "lucide-react";
 import Decrypt from "@/components/Decrypt";
 import HashTicker from "@/components/HashTicker";
 import LockedNotice from "@/components/LockedNotice";
@@ -12,7 +12,7 @@ import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import { api, ApiError } from "@/lib/api";
 
-type Ch = { code: string; name: string; category: string; category_name: string; difficulty: string; points: number; short_description: string; solve_count: number; solved: boolean; first_blood: boolean; step: number; locked: boolean; };
+type Ch = { code: string; name: string; category: string; category_name: string; difficulty: string; points: number; short_description: string; solve_count: number; solved: boolean; closed: boolean; first_blood: boolean; step: number; locked: boolean; };
 
 const DIFF_ORDER: Record<string, number> = { easy: 0, medium: 1, hard: 2, extreme: 3 };
 
@@ -42,6 +42,7 @@ function ArenaInner() {
   const router = useRouter();
   const params = useSearchParams();
   const [list, setList] = useState<Ch[] | null>(null);
+  const [stats, setStats] = useState<{ score: number; solved: number; total_challenges: number; rank: number | null; total_competitors: number } | null>(null);
   const [started, setStarted] = useState(true);
   const [cat, setCat] = useState(params.get("cat") ?? "all");
   const [diff, setDiff] = useState("all");
@@ -54,6 +55,8 @@ function ArenaInner() {
     api.get<{ challenges: Ch[]; started: boolean }>("/challenges").then((d) => { setStarted(d.started); setList(d.challenges); }).catch((e) => {
       if (e instanceof ApiError && e.status === 401) router.push("/login");
     });
+    api.get<{ score: number; solved: number; total_challenges: number; rank: number | null; total_competitors: number }>("/dashboard")
+      .then(setStats).catch(() => { /* score panel is non-critical */ });
   }, [router]);
   useEffect(() => { load(); }, [load]);
 
@@ -78,9 +81,27 @@ function ArenaInner() {
       <Nav />
       <HashTicker />
       <main className="container" style={{ paddingTop: 28, paddingBottom: 40 }}>
-        <header className="page-head"><div className="kicker">// THE ARENA</div><h1 className="page-title"><Decrypt text="Challenge Arena" /></h1></header>
+        <header className="page-head" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 16, flexWrap: "wrap" }}>
+          <div><div className="kicker">// THE ARENA</div><h1 className="page-title"><Decrypt text="Challenge Arena" /></h1></div>
+          <div className="card" style={{ display: "flex", gap: 22, alignItems: "center", padding: "12px 18px", whiteSpace: "nowrap" }}>
+            <div style={{ textAlign: "center" }}>
+              <div className="mono" style={{ fontSize: 26, fontWeight: 800, lineHeight: 1 }}>{stats ? stats.score : "—"}</div>
+              <div className="hint" style={{ fontSize: 11, letterSpacing: ".06em" }}>SCORE</div>
+            </div>
+            <div style={{ width: 1, alignSelf: "stretch", background: "var(--line)" }} />
+            <div style={{ textAlign: "center" }}>
+              <div className="mono" style={{ fontSize: 18, fontWeight: 700, lineHeight: 1.2 }}>{stats ? `${stats.solved}/${stats.total_challenges}` : "—"}</div>
+              <div className="hint" style={{ fontSize: 11, letterSpacing: ".06em" }}>SOLVED</div>
+            </div>
+            <div style={{ width: 1, alignSelf: "stretch", background: "var(--line)" }} />
+            <div style={{ textAlign: "center" }}>
+              <div className="mono" style={{ fontSize: 18, fontWeight: 700, lineHeight: 1.2 }}>{stats && stats.rank ? `#${stats.rank}` : "—"}</div>
+              <div className="hint" style={{ fontSize: 11, letterSpacing: ".06em" }}>RANK</div>
+            </div>
+          </div>
+        </header>
         <div className="tiers" data-sr>
-          {[["easy","Easy","100"],["medium","Medium","250"],["hard","Hard","500"],["extreme","Extreme · Boss","950"]].map(([k,l,p]) => (
+          {[["easy","Easy","3 labs"],["medium","Medium","10 labs"],["hard","Hard","1 lab"]].map(([k,l,p]) => (
             <span key={k} className={`tier tier-${k}`}><i />{l}<b>{p}</b></span>))}
         </div>
         <Points cols={3} items={[
@@ -117,11 +138,11 @@ function ArenaInner() {
                 <span className="chal-pts">{c.points}<small>PTS</small></span>
               </div>
               <h3 style={{ margin: "10px 0 4px" }}>{c.name}</h3>
-              <p className="hint card-excerpt">{c.locked && !started ? "Opens when the competition starts." : c.locked ? `Locked. Solve mission ${c.step - 1} to open this one.` : preview(c.short_description)}</p>
+              <p className="hint card-excerpt">{c.locked && !started ? "Opens when the competition starts." : c.locked ? `Locked. Submit an answer for mission ${c.step - 1} to open this one.` : preview(c.short_description)}</p>
               <div className="row-wrap" style={{ gap: 8, marginTop: 6 }}>
                 {c.locked && <span className="tag"><Lock size={13} /> Locked</span>}
                 {c.solved && <span className="tag solved"><CheckCircle2 size={13} /> Solved</span>}
-                {c.first_blood && <span className="tag" style={{ color: "var(--error)", borderColor: "var(--error)" }}><Droplet size={13} /> 1st blood taken</span>}
+                {c.closed && !c.solved && <span className="tag" style={{ color: "var(--error)", borderColor: "var(--error)" }}><Lock size={13} /> Closed · 0 pts</span>}
                 <div className="spacer" />
                 <span className="hint">{c.solve_count} solves</span>
               </div>

@@ -32,7 +32,10 @@ def dashboard(db: Session = Depends(get_db), user: User = Depends(current_user))
         select(func.count()).select_from(Challenge).where(Challenge.status == ChallengeStatus.published)
     ) or 0
     solved = db.scalar(
-        select(func.count()).select_from(ChallengeSolve).where(ChallengeSolve.competitor_key == ckey)
+        select(func.count()).select_from(ChallengeSolve).where(
+            ChallengeSolve.competitor_key == ckey,
+            ChallengeSolve.forfeit == False,  # noqa: E712 — forfeits are 0-point completions, not solves
+        )
     ) or 0
     first_bloods = db.scalar(
         select(func.count()).select_from(FirstBlood).where(FirstBlood.competitor_key == ckey)

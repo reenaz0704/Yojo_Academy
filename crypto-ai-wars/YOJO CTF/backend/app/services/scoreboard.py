@@ -65,7 +65,9 @@ def build_scoreboard(db: Session, comp: Competition) -> list[dict]:
     cat_slug = {c.id: c.slug for c in db.scalars(select(Category))}
     solve_q = select(
         ChallengeSolve.competitor_key, Challenge.category_id, func.count().label("n")
-    ).join(Challenge, Challenge.id == ChallengeSolve.challenge_id)
+    ).join(Challenge, Challenge.id == ChallengeSolve.challenge_id).where(
+        ChallengeSolve.forfeit == False  # noqa: E712 — forfeits are 0-point completions, not solves
+    )
     if freeze_at is not None:
         solve_q = solve_q.where(ChallengeSolve.solved_at <= freeze_at)
     solve_q = solve_q.group_by(ChallengeSolve.competitor_key, Challenge.category_id)

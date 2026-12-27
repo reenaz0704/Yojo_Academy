@@ -214,7 +214,11 @@ class Challenge(Base):
     release_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     order: Mapped[int] = mapped_column(Integer, default=100)
     flag_format: Mapped[str] = mapped_column(String(80), default="CAW{...}")
-    workspace: Mapped[str] = mapped_column(String(40), default="generic")  # threat | crypto | generic
+    workspace: Mapped[str] = mapped_column(String(40), default="generic")  # threat | crypto | generic | phish-inbox
+    # NULL = unlimited retries (normal). A positive value is the maximum number
+    # of format-valid guesses; exhausting them without a correct flag forfeits
+    # the challenge (recorded as a 0-point completion that still unlocks the next).
+    max_attempts: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     category: Mapped[Category] = relationship(foreign_keys=[category_id])
     secondary_category: Mapped[Category | None] = relationship(foreign_keys=[secondary_category_id])
@@ -313,6 +317,10 @@ class ChallengeSolve(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     challenge_id: Mapped[int] = mapped_column(ForeignKey("challenges.id", ondelete="CASCADE"), index=True)
     solved_at: Mapped[dt.datetime] = _ts()
+    # True = the challenge was CLOSED without a correct flag (a single/limited
+    # attempt lab that was exhausted). It completes the challenge for progression
+    # but awards no ScoreEvent, so it never contributes points or first blood.
+    forfeit: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
 class FirstBlood(Base):

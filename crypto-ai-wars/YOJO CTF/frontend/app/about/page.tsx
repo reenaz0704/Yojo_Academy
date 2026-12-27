@@ -12,7 +12,7 @@ const PeerNet = dynamic(() => import("@/components/PeerNet"), { ssr: false });
 
 const LOOP = [
   { icon: <Swords size={20} />, title: "Enter the arena", text: "Register, log in, and your first mission is open." },
-  { icon: <Gamepad2 size={20} />, title: "Start mission 1", text: "Solve it to unlock the next one. Missions open one by one." },
+  { icon: <Gamepad2 size={20} />, title: "Start mission 1", text: "Submit your answer to open the next one, right or wrong." },
   { icon: <Radar size={20} />, title: "Investigate", text: "Download the evidence and analyse it with your own tools." },
   { icon: <Flag size={20} />, title: "Capture the flag", text: "Submit CAW{...}. The server checks it instantly." },
   { icon: <Trophy size={20} />, title: "Climb the board", text: "Points land live on the scoreboard for everyone to see." },
@@ -30,7 +30,7 @@ export default function About() {
             <ul className="spec">
               <li><b>What</b><span>Crypto AI Wars: a Capture The Flag cyber competition.</span></li>
               <li><b>Goal</b><span>Hunt AI-era threats and break real cryptography, under pressure.</span></li>
-              <li><b>Board</b><span>10 challenges · 2 categories · 3500 points · 1 champion.</span></li>
+              <li><b>Board</b><span>14 challenges · 2 categories · 7,350 points · 1 champion.</span></li>
             </ul>
           </div>
           <div className="about-core" data-sr aria-hidden="true"><PeerNet /><span className="net-cap">64 PEERS · 1 LEDGER · 0 SINGLE POINTS OF FAILURE</span></div>
@@ -73,8 +73,8 @@ export default function About() {
             <div className="kicker">// 02 · THE FORMAT</div>
             <h2>Played like a game</h2>
             <ul className="spec">
-              <li><b>Mission ladder</b><span>Only the first challenge is open. Solve it to unlock the next.</span></li>
-              <li><b>Four tiers</b><span>Easy → Medium → Hard → the Extreme boss level.</span></li>
+              <li><b>Mission ladder</b><span>Only the first challenge is open. Each answer opens the next, right or wrong.</span></li>
+              <li><b>Four stages</b><span>Phishing → Hidden signals → Cipher → Network forensics.</span></li>
               <li><b>Live scoreboard</b><span>Ranked by points, ties broken by who got there first.</span></li>
               <li><b>First blood</b><span>The first solver of each challenge is marked on the board.</span></li>
             </ul>
@@ -83,7 +83,7 @@ export default function About() {
 
         <section style={{ marginTop: 24 }}>
           <div className="kicker sec-kick" data-sr>// 03 · THE LEVELS</div>
-          <h2 data-sr>Your path to 3500</h2>
+          <h2 data-sr>Your path to 7,350</h2>
           <LevelPath />
         </section>
 

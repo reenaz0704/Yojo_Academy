@@ -69,8 +69,11 @@ def overview(db: Session = Depends(get_db)):
 
     solve_rates = []
     for ch in db.scalars(select(Challenge).order_by(Challenge.points, Challenge.code)):
-        n = db.scalar(select(func.count()).select_from(ChallengeSolve).where(ChallengeSolve.challenge_id == ch.id)) or 0
-        solve_rates.append({"code": ch.code, "name": ch.name, "solves": n, "status": ch.status.value})
+        n = db.scalar(select(func.count()).select_from(ChallengeSolve).where(
+            ChallengeSolve.challenge_id == ch.id, ChallengeSolve.forfeit == False)) or 0  # noqa: E712
+        forfeits = db.scalar(select(func.count()).select_from(ChallengeSolve).where(
+            ChallengeSolve.challenge_id == ch.id, ChallengeSolve.forfeit == True)) or 0  # noqa: E712
+        solve_rates.append({"code": ch.code, "name": ch.name, "solves": n, "forfeits": forfeits, "status": ch.status.value})
 
     return {
         "phase": comp_svc.effective_phase(comp).value,

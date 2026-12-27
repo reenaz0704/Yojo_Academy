@@ -91,6 +91,8 @@ def seed() -> None:
             ch.order = int(m.get("order", 100))
             ch.workspace = m.get("workspace", "generic")
             ch.flag_format = m.get("flag_format", "CAW{...}")
+            ma = m.get("max_attempts")
+            ch.max_attempts = int(ma) if ma is not None else None
             db.flush()
 
             # Flags: store HMAC digest only.

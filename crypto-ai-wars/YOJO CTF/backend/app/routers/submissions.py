@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -12,6 +12,7 @@ from app.core.database import get_db
 from app.core import ratelimit
 from app.models import (
     Challenge,
+    ChallengeSolve,
     ChallengeStatus,
     FlagSubmission,
     Hint,
@@ -50,11 +51,38 @@ def submit_flag(
     if not progression.is_unlocked(db, ckey, ch):
         raise HTTPException(403, progression.LOCKED_MESSAGE)
 
+    limit = ch.max_attempts  # None = unlimited; a positive int caps format-valid guesses
+
+    # A limited-attempt challenge is terminal: once it has a ChallengeSolve row
+    # (a correct solve or a forfeit) no further guesses are accepted.
+    if limit is not None:
+        # One guess at a time per player, so guesses sent together cannot beat the limit.
+        db.execute(select(User.id).where(User.id == user.id).with_for_update(key_share=True))
+        done = db.scalar(
+            select(ChallengeSolve).where(
+                ChallengeSolve.competitor_key == ckey, ChallengeSolve.challenge_id == ch.id
+            )
+        )
+        if done is not None:
+            if done.forfeit:
+                return {"result": "closed", "message": "This lab is closed — your attempts are used up."}
+            return {"result": "already_solved", "message": "You have already solved this challenge."}
+        # A guess sent at the same moment may be judged but not yet closed below.
+        judged = db.scalars(
+            select(FlagSubmission.correct).where(
+                FlagSubmission.competitor_key == ckey, FlagSubmission.challenge_id == ch.id
+            )
+        ).all()
+        if any(judged):
+            return {"result": "already_solved", "message": "You have already solved this challenge."}
+        if len(judged) >= limit:
+            scoring.record_forfeit(db, competitor_key=ckey, user_id=user.id, challenge=ch)
+            return {"result": "closed", "message": "This lab is closed — your attempts are used up."}
+
     submitted = req.flag.strip()
     if not _FLAG_RE.match(submitted):
-        # Record the attempt but tell the participant the format is wrong.
-        db.add(FlagSubmission(competitor_key=ckey, user_id=user.id, challenge_id=ch.id, correct=False, ip=client_ip(request)))
-        db.commit()
+        # A badly formatted flag is not an answer: it is not stored, so it neither
+        # uses up an attempt nor opens the next challenge.
         return {
             "result": "invalid_format",
             "message": f"Flags look like {settings.flag_format_prefix}{{...}}.",
@@ -68,7 +96,46 @@ def submit_flag(
     db.commit()
 
     if not correct:
-        return {"result": "incorrect", "message": "Incorrect flag. Keep investigating."}
+        if limit is None:
+            following = progression.next_after(db, ch)
+            return {
+                "result": "incorrect",
+                "message": "Incorrect. You can try this lab again" + (", or move on: the next lab is open." if following else "."),
+                "next": following,
+            }
+        # Limited-attempt challenge: count this competitor's format-valid wrong
+        # guesses (invalid-format probes are never recorded for these).
+        used = db.scalar(
+            select(func.count()).select_from(FlagSubmission).where(
+                FlagSubmission.competitor_key == ckey,
+                FlagSubmission.challenge_id == ch.id,
+                FlagSubmission.correct == False,  # noqa: E712
+            )
+        ) or 0
+        if used >= limit:
+            scoring.record_forfeit(db, competitor_key=ckey, user_id=user.id, challenge=ch)
+            db.add(
+                Notification(
+                    user_id=user.id, kind="forfeit",
+                    title="Lab closed", body=f"{ch.code} was closed with no points — attempts used up.",
+                )
+            )
+            db.commit()
+            if not comp.scoreboard_frozen:
+                publish("scoreboard_dirty", {})
+            return {
+                "result": "forfeited",
+                "closed": True,
+                "next": progression.next_after(db, ch),
+                "message": "Incorrect. This was a single-attempt lab — it is now closed with 0 points, and the next lab is unlocked.",
+            }
+        remaining = limit - used
+        return {
+            "result": "incorrect",
+            "message": f"Incorrect. {remaining} attempt{'s' if remaining != 1 else ''} left.",
+            "attempts_left": remaining,
+            "next": progression.next_after(db, ch),
+        }
 
     res = scoring.record_solve(db, competitor_key=ckey, user_id=user.id, challenge=ch, comp=comp)
     if res.already:
@@ -102,6 +169,7 @@ def submit_flag(
         "message": f"Correct! +{res.points} points.",
         "points": res.points,
         "first_blood": res.first_blood,
+        "next": progression.next_after(db, ch),
     }
 
 

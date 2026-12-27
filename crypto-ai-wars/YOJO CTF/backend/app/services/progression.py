@@ -1,7 +1,8 @@
 """One-at-a-time challenge progression.
 
 Published challenges form a single path (points, then admin order, then code). A competitor
-can open everything they have solved plus the first challenge they have not solved yet.
+can open everything they have answered, right or wrong, plus the first challenge they have
+not answered yet. A wrong answer opens the next challenge but earns nothing.
 Every endpoint that exposes or accepts challenge work must go through `is_unlocked`.
 """
 from __future__ import annotations
@@ -10,9 +11,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.database import aware, utcnow
-from app.models import Challenge, ChallengeSolve, ChallengeStatus
+from app.models import Challenge, ChallengeSolve, ChallengeStatus, FlagSubmission
 
-LOCKED_MESSAGE = "This challenge is locked. Solve the previous challenge to unlock it."
+LOCKED_MESSAGE = "This challenge is locked. Submit an answer for the previous challenge to open it."
 
 
 def ordered_visible(db: Session) -> list[Challenge]:
@@ -28,11 +29,27 @@ def solved_ids(db: Session, competitor_key: str) -> set[int]:
     )
 
 
-def unlocked_ids(path: list[Challenge], solved: set[int]) -> set[int]:
-    """Solved challenges plus the first unsolved one on the path."""
-    current = next((c.id for c in path if c.id not in solved), None)
-    return solved | ({current} if current is not None else set())
+def answered_ids(db: Session, competitor_key: str) -> set[int]:
+    """Challenges with a judged answer, right or wrong (badly formatted flags are never stored)."""
+    return solved_ids(db, competitor_key) | set(
+        db.scalars(select(FlagSubmission.challenge_id).where(FlagSubmission.competitor_key == competitor_key).distinct())
+    )
+
+
+def unlocked_ids(path: list[Challenge], answered: set[int]) -> set[int]:
+    """Answered challenges plus the first unanswered one on the path."""
+    current = next((c.id for c in path if c.id not in answered), None)
+    return answered | ({current} if current is not None else set())
+
+
+def next_after(db: Session, challenge: Challenge) -> dict | None:
+    """The challenge that follows this one on the path, for the link shown after an answer."""
+    path = ordered_visible(db)
+    i = next((n for n, c in enumerate(path) if c.id == challenge.id), None)
+    if i is None or i + 1 >= len(path):
+        return None
+    return {"code": path[i + 1].code, "name": path[i + 1].name}
 
 
 def is_unlocked(db: Session, competitor_key: str, challenge: Challenge) -> bool:
-    return challenge.id in unlocked_ids(ordered_visible(db), solved_ids(db, competitor_key))
+    return challenge.id in unlocked_ids(ordered_visible(db), answered_ids(db, competitor_key))
