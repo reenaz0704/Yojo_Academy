@@ -4,7 +4,7 @@
 // They change every 5 seconds while it is open, and the next pop-up starts with the banner after the last one shown.
 // If a browser extension hides the picture, or it does not load, the banner is shown as text. Names here avoid words
 // like "advert", which ad blockers look for.
-// Never on the projector, the admin page or the challenge pages, and never while someone is filling in a form.
+// Never on the projector, the admin page, the challenge pages or the path quiz, and never while someone is filling in a form.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import "./IdleBanners.css";
@@ -13,7 +13,7 @@ const IDLE_MS = 30_000;
 const OPEN_MS = 2_000;
 const SEEN = "caw-banner-opened";
 const SLIDE_MS = 5_000;
-const QUIET = /^\/(projector|admin|challenges)(\/|$)/;
+const QUIET = /^\/(projector|admin|challenges|path-quiz)(\/|$)/;
 const BANNERS = [
   { img: "career-soft-skills", title: "Career & Soft Skills Readiness", caption: "Build the professional skills that make you job-ready.", href: "https://yojoacademy.com/#training", label: "Explore training" },
   { img: "student-to-professional", title: "From Student to Cybersecurity Professional", caption: "Build your future-ready IT career with us.", href: "https://yojoacademy.com/#training", label: "Explore training" },

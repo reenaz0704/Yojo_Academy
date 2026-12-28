@@ -4,7 +4,6 @@ import "../components/EntryAnimation.css";
 import CipherRain from "@/components/CipherRain";
 import IdleBanners from "@/components/IdleBanners";
 import Interactions from "@/components/Interactions";
-import PathQuiz from "@/components/PathQuiz";
 import ScrollFX from "@/components/ScrollFX";
 
 export const metadata: Metadata = {
@@ -35,7 +34,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ScrollFX />
         {children}
         <IdleBanners />
-        <PathQuiz />
       </body>
     </html>
   );

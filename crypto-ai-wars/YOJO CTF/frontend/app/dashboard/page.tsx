@@ -16,12 +16,9 @@ export default function Dashboard() {
   const [d, setD] = useState<Dash | null>(null);
 
   useEffect(() => {
-    const load = () => api.get<Dash>("/dashboard").then(setD).catch((e) => {
+    api.get<Dash>("/dashboard").then(setD).catch((e) => {
       if (e instanceof ApiError && e.status === 401) router.push("/login");
     });
-    load();
-    addEventListener("caw:path-saved", load); // the path quiz was just finished on top of this page
-    return () => removeEventListener("caw:path-saved", load);
   }, []);
 
   const kpis = d ? [
@@ -42,7 +39,7 @@ export default function Dashboard() {
             <div className="kicker">// OPERATIVE CONSOLE</div>
             <h1 className="page-title">{d ? <Decrypt text={d.display_name} /> : "Dashboard"}</h1>
             {d && <span className="tag cat" style={{ marginTop: 10 }}>{d.phase.replace("_", " ")}</span>}
-            {d?.path && <p style={{ margin: "10px 0 0" }}>Your path: <b>{d.path}</b> <button type="button" className="btn btn-ghost" onClick={() => dispatchEvent(new Event("caw:show-path"))}>What it means</button></p>}
+            {d && <p style={{ margin: "10px 0 0" }}>{d.path ? <>Your path: <b>{d.path}</b>. <Link href="/path-quiz">See what it means</Link></> : <>Offensive, Defensive or GRC? <Link href="/path-quiz">Take the path quiz</Link></>}</p>}
           </header>
           <svg className="ring" viewBox="0 0 120 120" aria-label={`Completion ${d?.completion_pct ?? 0}%`}>
             <circle cx="60" cy="60" r="50" className="ring-bg" />
