@@ -9,16 +9,19 @@ import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import { api, ApiError } from "@/lib/api";
 
-type Dash = { display_name: string; rank: number | null; total_competitors: number; score: number; solved: number; remaining: number; total_challenges: number; completion_pct: number; first_bloods: number; phase: string; };
+type Dash = { display_name: string; rank: number | null; total_competitors: number; score: number; solved: number; remaining: number; total_challenges: number; completion_pct: number; first_bloods: number; phase: string; path: string | null; };
 
 export default function Dashboard() {
   const router = useRouter();
   const [d, setD] = useState<Dash | null>(null);
 
   useEffect(() => {
-    api.get<Dash>("/dashboard").then(setD).catch((e) => {
+    const load = () => api.get<Dash>("/dashboard").then(setD).catch((e) => {
       if (e instanceof ApiError && e.status === 401) router.push("/login");
     });
+    load();
+    addEventListener("caw:path-saved", load); // the path quiz was just finished on top of this page
+    return () => removeEventListener("caw:path-saved", load);
   }, []);
 
   const kpis = d ? [
@@ -39,6 +42,7 @@ export default function Dashboard() {
             <div className="kicker">// OPERATIVE CONSOLE</div>
             <h1 className="page-title">{d ? <Decrypt text={d.display_name} /> : "Dashboard"}</h1>
             {d && <span className="tag cat" style={{ marginTop: 10 }}>{d.phase.replace("_", " ")}</span>}
+            {d?.path && <p style={{ margin: "10px 0 0" }}>Your path: <b>{d.path}</b> <button type="button" className="btn btn-ghost" onClick={() => dispatchEvent(new Event("caw:show-path"))}>What it means</button></p>}
           </header>
           <svg className="ring" viewBox="0 0 120 120" aria-label={`Completion ${d?.completion_pct ?? 0}%`}>
             <circle cx="60" cy="60" r="50" className="ring-bg" />

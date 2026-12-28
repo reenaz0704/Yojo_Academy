@@ -55,6 +55,7 @@ def dashboard(db: Session = Depends(get_db), user: User = Depends(current_user))
         "total_challenges": total_published,
         "completion_pct": round(100 * solved / total_published) if total_published else 0,
         "first_bloods": first_bloods,
+        "path": ((user.survey or {}).get("quiz") or {}).get("path"),
         "phase": comp_svc.effective_phase(comp).value,
     }
 

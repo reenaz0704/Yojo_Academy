@@ -105,6 +105,10 @@ class NotesReq(BaseModel):
     body: str = Field(max_length=20000)
 
 
+class PathQuizReq(BaseModel):
+    answers: list[int] = Field(max_length=20)
+
+
 # --- admin --------------------------------------------------------------
 class CompetitionConfigReq(BaseModel):
     name: str | None = None

@@ -99,7 +99,7 @@ class User(Base):
     department: Mapped[str | None] = mapped_column(String(120), nullable=True)
     year_of_study: Mapped[str | None] = mapped_column(String(40), nullable=True)
     registration_number: Mapped[str | None] = mapped_column(String(80), nullable=True)
-    # {"career_cyber", "career_path", "workshop_rating", "workshop_topic"}; empty for accounts made before 28 Dec.
+    # {"career_cyber", "career_path", "workshop_rating", "workshop_topic", "quiz"}; empty for accounts made before 28 Dec.
     survey: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
     team_id: Mapped[int | None] = mapped_column(ForeignKey("teams.id", ondelete="SET NULL"), nullable=True)
