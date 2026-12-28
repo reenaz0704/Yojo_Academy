@@ -99,6 +99,8 @@ class User(Base):
     department: Mapped[str | None] = mapped_column(String(120), nullable=True)
     year_of_study: Mapped[str | None] = mapped_column(String(40), nullable=True)
     registration_number: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    # {"career_cyber", "career_path", "workshop_rating", "workshop_topic"}; empty for accounts made before 28 Dec.
+    survey: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
     team_id: Mapped[int | None] = mapped_column(ForeignKey("teams.id", ondelete="SET NULL"), nullable=True)
     created_at: Mapped[dt.datetime] = _ts()
@@ -130,7 +132,7 @@ class Team(Base):
     captain_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     locked: Mapped[bool] = mapped_column(Boolean, default=False)  # set at competition start
     # The other members, as the leader typed them: they have no accounts, the team shares the leader's login.
-    # [{"full_name", "registration_number", "email", "mobile", "department", "year_of_study"}]; the college is the leader's.
+    # [{"full_name", "registration_number", "email", "mobile", "department", "year_of_study", "career_cyber", "career_path"}]; the college is the leader's.
     roster: Mapped[list[dict] | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[dt.datetime] = _ts()
 

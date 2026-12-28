@@ -104,7 +104,8 @@ def test_malformed_answers_rejected(fake_docker, ans):
 def test_opening_the_lab_or_clicking_submit_alone_pays_nothing(fake_docker):
     h = login("open6@x.io")
     start(h)
-    assert client.get(f"{P}/progress", headers=h).json() == {"completed": False, "completed_at": None, "xp": 0, "max_xp": 50, "attempts": 0}
+    assert client.get(f"{P}/progress", headers=h).json() == {"completed": False, "completed_at": None, "xp": 0, "max_xp": 50, "attempts": 0,
+                                                                    "locked_by": None, "submitted": False, "tries_left": 1000}
 
 
 def test_concurrent_submissions_award_once(fake_docker):

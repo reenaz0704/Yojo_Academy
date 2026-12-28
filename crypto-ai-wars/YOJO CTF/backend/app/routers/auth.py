@@ -139,6 +139,30 @@ def _is_mobile(value: str) -> bool:
     return value.isascii() and value.isdigit() and len(value) == 10
 
 
+WORKSHOP_RATINGS = ("Excellent", "Good", "Average", "Poor", "I did not attend")  # same list in the register page
+
+
+def _career(cyber: str, path: str, who: str = "") -> dict:
+    """The career answers of one person. The other path is needed, and kept, only after a "No"."""
+    cyber, path = cyber.strip(), path.strip()
+    if cyber not in ("Yes", "No"):
+        raise HTTPException(422, f"{who}{'please' if who else 'Please'} answer: Do you want to continue your career in cyber security?")
+    if cyber == "No" and not path:
+        raise HTTPException(422, f"{who}{'please' if who else 'Please'} answer: Which path do you want to choose?")
+    return {"career_cyber": cyber, "career_path": path if cyber == "No" else ""}
+
+
+def _survey(req: RegisterReq) -> dict:
+    out = _career(req.career_cyber, req.career_path)
+    if req.workshop_rating not in WORKSHOP_RATINGS:
+        raise HTTPException(422, "Please answer: How did you like the workshop?")
+    attended = req.workshop_rating != "I did not attend"
+    topic = req.workshop_topic.strip()
+    if attended and not topic:
+        raise HTTPException(422, "Please answer: Which topic did you find interesting?")
+    return {**out, "workshop_rating": req.workshop_rating, "workshop_topic": topic if attended else ""}
+
+
 def _check_team(req: RegisterReq) -> tuple[str, list[dict]]:
     """The team name and the other members' details, or a 422 that says what to fix."""
     name = " ".join(req.team_name.split())
@@ -177,7 +201,7 @@ def _check_member(n: int, m: TeamMemberReq) -> dict:
         row["email"] = validate_email(row["email"], check_deliverability=False).normalized.lower()
     except EmailNotValidError:
         raise HTTPException(422, f"Team member {n}: please enter a valid email.")
-    return row
+    return {**row, **_career(m.career_cyber, m.career_path, f"Team member {n}: ")}
 
 
 @router.post("/register", response_model=UserOut)
@@ -201,6 +225,7 @@ def register(req: RegisterReq, request: Request, response: Response, db: Session
         raise HTTPException(422, "Mobile number must be exactly 10 digits.")
     if req.participation not in ("single", "leader"):
         raise HTTPException(422, "Please choose: single player or team leader.")
+    survey = _survey(req)
     team_name, roster = _check_team(req) if req.participation == "leader" else (None, [])
 
     if problem := password_problem(req.password):
@@ -236,6 +261,7 @@ def register(req: RegisterReq, request: Request, response: Response, db: Session
         department=req.department.strip(),
         year_of_study=req.year_of_study.strip(),
         registration_number=req.registration_number.strip(),
+        survey=survey,
         team=team,
     )
     db.add(user)

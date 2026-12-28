@@ -26,6 +26,8 @@ class TeamMemberReq(BaseModel):
     mobile: str = Field(default="", max_length=20)
     department: str = Field(default="", max_length=120)
     year_of_study: str = Field(default="", max_length=40)
+    career_cyber: str = Field(default="", max_length=3)  # "Yes" or "No"
+    career_path: str = Field(default="", max_length=120)  # only when "No"
 
 
 class RegisterReq(BaseModel):
@@ -38,6 +40,10 @@ class RegisterReq(BaseModel):
     department: str | None = Field(default=None, max_length=120)
     year_of_study: str | None = Field(default=None, max_length=40)
     registration_number: str | None = Field(default=None, max_length=80)
+    career_cyber: str = Field(default="", max_length=3)  # "Yes" or "No"
+    career_path: str = Field(default="", max_length=120)  # only when "No"
+    workshop_rating: str = Field(default="", max_length=40)
+    workshop_topic: str = Field(default="", max_length=200)  # empty when they did not attend
     participation: str = Field(default="", max_length=10)  # "single" or "leader"
     team_name: str = Field(default="", max_length=120)
     members: list[TeamMemberReq] = Field(default_factory=list, max_length=100)  # everyone except the leader; no team size rule, the cap only stops abuse

@@ -186,7 +186,7 @@ def participants(db: Session = Depends(get_db)):
             {
                 "id": u.id, "full_name": u.full_name, "email": u.email, "mobile": u.mobile,
                 "college": u.college, "department": u.department, "year_of_study": u.year_of_study,
-                "registration_number": u.registration_number,
+                "registration_number": u.registration_number, "survey": u.survey or {},
                 "team": u.team.name if u.team else None,
                 "members": (u.team.roster or []) if u.team else [],
                 "suspended": u.is_suspended, "created_at": u.created_at.isoformat(),
@@ -309,17 +309,21 @@ def export(what: str, db: Session = Depends(get_db)):
     buf = io.StringIO()
     w = csv.writer(buf)
     if what == "participants":
-        w.writerow(["id", "full_name", "email", "mobile", "college", "department", "year", "reg_no", "team", "participant_type"])
+        w.writerow(["id", "full_name", "email", "mobile", "college", "department", "year", "reg_no", "team", "participant_type",
+                    "career_in_cyber_security", "other_career_path", "workshop_rating", "interesting_topic"])
         # One row per person: the leader, who has the account, then the other members of the team.
         for u in db.scalars(select(User).where(User.role == Role.participant).order_by(User.id)):
+            s = u.survey or {}
             w.writerow([_csv_safe(x) for x in [
                 u.id, u.full_name, u.email, u.mobile, u.college, u.department, u.year_of_study,
                 u.registration_number, u.team.name if u.team else "", "Team leader" if u.team else "Single player",
+                s.get("career_cyber", ""), s.get("career_path", ""), s.get("workshop_rating", ""), s.get("workshop_topic", ""),
             ]])
             for m in (u.team.roster or []) if u.team else []:
                 w.writerow([_csv_safe(x) for x in [
                     "", m["full_name"], m["email"], m["mobile"], u.college, m.get("department", ""),
                     m.get("year_of_study", ""), m["registration_number"], u.team.name, "Team member",
+                    m.get("career_cyber", ""), m.get("career_path", ""), "", "",
                 ]])
     elif what == "scoreboard":
         comp = comp_svc.get_competition(db)
