@@ -1,4 +1,4 @@
-"""One-by-one labs (owner, 28 Dec): the next lab opens after any judged answer, a wrong answer leaves one more try."""
+"""One-by-one labs (owner, 28 Dec): the next lab opens only after a correct answer, a wrong answer can be tried again."""
 import os, tempfile, uuid
 os.environ.setdefault("MISSION_DB", os.path.join(tempfile.mkdtemp(), "tone.db"))
 os.environ.setdefault("MISSION_API_SECRET", "test-secret")
@@ -17,7 +17,7 @@ def lab(monkeypatch):
 
     def start(sid, eh, m="INT-01", code="", env=None, host=""):
         live.add(sid)
-        flags[sid] = code
+        flags[sid] = FLAGS[sid] = code
         return (f"c-{sid}", f"n-{sid}", host)
     monkeypatch.setattr(main, "INTERNAL_ONLY", False)
     monkeypatch.setattr(docker_lab, "start", start)
@@ -25,7 +25,6 @@ def lab(monkeypatch):
     monkeypatch.setattr(docker_lab, "is_running", lambda sid: sid in live)
     with db.tx() as c:
         c.execute("DELETE FROM m_sessions")
-        c.execute("INSERT OR IGNORE INTO m_config(key,value) VALUES('tries_since', datetime('now'))")
     flags["live"] = live
     return flags
 
@@ -41,18 +40,40 @@ class Student:
     def post(self, mid, path, body=None):
         return client.post(f"/api/{SLUG[mid]}/{path}", headers=self.h, json=body or {})
 
-    def quiz(self, mid):
-        return self.post(mid, "quiz/submit", {"answers": [0] * len(quiz.QUIZZES[mid])})
+    def quiz(self, mid, right=None):
+        """Send a quiz with the first `right` answers correct (all of them by default)."""
+        key = [q["answer"] for q in quiz.QUIZZES[mid]]
+        right = len(key) if right is None else right
+        return self.post(mid, "quiz/submit", {"answers": [a if i < right else (a + 1) % 4 for i, a in enumerate(key)]})
 
     def answer(self, mid, text):
         s = self.post(mid, "session/start").json()
         return self.post(mid, "submit", {"session_id": s["session_id"], "answer": text})
 
     def reach(self, mid):
-        """Answer every lab before `mid` once, wrongly."""
+        """Solve every lab before `mid` with its real answer."""
         for x in main.LAB_ORDER[:main.LAB_ORDER.index(mid)]:
-            r = self.quiz(x) if x in quiz.QUIZZES else self.answer(x, WRONG.get(main.MISSIONS[SLUG[x]].get("check"), "wrong, answer"))
-            assert r.status_code == 200, (x, r.text)
+            assert self.solve(x), x
+
+    def solve(self, mid):
+        if mid in quiz.QUIZZES:
+            return self.quiz(mid).json()["progress"]["solved"]
+        s = self.post(mid, "session/start").json()
+        return self.post(mid, "submit", {"session_id": s["session_id"], "answer": right_answer(mid, s["session_id"])}).json()["accepted"]
+
+
+FLAGS = {}
+
+
+def right_answer(mid, sid):
+    check = main.MISSIONS[SLUG[mid]].get("check")
+    if check == "flag":
+        return FLAGS[sid]
+    if check == "count":
+        return str(main.subdomains.expected_count() if mid == "SUB-01" else main.MISSION7_EXPECTED)
+    if check == "date":
+        return main.domaindate.expected().isoformat()
+    return ", ".join(sorted(main.fingerprint.expected()))
 
 
 WRONG = {"flag": "YOJO_wrong_1", "count": "999", "date": "2001-01-31"}
@@ -71,82 +92,76 @@ def test_only_the_first_lab_is_open_at_the_start():
     assert s.quiz("REC-01").status_code == 403 and s.post("REC-01", "lesson/complete").status_code == 403
 
 
-def test_wrong_answers_alone_open_every_lab_in_turn():
+def test_right_answers_open_every_lab_in_turn():
     s = Student()
     s.reach(main.LAB_ORDER[-1])
     assert s.get(main.LAB_ORDER[-1], "progress").json()["locked_by"] is None
 
 
-def test_wrong_gives_no_xp_opens_the_next_and_leaves_one_more_try(lab):
+def test_wrong_answers_never_open_the_next_lab_in_any_lab():
+    s = Student()
+    for i, mid in enumerate(main.LAB_ORDER[:-1]):
+        nxt = main.LAB_ORDER[i + 1]
+        for _ in range(3):
+            r = s.quiz(mid, 0) if mid in quiz.QUIZZES else s.answer(mid, WRONG.get(main.MISSIONS[SLUG[mid]].get("check"), "wrong, answer"))
+            assert r.status_code == 200 and r.json()["awarded"] == 0, (mid, r.text)
+        assert s.get(nxt, "progress").json()["locked_by"] == mid
+        assert s.post(nxt, "session/start").status_code == 403
+        assert s.solve(mid), mid
+        assert s.get(nxt, "progress").json()["locked_by"] is None
+
+
+def test_the_lab_can_be_started_again_after_wrong_answers_and_still_pays_full_xp(lab):
     s = Student()
     s.reach("INFO-01")
-    r = s.answer("INFO-01", "YOJO_wrong_1").json()
-    assert not r["accepted"] and r["awarded"] == 0 and r["progress"]["tries_left"] == 1
-    assert s.get("DOM-01", "progress").json()["locked_by"] is None
-    assert s.get("SUB-01", "progress").json()["locked_by"] == "DOM-01"
+    for _ in range(5):
+        r = s.answer("INFO-01", "YOJO_wrong_1").json()
+        assert not r["accepted"] and r["progress"]["xp"] == 0
+        sid = s.get("INFO-01", "session/current").json()["session_id"]
+        assert s.post("INFO-01", "session/stop", {"session_id": sid}).status_code == 200
+        assert s.post("INFO-01", "session/start").status_code == 200
     sid = s.get("INFO-01", "session/current").json()["session_id"]
     r = s.answer("INFO-01", lab[sid]).json()
     assert r["accepted"] and r["awarded"] == 50
 
 
-def test_two_wrong_answers_close_the_lab():
-    s = Student()
-    s.reach("INFO-01")
-    s.answer("INFO-01", "YOJO_wrong_1")
-    sid = s.get("INFO-01", "session/current").json()["session_id"]
-    r = s.post("INFO-01", "submit", {"session_id": sid, "answer": "YOJO_wrong_2"}).json()
-    assert r["progress"]["tries_left"] == 0 and r["progress"]["xp"] == 0
-    assert s.post("INFO-01", "submit", {"session_id": sid, "answer": "YOJO_wrong_3"}).status_code == 409
-    s.post("INFO-01", "session/stop", {"session_id": sid})
-    assert s.post("INFO-01", "session/start").status_code == 409
-
-
-def test_badly_written_answers_use_no_try():
+def test_badly_written_answer_does_not_solve():
     s = Student()
     s.reach("DOM-01")
     assert s.answer("DOM-01", "not a date").status_code == 422
-    p = s.get("DOM-01", "progress").json()
-    assert p["tries_left"] == 2 and not p["submitted"]
+    assert not s.get("DOM-01", "progress").json()["solved"]
 
 
-def test_many_answers_at_once_use_two_tries_only():
+def test_quiz_opens_the_next_lab_from_60_percent_and_pays_the_first_try_only():
+    s, n = Student(), len(quiz.QUIZZES["INT-01"])
+    need = -(-n * main.QUIZ_PASS // 100)
+    low = s.quiz("INT-01", need - 1).json()
+    assert low["scored_attempt"] and not low["progress"]["solved"]
+    assert s.post("INT-01", "lesson/complete").json()["progress"]["completed"] is False
+    assert s.get("REC-01", "progress").json()["locked_by"] == "INT-01"
+    r = s.quiz("INT-01", need).json()
+    assert r["awarded"] == 0 and r["progress"]["solved"] and r["progress"]["completed"]
+    assert s.get("REC-01", "progress").json()["locked_by"] is None
+    assert s.quiz("INT-01", 0).json()["progress"]["solved"]  # a worse try later locks nothing
+
+
+def test_solved_lab_can_be_replayed_for_no_xp(lab):
     s = Student()
     s.reach("INFO-01")
-    sid = s.post("INFO-01", "session/start").json()["session_id"]
-    with ThreadPoolExecutor(12) as ex:
-        codes = list(ex.map(lambda i: s.post("INFO-01", "submit", {"session_id": sid, "answer": f"YOJO_x_{i}"}).status_code, range(12)))
-    assert codes.count(200) == 2 and codes.count(409) == 10
-
-
-def test_quiz_pays_the_first_try_only_and_allows_one_more():
-    s = Student()
-    first = s.quiz("INT-01").json()
-    second = s.quiz("INT-01").json()
-    assert first["scored_attempt"] and second["awarded"] == 0
-    assert s.quiz("INT-01").status_code == 409
-
-
-def test_cleared_lab_can_be_replayed(lab):
-    s = Student()
-    s.reach("INFO-01")
-    sid = s.post("INFO-01", "session/start").json()["session_id"]
-    assert s.answer("INFO-01", lab[sid]).json()["accepted"]
-    for _ in range(3):
-        r = s.answer("INFO-01", "YOJO_wrong_1")
-        assert r.status_code == 200
+    assert s.solve("INFO-01")
+    assert s.answer("INFO-01", "YOJO_wrong_1").status_code == 200
+    sid = s.get("INFO-01", "session/current").json()["session_id"]
     r = s.answer("INFO-01", lab[sid]).json()
     assert r["accepted"] and r["awarded"] == 0
 
 
-def test_answers_from_before_the_rule_still_leave_two_tries():
+def test_labs_opened_by_a_wrong_answer_before_this_rule_close_again():
     s = Student()
     s.reach("INFO-01")
     s.answer("INFO-01", "YOJO_wrong_1")
-    s.answer("INFO-01", "YOJO_wrong_2")
-    with db.tx() as c:
-        c.execute("UPDATE m_submissions SET created='2026-01-01 00:00:00'")
-    p = s.get("INFO-01", "progress").json()
-    assert p["tries_left"] == 2 and p["locked_by"] is None
+    with db.tx() as c:  # as the old rule left it: an answer in DOM-01 while INFO-01 was only answered wrongly
+        c.execute("INSERT INTO m_submissions(email,session_id,mission,answer,accepted) SELECT email,'x','DOM-01','2001-01-31',0 FROM m_submissions ORDER BY rowid DESC LIMIT 1")
+    assert s.get("DOM-01", "progress").json()["locked_by"] == "INFO-01"
 
 
 def test_students_do_not_affect_each_other():

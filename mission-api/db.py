@@ -32,7 +32,6 @@ def init():
         _add_col(c, 'm_sessions', 'lab_code_hash', 'TEXT')
         _add_col(c, 'm_sessions', 'lab_tries', 'INTEGER DEFAULT 0')
         _add_col(c, 'm_sessions', 'lab_host', 'TEXT')
-        c.execute("INSERT OR IGNORE INTO m_config(key,value) VALUES('tries_since', datetime('now'))")
         c.execute("CREATE INDEX IF NOT EXISTS submissions_by_user ON m_submissions(email, mission)")
         c.execute("CREATE INDEX IF NOT EXISTS attempts_by_user ON m_attempts(email, mission)")
         c.execute("CREATE UNIQUE INDEX IF NOT EXISTS lab_host_unique ON m_sessions(lab_host) WHERE lab_host IS NOT NULL")

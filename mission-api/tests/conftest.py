@@ -8,5 +8,4 @@ def any_order(request, monkeypatch):
         return
     import main
     monkeypatch.setattr(main, "locked_by", lambda c, email, mid: None)
-    monkeypatch.setattr(main, "MAX_TRIES", 1000)
     monkeypatch.setattr(main, "MAX_ACTIVE", 1000)
