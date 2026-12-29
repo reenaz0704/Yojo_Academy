@@ -22,11 +22,12 @@ from app.models import (
 from app.schemas import SubmitFlagReq, UnlockHintReq
 from app.security.crypto import verify_flag_digest
 from app.security.deps import client_ip, competitor_key, current_user, require_csrf
-from app.services import competition as comp_svc, progression, scoring
+from app.services import competition as comp_svc, feedback, progression, scoring
 from app.services.events import publish
 
 router = APIRouter(prefix="/api", tags=["submissions"])
 
+ENDED = "You have ended your CTF, so no more answers are accepted."
 _FLAG_RE = re.compile(rf"^{re.escape(settings.flag_format_prefix)}\{{[^}}]{{1,200}}\}}$")
 
 
@@ -42,6 +43,8 @@ def submit_flag(
     comp = comp_svc.get_competition(db)
     if not comp_svc.submissions_open(comp):
         raise HTTPException(403, comp_svc.phase_reason(comp))
+    if feedback.ended_early(user):
+        raise HTTPException(403, ENDED)
     if settings.require_email_verification and not user.email_verified:
         raise HTTPException(403, "Please verify your email address before submitting flags.")
 
@@ -182,6 +185,8 @@ def unlock_hint(
         raise HTTPException(403, "Hints are disabled for this competition.")
     if not comp_svc.submissions_open(comp):
         raise HTTPException(403, comp_svc.phase_reason(comp))
+    if feedback.ended_early(user):
+        raise HTTPException(403, ENDED)
 
     hint = db.get(Hint, req.hint_id)
     if hint is None:

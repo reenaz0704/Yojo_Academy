@@ -7,7 +7,7 @@ import io
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.core.database import aware, get_db, utcnow
@@ -21,13 +21,15 @@ from app.models import (
     CompetitionMode,
     CompetitionPhase,
     FlagSubmission,
+    InvestigationNote,
     Role,
+    ScoreEvent,
     Team,
     User,
 )
 from app.schemas import AnnouncementReq, CompetitionConfigReq, DbId
 from app.security.deps import current_user, require_admin, require_csrf
-from app.services import competition as comp_svc
+from app.services import competition as comp_svc, feedback
 from app.services.events import publish
 from app.services.scoreboard import build_scoreboard
 
@@ -64,6 +66,7 @@ def overview(db: Session = Depends(get_db)):
     comp = comp_svc.get_competition(db)
     total_users = db.scalar(select(func.count()).select_from(User).where(User.role == Role.participant)) or 0
     total_teams = db.scalar(select(func.count()).select_from(Team)) or 0
+    members = sum(len(r or []) for r in db.scalars(select(Team.roster)))  # they have no accounts of their own
     subs = db.scalar(select(func.count()).select_from(FlagSubmission)) or 0
     ok_subs = db.scalar(select(func.count()).select_from(FlagSubmission).where(FlagSubmission.correct)) or 0
 
@@ -79,6 +82,7 @@ def overview(db: Session = Depends(get_db)):
         "phase": comp_svc.effective_phase(comp).value,
         "stored_phase": comp.phase.value,
         "totals": {
+            "people": total_users + members,
             "participants": total_users,
             "teams": total_teams,
             "submissions": subs,
@@ -201,15 +205,38 @@ def manage_participant(user_id: DbId, action: str, db: Session = Depends(get_db)
     u = db.get(User, user_id)
     if u is None or u.role != Role.participant:
         raise HTTPException(404, "Participant not found.")
+    email = u.email
     if action == "suspend":
         u.is_suspended = True
     elif action == "reactivate":
         u.is_suspended = False
+    elif action == "reopen":  # the player pressed End CTF by mistake
+        db.refresh(u, with_for_update=True)
+        u.survey = {k: v for k, v in (u.survey or {}).items() if k != "ended_at"}
+    elif action == "delete":
+        _delete_participant(db, u)
     else:
         raise HTTPException(404, "Unknown action.")
-    _audit(db, admin, f"participant.{action}", target=u.email)
+    _audit(db, admin, f"participant.{action}", target=email)
     db.commit()
+    if action == "delete":
+        publish("scoreboard_dirty", {})
     return {"status": "ok"}
+
+
+def _delete_participant(db: Session, u: User) -> None:
+    """Remove a suspended account for good, with its points, answers and team."""
+    if not u.is_suspended:
+        raise HTTPException(409, "Suspend this account first, then delete it.")
+    team = u.team
+    last = team is not None and not db.scalar(select(func.count()).select_from(User).where(User.team_id == team.id, User.id != u.id))
+    keys = [f"u:{u.id}"] + ([f"t:{team.id}"] if last else [])
+    # These two are kept by competitor, not by account; everything else goes with the account (ON DELETE CASCADE).
+    db.execute(delete(ScoreEvent).where(ScoreEvent.competitor_key.in_(keys)))
+    db.execute(delete(InvestigationNote).where(InvestigationNote.competitor_key.in_(keys)))
+    db.execute(delete(User).where(User.id == u.id))
+    if last:
+        db.execute(delete(Team).where(Team.id == team.id))
 
 
 @router.get("/challenges")
@@ -328,6 +355,21 @@ def export(what: str, db: Session = Depends(get_db)):
                     "", m["full_name"], m["email"], m["mobile"], u.college, m.get("department", ""),
                     m.get("year_of_study", ""), m["registration_number"], u.team.name, "Team member",
                     m.get("career_cyber", ""), m.get("career_path", ""), "", "", "", "", "", "",
+                ]])
+    elif what == "feedback":
+        w.writerow(["team", "full_name", "email", "mobile", "college", "department", "year", "reg_no", "ctf", "difficulty",
+                    "organisation", "recommend", "workshops", "workshop_day", "liked_topic", "favourite_trainer",
+                    "career_in_cyber_security", "yojo_solutions", "other_career", "remarks", "sent_at_utc"])
+        for u in db.scalars(select(User).where(User.role == Role.participant).order_by(User.id)):
+            done = feedback.answers(u)
+            for p in feedback.people(u):
+                if not (a := done.get(str(p["person"]))):
+                    continue
+                w.writerow([_csv_safe(x) for x in [
+                    u.team.name if u.team else "Single player", p["full_name"], p["email"], p["mobile"], p["college"],
+                    p["department"], p["year_of_study"], p["registration_number"], a["overall"], a["difficulty"],
+                    a["organisation"], a["recommend"], a["workshops"], a["workshop"], a["topic"], a["trainer"], a["career_cyber"],
+                    a["yojo_interest"], a["career_path"], a["remarks"], a["at"][:19].replace("T", " "),
                 ]])
     elif what == "scoreboard":
         comp = comp_svc.get_competition(db)

@@ -28,7 +28,7 @@ from app.models import (
 )
 from app.schemas import NotesReq
 from app.security.deps import competitor_key, current_user, require_csrf
-from app.services import competition as comp_svc, progression
+from app.services import competition as comp_svc, feedback, progression
 
 router = APIRouter(prefix="/api/challenges", tags=["challenges"])
 
@@ -226,7 +226,7 @@ def challenge_detail(code: str, db: Session = Depends(get_db), user: User = Depe
         ],
         "hints_enabled": comp.hints_enabled,
         "notes": note.body if note else "",
-        "submissions_open": comp_svc.submissions_open(comp),
+        "submissions_open": comp_svc.submissions_open(comp) and not feedback.ended_early(user),
     }
 
 

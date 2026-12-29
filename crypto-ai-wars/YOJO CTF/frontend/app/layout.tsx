@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import "../components/EntryAnimation.css";
 import CipherRain from "@/components/CipherRain";
+import FeedbackGate from "@/components/FeedbackGate";
 import IdleBanners from "@/components/IdleBanners";
 import Interactions from "@/components/Interactions";
 import ScrollFX from "@/components/ScrollFX";
@@ -34,6 +35,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ScrollFX />
         {children}
         <IdleBanners />
+        <FeedbackGate />
       </body>
     </html>
   );

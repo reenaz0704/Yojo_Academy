@@ -32,6 +32,7 @@ from app.models import (
     Team,
     User,
 )
+from app.security.deps import competitor_key
 from app.services import competition as comp_svc
 
 
@@ -91,9 +92,13 @@ def build_scoreboard(db: Session, comp: Competition) -> list[dict]:
     fb = {key: n for key, n in db.execute(fb_q).all()}
 
     names = _display_names(db)
+    # A suspended account takes no place on the board.
+    suspended = {competitor_key(u) for u in db.scalars(select(User).where(User.is_suspended))}
 
     entries = []
     for key, total, last_at in rows:
+        if key in suspended:
+            continue
         if total <= 0 and total_solves.get(key, 0) == 0:
             continue
         entries.append(

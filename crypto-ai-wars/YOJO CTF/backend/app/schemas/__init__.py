@@ -109,6 +109,22 @@ class PathQuizReq(BaseModel):
     answers: list[int] = Field(max_length=20)
 
 
+class FeedbackReq(BaseModel):
+    person: int = 0
+    overall: str = Field("", max_length=40)
+    difficulty: str = Field("", max_length=40)
+    organisation: str = Field("", max_length=40)
+    recommend: str = Field("", max_length=40)
+    workshops: str = Field("", max_length=40)
+    workshop: str = Field("", max_length=60)
+    topic: str = Field("", max_length=200)
+    trainer: str = Field("", max_length=60)
+    career_cyber: str = Field("", max_length=40)
+    yojo_interest: str = Field("", max_length=40)
+    career_path: str = Field("", max_length=120)
+    remarks: str = Field("", max_length=1000)
+
+
 # --- admin --------------------------------------------------------------
 class CompetitionConfigReq(BaseModel):
     name: str | None = None

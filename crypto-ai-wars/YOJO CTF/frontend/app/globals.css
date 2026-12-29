@@ -811,3 +811,26 @@ html, body { overflow-x: clip; }
 /* the category badge shares its class name with the About category panels: keep badge spacing */
 .tag.cat { padding: 3px 8px; }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+/* ---- End CTF, under the challenges ---- */
+.end-ctf { margin-top: 28px; max-width: 760px; }
+.end-ctf h2 { margin: 0 0 10px; font-size: 20px; }
+.end-sure { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; color: var(--text); cursor: pointer; }
+.end-sure input { width: 18px; height: 18px; accent-color: var(--accent); }
+/* ---- Admin: participants ---- */
+.people-search { max-width: 420px; margin: 14px 0; }
+.people tbody tr { cursor: pointer; }
+.people-name { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--text); text-align: left; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.person-box { position: fixed; inset: 0; margin: auto; width: min(860px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; color: var(--text); }
+.person-box::backdrop { background: rgba(3, 8, 18, .72); }
+.person-box h2 { margin: 0; font-size: 22px; }
+.person-box h3 { margin: 22px 0 10px; font-size: 16px; }
+.person-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 22px; margin: 0; }
+.person-grid dt { font-size: 12px; color: var(--text-dim); }
+.person-grid dd { margin: 2px 0 0; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.person-member { border: 1px solid var(--line); border-radius: var(--r); padding: 14px; margin-bottom: 10px; }
+
+/* the player's own place on the scoreboard and after the feedback form */
+.your-rank { display: flex; align-items: center; gap: 18px; margin: 18px 0; padding: 16px 20px; border-color: var(--gold); }
+.your-rank .v { font-family: var(--font-display); font-size: 34px; font-weight: 800; line-height: 1; }
+.your-rank strong { font-size: 18px; }
+table.board tr.mine td { background: rgba(var(--lime-rgb), .1); font-weight: 700; }

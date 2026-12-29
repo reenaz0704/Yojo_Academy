@@ -5,6 +5,7 @@ import Link from "next/link";
 import { CheckCircle2, Radar, Lock } from "lucide-react";
 import Decrypt from "@/components/Decrypt";
 import HashTicker from "@/components/HashTicker";
+import EndCtf from "@/components/EndCtf";
 import LockedNotice from "@/components/LockedNotice";
 import Points from "@/components/Points";
 import { Download, Flag, Lightbulb } from "lucide-react";
@@ -162,6 +163,7 @@ function ArenaInner() {
             </ChallengeCard>
           ))}
         </div>
+        {started && <EndCtf />}
         {lockedStep !== null && <LockedNotice step={lockedStep} list={list ?? []} started={started} onClose={() => setLockedStep(null)} />}
       </main>
       <Footer />

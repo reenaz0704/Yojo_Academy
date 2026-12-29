@@ -34,6 +34,7 @@ def submit_quiz(req: PathQuizReq, db: Session = Depends(get_db), user: User = De
     if len(req.answers) != path_quiz.QUIZ_LENGTH or any(a not in (0, 1, 2) for a in req.answers):
         raise HTTPException(422, "Please answer every question.")
     result = path_quiz.score(user.id, req.answers)
+    db.refresh(user, with_for_update=True)  # the feedback form writes to the same column
     user.survey = {**(user.survey or {}), "quiz": result}
     db.commit()
     return result

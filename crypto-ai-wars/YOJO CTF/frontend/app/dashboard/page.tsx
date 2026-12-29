@@ -22,7 +22,7 @@ export default function Dashboard() {
   }, []);
 
   const kpis = d ? [
-    ["Rank", d.rank ? `#${d.rank}` : "—"],
+    [d.rank ? `Rank of ${d.total_competitors}` : "Rank", d.rank ? `#${d.rank}` : "—"],
     ["Score", d.score],
     ["Solved", `${d.solved}/${d.total_challenges}`],
     ["First blood", d.first_bloods],

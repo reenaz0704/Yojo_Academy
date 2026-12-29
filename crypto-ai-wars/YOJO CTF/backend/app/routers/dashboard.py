@@ -45,6 +45,7 @@ def dashboard(db: Session = Depends(get_db), user: User = Depends(current_user))
     rank = next((e["rank"] for e in board if e["competitor_key"] == ckey), None)
 
     return {
+        "competitor_key": ckey,
         "display_name": user.team.name if user.team else user.full_name,
         "mode": comp.mode.value,
         "rank": rank,

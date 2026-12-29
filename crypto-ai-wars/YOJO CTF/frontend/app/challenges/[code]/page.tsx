@@ -176,6 +176,7 @@ export default function ChallengePage() {
   const [d, setD] = useState<Detail | null>(null);
   const [flag, setFlag] = useState("");
   const [msg, setMsg] = useState<{ t: string; ok: boolean } | null>(null);
+  const [last, setLast] = useState(false);
   const [next, setNext] = useState<{ code: string; name: string } | null>(null);
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
@@ -186,7 +187,7 @@ export default function ChallengePage() {
     try { const det = await api.get<Detail>(`/challenges/${code}`); setD(det); setNotes(det.notes); }
     catch (e) { if (e instanceof ApiError && e.status === 401) router.push("/login"); else setBlocked(e instanceof ApiError ? e.message : "Could not load this challenge."); }
   }
-  useEffect(() => { setMsg(null); setNext(null); setFlag(""); load(); }, [code]);
+  useEffect(() => { setMsg(null); setNext(null); setLast(false); setFlag(""); load(); }, [code]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -199,6 +200,7 @@ export default function ChallengePage() {
       // A forfeit/closed result is not a win, but the lab is now done — reload to lock it.
       const terminal = ok || r.result === "forfeited" || r.result === "closed";
       setMsg({ t: r.message, ok }); if (r.next) setNext(r.next);
+      setLast(!r.next && ["correct", "incorrect", "forfeited"].includes(r.result));
       setFx({ kind: ok ? "correct" : "wrong", key: Date.now() });
       if (terminal) { setFlag(""); load(); }
     } catch (e) { setMsg({ t: e instanceof ApiError ? e.message : "Submission failed.", ok: false }); setFx({ kind: "wrong", key: Date.now() }); }
@@ -303,6 +305,7 @@ export default function ChallengePage() {
               </div>
               {msg && <p className={`${msg.ok ? "ok" : "err"}${fx?.kind === "correct" && msg.ok ? " flag-correct" : ""}`} style={{ marginTop: 10, display: "inline-block" }}>{msg.ok ? "✔ " : ""}{msg.t}</p>}
               {next && <p style={{ marginTop: 12 }}><Link href={`/challenges/${next.code}`} className="btn btn-primary">Go to the next lab</Link></p>}
+              {last && <div style={{ marginTop: 12 }}><p>That was the last lab. You can go back to any lab you got wrong, or end your CTF.</p><Link href="/challenges#end-ctf" className="btn btn-primary">Go to End CTF</Link></div>}
             </div>
           </div>
 

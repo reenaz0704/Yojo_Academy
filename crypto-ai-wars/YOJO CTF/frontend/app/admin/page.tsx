@@ -3,11 +3,12 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
+import PersonDetails from "@/components/PersonDetails";
 import { api, ApiError } from "@/lib/api";
 
 type Overview = {
   phase: string; stored_phase: string;
-  totals: { participants: number; teams: number; submissions: number; successful_submissions: number; failed_submissions: number };
+  totals: { people: number; participants: number; teams: number; submissions: number; successful_submissions: number; failed_submissions: number };
   challenge_solve_rates: { code: string; name: string; solves: number; status: string }[];
   top: { rank: number; name: string; total: number }[];
 };
@@ -17,8 +18,8 @@ const TABS = ["Overview", "Challenges", "Participants", "Monitoring"] as const;
 const CONTROLS = {
   start: { label: "Start competition", done: "Competition started.", ask: "Start the competition for everyone now?\n\nMission 1 opens, answers are accepted and registration closes." },
   pause: { label: "Pause", done: "Competition paused.", ask: "Pause the competition?\n\nAnswers and hints stop until you press Resume. Scores are kept." },
-  resume: { label: "Resume", done: "Competition running again.", ask: "Resume the competition?\n\nAnswers and hints are accepted again." },
-  end: { label: "End competition", done: "Competition ended.", ask: "End the competition for everyone?\n\nNo more answers are accepted. Scores are kept." },
+  resume: { label: "Resume", done: "Competition running again.", ask: "Resume the competition?\n\nAnswers and hints are accepted again. Players who ended their own CTF early stay finished." },
+  end: { label: "End competition", done: "Competition ended.", ask: "End the competition for everyone?\n\nNo more answers are accepted. Scores are kept. Every player gets the feedback form." },
 } as const;
 type Control = keyof typeof CONTROLS;
 const CONTROLS_FOR: Record<string, Control[]> = {
@@ -35,13 +36,16 @@ const PHASE_TEXT: Record<string, string> = {
   results_published: "Ended, and the results are published.",
 };
 
-const career = (a: any) => a.career_cyber && `Career in cyber security: ${a.career_cyber}${a.career_path ? `, wants ${a.career_path}` : ""}`;
+// One lower-case line per account, so the search finds a leader or a member by any of their details.
+const searchText = (p: any) => [p, ...p.members].flatMap((x) => [x.full_name, x.email, x.mobile, x.registration_number, x.department]).concat(p.college, p.team || "single player", p.suspended ? "suspended" : "active").filter(Boolean).join(" ").toLowerCase();
 
 export default function Admin() {
   const router = useRouter();
   const [tab, setTab] = useState<(typeof TABS)[number]>("Overview");
   const [ov, setOv] = useState<Overview | null>(null);
   const [participants, setParticipants] = useState<any[]>([]);
+  const [find, setFind] = useState("");
+  const [openId, setOpenId] = useState<number | null>(null);
   const [subs, setSubs] = useState<any[]>([]);
   const [susp, setSusp] = useState<any>(null);
   const [audit, setAudit] = useState<any[]>([]);
@@ -77,7 +81,19 @@ export default function Admin() {
   }
 
   async function challengeAction(code: string, a: string) { try { await api.post(`/admin/challenges/${code}/${a}`); note(`${code} ${a}`); loadOverview(); } catch (e) { fail(e); } }
-  async function participantAction(id: number, a: string) { try { await api.post(`/admin/participants/${id}/${a}`); note(`participant ${a}`); api.get<{ participants: any[] }>("/admin/participants").then((d) => setParticipants(d.participants)); } catch (e) { fail(e); } }
+  async function participantAction(p: any, a: string) {
+    if (a === "delete" && !confirm(`Delete ${p.full_name} (${p.email}) for good?\n\n${p.team ? `The whole team "${p.team}" (${p.members.length + 1} people), its` : "Their"} answers, points and feedback are deleted too. This cannot be undone.`)) return;
+    if (a === "reopen" && !confirm(`Let ${p.team || p.full_name} answer challenges again?`)) return;
+    try {
+      await api.post(`/admin/participants/${p.id}/${a}`);
+      note({ suspend: "Account suspended.", reactivate: "Account active again.", delete: "Account deleted.", reopen: "They can continue the CTF." }[a] ?? "Done.");
+      if (a === "delete") setOpenId(null);
+      setParticipants((await api.get<{ participants: any[] }>("/admin/participants")).participants);
+      loadOverview();
+    } catch (e) { fail(e); }
+  }
+  const shown = participants.filter((p) => find.toLowerCase().split(/\s+/).every((w) => searchText(p).includes(w)));
+  const opened = participants.find((p) => p.id === openId);
 
   return (
     <>
@@ -107,7 +123,7 @@ export default function Admin() {
         {tab === "Overview" && ov && (
           <>
             <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))" }}>
-              {[["Participants", ov.totals.participants], ["Teams", ov.totals.teams], ["Submissions", ov.totals.submissions], ["Correct", ov.totals.successful_submissions], ["Failed", ov.totals.failed_submissions]].map(([l, v]) => (
+              {[["Total participants", ov.totals.people], ["Accounts", ov.totals.participants], ["Teams", ov.totals.teams], ["Submissions", ov.totals.submissions], ["Correct", ov.totals.successful_submissions], ["Failed", ov.totals.failed_submissions]].map(([l, v]) => (
                 <div key={l} className="kpi"><div className="v">{v}</div><div className="l">{l}</div></div>
               ))}
             </div>
@@ -137,14 +153,21 @@ export default function Admin() {
 
         {tab === "Participants" && (
           <div className="card">
-            <div className="row-wrap"><h3 style={{ margin: 0 }}>Participants ({participants.length} accounts, {participants.reduce((n, p) => n + 1 + p.members.length, 0)} people)</h3><div className="spacer" /><a className="btn" href={`${base}/api/admin/export/participants`}>Export CSV</a></div>
-            <table className="board"><thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>College</th><th>Team</th><th>Status</th><th></th></tr></thead>
-              <tbody>{participants.map((p) => (
-                <tr key={p.id}><td>{p.full_name}{(p.survey?.career_cyber || p.survey?.quiz) && <details><summary className="hint">Answers</summary>{p.survey.quiz && <div className="hint">Path quiz: {p.survey.quiz.path} (Offensive {p.survey.quiz.percentages.Offensive}%, Defensive {p.survey.quiz.percentages.Defensive}%, GRC {p.survey.quiz.percentages.GRC}%)</div>}{p.survey.career_cyber && <div className="hint">{career(p.survey)}</div>}{p.survey.workshop_rating && <div className="hint">Workshop: {p.survey.workshop_rating}</div>}{p.survey.workshop_topic && <div className="hint">Interesting topic: {p.survey.workshop_topic}</div>}</details>}</td><td className="mono">{p.email}</td><td className="mono">{p.mobile || "—"}</td><td>{p.college || "—"}</td><td>{p.team || "Single player"}{p.members.length > 0 && <details><summary className="hint">{p.members.length + 1} people</summary>{p.members.map((m: any) => <div key={m.registration_number} className="hint">{[m.full_name, m.registration_number, m.department, m.year_of_study, m.email, m.mobile, career(m)].filter(Boolean).join(" · ")}</div>)}</details>}</td>
+            <div className="row-wrap" style={{ gap: 8 }}><h3 style={{ margin: 0 }}>Participants ({participants.length} accounts, {participants.reduce((n, p) => n + 1 + p.members.length, 0)} people)</h3><div className="spacer" />
+              <a className="btn" href={`${base}/api/admin/export/feedback`}>Feedback CSV ({participants.reduce((n, p) => n + Object.keys(p.survey?.feedback ?? {}).length, 0)})</a>
+              <a className="btn" href={`${base}/api/admin/export/participants`}>Export CSV</a></div>
+            <input type="search" className="input people-search" placeholder="Search name, email, phone, college or team" aria-label="Search participants" value={find} onChange={(e) => setFind(e.target.value)} />
+            <p className="hint" role="status">{find.trim() ? `${shown.length} of ${participants.length} accounts found. ` : ""}Click a row to see all details.</p>
+            <table className="board people"><thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>College</th><th>Team</th><th>Status</th><th></th></tr></thead>
+              <tbody>{shown.map((p) => (
+                <tr key={p.id} onClick={() => setOpenId(p.id)}><td><button type="button" className="people-name">{p.full_name}</button></td><td className="mono">{p.email}</td><td className="mono">{p.mobile || "\u2014"}</td><td>{p.college || "\u2014"}</td><td>{p.team || "Single player"}{p.members.length > 0 && <div className="hint">{p.members.length + 1} people</div>}</td>
                   <td>{p.suspended ? <span className="tag extreme">suspended</span> : <span className="tag">active</span>}</td>
-                  <td>{p.suspended ? <button className="btn btn-ghost" onClick={() => participantAction(p.id, "reactivate")}>Reactivate</button> : <button className="btn btn-ghost" onClick={() => participantAction(p.id, "suspend")}>Suspend</button>}</td></tr>
+                  <td onClick={(e) => e.stopPropagation()}>{p.suspended
+                    ? <><button className="btn btn-ghost" onClick={() => participantAction(p, "reactivate")}>Reactivate</button><button className="btn btn-ghost" style={{ color: "var(--error)" }} onClick={() => participantAction(p, "delete")}>Delete</button></>
+                    : <button className="btn btn-ghost" onClick={() => participantAction(p, "suspend")}>Suspend</button>}</td></tr>
               ))}</tbody>
             </table>
+            {opened && <PersonDetails key={opened.id} p={opened} onClose={() => setOpenId(null)} onAction={(a) => participantAction(opened, a)} />}
           </div>
         )}
 
