@@ -30,7 +30,7 @@ export default function About() {
             <ul className="spec">
               <li><b>What</b><span>Crypto AI Wars: a Capture The Flag cyber competition.</span></li>
               <li><b>Goal</b><span>Hunt AI-era threats and break real cryptography, under pressure.</span></li>
-              <li><b>Board</b><span>17 challenges · 2 categories · 10,200 points · 1 champion.</span></li>
+              <li><b>Board</b><span>19 challenges · 2 categories · 12,350 points · 1 champion.</span></li>
             </ul>
           </div>
           <div className="about-core" data-sr aria-hidden="true"><PeerNet /><span className="net-cap">64 PEERS · 1 LEDGER · 0 SINGLE POINTS OF FAILURE</span></div>
@@ -83,7 +83,7 @@ export default function About() {
 
         <section style={{ marginTop: 24 }}>
           <div className="kicker sec-kick" data-sr>// 03 · THE LEVELS</div>
-          <h2 data-sr>Your path to 10,200</h2>
+          <h2 data-sr>Your path to 12,350</h2>
           <LevelPath />
         </section>
 
