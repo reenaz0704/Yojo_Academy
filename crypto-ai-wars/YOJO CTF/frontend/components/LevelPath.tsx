@@ -1,10 +1,10 @@
 "use client";
-// The 19 labs as a game map: four stages light up one by one as the path scrolls into view (--p from ScrollFX).
+// The 20 labs as a game map: four stages light up one by one as the path scrolls into view (--p from ScrollFX).
 const LEVELS = [
   { n: "01", css: "easy", stage: "Stage 1", labs: "Labs 1 to 2", pts: "200 to 250", desc: "The warm-up. Solve each one to open the next." },
   { n: "02", css: "medium", stage: "Stage 2", labs: "Labs 3 to 8", pts: "300 to 550", desc: "The longest stretch. Look closely at every file you are given." },
   { n: "03", css: "hard", stage: "Stage 3", labs: "Lab 9", pts: "600", desc: "One mission that stands between you and the final stage." },
-  { n: "04", css: "extreme", stage: "Stage 4", labs: "Labs 10 to 19", pts: "650 to 1,100", desc: "The biggest points on the board, for those who get this far." },
+  { n: "04", css: "extreme", stage: "Stage 4", labs: "Labs 10 to 20", pts: "650 to 1,150", desc: "The biggest points on the board, for those who get this far." },
 ];
 export default function LevelPath() {
   return (
@@ -19,7 +19,7 @@ export default function LevelPath() {
           </div>
         </div>
       ))}
-      <div className="lvl-total">TOTAL ON THE BOARD · <b>12,350 PTS</b></div>
+      <div className="lvl-total">TOTAL ON THE BOARD · <b>13,500 PTS</b></div>
     </div>
   );
 }
