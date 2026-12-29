@@ -1,7 +1,7 @@
 "use client";
 // Owner, 29 Dec: when the CTF is over, nobody can skip the feedback form.
 // Time is up for everyone: a notice with the End CTF button covers every page. A player who ended early goes straight to the form.
-// It lets this device go once a form was sent from it; a team shares one login, so each member is asked on their own device.
+// A team shares one login: every device stays on the form until every member has sent theirs (owner, 29 Dec).
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Flag } from "lucide-react";
@@ -10,9 +10,6 @@ import { api } from "@/lib/api";
 export type Due = "time" | "own" | null;
 const CHECK_MS = 30_000;
 const FREE = /^\/(feedback|admin|projector|login|register|forgot|reset)/;
-const sentKey = (account: number) => `caw-feedback-${account}`;
-export const markSent = (account: number) => { try { localStorage.setItem(sentKey(account), "1"); } catch { /* private mode */ } };
-const wasSent = (account: number) => { try { return !!localStorage.getItem(sentKey(account)); } catch { return false; } };
 
 export default function FeedbackGate() {
   const path = usePathname() || "/";
@@ -26,11 +23,11 @@ export default function FeedbackGate() {
     let live = true;
     const check = () => {
       if (document.hidden || !document.cookie.includes("caw_csrf=")) return; // not looking, or not logged in
-      api.get<{ account: number; due: Due }>("/feedback/due").then((r) => {
+      api.get<{ due: Due; begun: boolean }>("/feedback/due").then((r) => {
         if (!live) return;
-        const due = wasSent(r.account) ? null : r.due;
-        setTimeUp(due === "time");
-        if (due === "own") router.replace("/feedback");
+        const straight = !!r.due && (r.due === "own" || r.begun); // the notice was already answered
+        setTimeUp(!!r.due && !straight);
+        if (straight) router.replace("/feedback");
       }).catch(() => { /* logged out, or the server is busy: ask again later */ });
     };
     check();

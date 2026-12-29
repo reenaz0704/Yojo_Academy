@@ -5,13 +5,13 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
-import { markSent, type Due } from "@/components/FeedbackGate";
+import type { Due } from "@/components/FeedbackGate";
 import YourRank, { type Me } from "@/components/YourRank";
 import { api, ApiError } from "@/lib/api";
 import "./feedback.css";
 
 type Person = { person: number; done: boolean; full_name: string; registration_number: string; email: string; mobile: string; college: string; department: string; year_of_study: string };
-type State = { account: number; due: Due; people: Person[] };
+type State = { due: Due; people: Person[] };
 type Q = { key: string; label: string; labelFor?: (a: Record<string, string>) => string; options?: string[]; list?: string[]; max?: number; show?: (a: Record<string, string>) => boolean };
 
 const RATING = ["Excellent", "Good", "Average", "Poor"];
@@ -66,7 +66,14 @@ export default function Feedback() {
 
   const left = s?.people.filter((p) => !p.done) ?? [];
   const me = left.find((p) => p.person === who);
-  const open = !!s?.due && left.length > 0 && !sent;
+  const locked = !!s?.due && left.length > 0; // nobody leaves before every member has sent the form
+  // Waiting for the others: let go as soon as the last one has sent it from another device.
+  useEffect(() => {
+    if (!sent || !locked) return;
+    const timer = setInterval(() => { if (!document.hidden) load(); }, 20_000);
+    return () => clearInterval(timer);
+  }, [sent, locked]);
+  const open = locked && !sent;
   const asked = PARTS.flatMap((p) => p.questions).filter((q) => !q.show || q.show(a));
 
   async function submit(e: React.FormEvent) {
@@ -84,7 +91,6 @@ export default function Feedback() {
     try {
       // Only the questions on screen: an answer hidden by a later change of mind is not sent.
       await api.post("/feedback", { person: me!.person, ...Object.fromEntries(asked.map((q) => [q.key, a[q.key].trim()])) });
-      markSent(s!.account);
       setSent(me!.full_name);
       setA({}); setWho(null);
       await load();
@@ -98,7 +104,7 @@ export default function Feedback() {
   const need = (key: string) => missing === key && <p className="err" role="alert">Please answer this question.</p>;
   return (
     <>
-      {s && !open && <Nav />}
+      {s && !locked && <Nav />}
       <main className="container feedback" style={{ paddingTop: 28, paddingBottom: 40 }}>
         <header className="page-head">
           <div className="kicker">// CRYPTO AI WARS</div>
@@ -113,10 +119,10 @@ export default function Feedback() {
             <h2 ref={title} tabIndex={-1}>{sent ? `Thank you, ${sent}` : "Thank you"}</h2>
             <p>{sent ? "Your feedback is saved." : "Your feedback is already saved."}</p>
             {rank && <YourRank me={rank} />}
-            {left.length > 0 && <p><b>Still to fill in the form:</b> {left.map((p) => p.full_name).join(", ")}. They can do it here or on their own device with the team login.</p>}
+            {left.length > 0 && <p><b>Still to fill in the form:</b> {left.map((p) => p.full_name).join(", ")}. This page stays open until everyone in the team has answered. They can do it here or on their own device with the team login.</p>}
             <div className="row-wrap">
               {left.length > 0 && <button type="button" className="btn btn-primary" onClick={() => setSent("")}>Next team member</button>}
-              <Link href="/scoreboard" className="btn">Scoreboard</Link>
+              {!left.length && <Link href="/scoreboard" className="btn btn-primary">Scoreboard</Link>}
             </div>
           </div>
         ) : !s.due ? (

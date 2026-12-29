@@ -18,7 +18,6 @@ def get_feedback(db: Session = Depends(get_db), user: User = Depends(current_use
     done = fb.answers(user)
     path = {c.id for c in progression.ordered_visible(db)}
     return {
-        "account": user.id,
         "due": fb.due(db, user),
         "can_end": user.role == Role.participant and comp_svc.missions_open(comp_svc.get_competition(db)),
         "unanswered": len(path - progression.answered_ids(db, competitor_key(user))),
@@ -29,8 +28,8 @@ def get_feedback(db: Session = Depends(get_db), user: User = Depends(current_use
 @router.get("/feedback/due")
 def feedback_due(db: Session = Depends(get_db), user: User = Depends(current_user)):
     """The small check that open pages repeat: is it over for this player, with a form still missing?"""
-    missing = len(fb.answers(user)) < len(fb.people(user))
-    return {"account": user.id, "due": fb.due(db, user) if missing else None}
+    done = fb.answers(user)
+    return {"due": fb.due(db, user) if len(done) < len(fb.people(user)) else None, "begun": bool(done)}
 
 
 @router.post("/feedback/end", dependencies=[Depends(require_csrf)])
