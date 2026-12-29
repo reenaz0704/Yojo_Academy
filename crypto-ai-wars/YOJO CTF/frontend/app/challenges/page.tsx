@@ -104,7 +104,7 @@ function ArenaInner() {
           </div>
         </header>
         <div className="tiers" data-sr>
-          {[["easy","Easy","3 labs"],["medium","Medium","10 labs"],["hard","Hard","1 lab"]].map(([k,l,p]) => (
+          {[["easy","Easy","6 labs"],["medium","Medium","10 labs"],["hard","Hard","1 lab"]].map(([k,l,p]) => (
             <span key={k} className={`tier tier-${k}`}><i />{l}<b>{p}</b></span>))}
         </div>
         <Points cols={3} items={[

@@ -817,7 +817,16 @@ html, body { overflow-x: clip; }
 .end-sure { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; color: var(--text); cursor: pointer; }
 .end-sure input { width: 18px; height: 18px; accent-color: var(--accent); }
 /* ---- Admin: participants ---- */
+.people-views { gap: 8px; margin: 14px 0 0; }
 .people-search { max-width: 420px; margin: 14px 0; }
+.people-bar { position: sticky; bottom: 12px; z-index: 5; box-shadow: 0 6px 24px rgba(30, 11, 58, .2); display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0; padding: 12px 14px; border: 1px solid var(--accent); border-radius: var(--r); background: var(--panel-hi); }
+.people-group { margin-top: 22px; }
+.people-group h4 { margin: 0 0 8px; font-size: 17px; }
+.people-group h4 span { margin-left: 8px; font-size: 14px; font-weight: 500; color: var(--text-dim); }
+.people-scroll { overflow-x: auto; }
+.people td .hint { margin: 2px 0 0; }
+.people input[type="checkbox"] { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.people tr[data-ticked] td { background: var(--panel-hi); }
 .people tbody tr { cursor: pointer; }
 .people-name { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--text); text-align: left; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .person-box { position: fixed; inset: 0; margin: auto; width: min(860px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; color: var(--text); }

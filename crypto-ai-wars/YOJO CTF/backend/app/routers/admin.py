@@ -27,7 +27,7 @@ from app.models import (
     Team,
     User,
 )
-from app.schemas import AnnouncementReq, CompetitionConfigReq, DbId
+from app.schemas import AnnouncementReq, CompetitionConfigReq, DbId, ParticipantsReq
 from app.security.deps import current_user, require_admin, require_csrf
 from app.services import competition as comp_svc, feedback
 from app.services.events import publish
@@ -222,6 +222,26 @@ def manage_participant(user_id: DbId, action: str, db: Session = Depends(get_db)
     if action == "delete":
         publish("scoreboard_dirty", {})
     return {"status": "ok"}
+
+
+@router.post("/participants-many/{action}", dependencies=[Depends(require_csrf)])
+def manage_participants(action: str, req: ParticipantsReq, db: Session = Depends(get_db), admin: User = Depends(current_user)):
+    """The same actions for every ticked account at once: all of them or none."""
+    if action not in ("suspend", "reactivate", "delete"):
+        raise HTTPException(404, "Unknown action.")
+    users = db.scalars(select(User).where(User.id.in_(req.ids), User.role == Role.participant)).all()
+    if len(users) != len(set(req.ids)):
+        raise HTTPException(409, "Some of these accounts are gone. Refresh the page and tick them again.")
+    for u in users:
+        _audit(db, admin, f"participant.{action}", target=u.email)
+        if action == "delete":
+            _delete_participant(db, u)
+        else:
+            u.is_suspended = action == "suspend"
+    db.commit()
+    if action == "delete":
+        publish("scoreboard_dirty", {})
+    return {"status": "ok", "count": len(users)}
 
 
 def _delete_participant(db: Session, u: User) -> None:

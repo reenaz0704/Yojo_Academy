@@ -43,7 +43,7 @@ export default function FeedbackGate() {
     <dialog ref={box} className="card pad-lg locked-notice" aria-labelledby="time-up" onCancel={(e) => e.preventDefault()} onClose={() => box.current?.showModal()}>
       <Flag size={30} color="var(--accent)" />
       <h2 id="time-up">The CTF is over</h2>
-      <p>Your challenges are submitted and your score is saved. Click End CTF, then fill in the feedback form.</p>
+      <p>Your challenges are submitted and your score is saved. Click End CTF, fill in the feedback form and get your certificate.</p>
       <div className="row-wrap"><button type="button" className="btn btn-primary" onClick={() => router.push("/feedback")}>End CTF</button></div>
     </dialog>
   );

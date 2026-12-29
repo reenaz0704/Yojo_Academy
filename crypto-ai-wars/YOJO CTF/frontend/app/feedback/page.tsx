@@ -1,16 +1,18 @@
 "use client";
 // The feedback form (owner, 29 Dec). It opens after End CTF, has no skip, and every question must be answered.
+// The mascot congratulates first; the participation certificate comes after the form.
 // The options are checked again in backend/app/services/feedback.py: keep both lists the same.
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import type { Due } from "@/components/FeedbackGate";
+import Certificates from "@/components/Certificates";
 import YourRank, { type Me } from "@/components/YourRank";
 import { api, ApiError } from "@/lib/api";
 import "./feedback.css";
 
-type Person = { person: number; done: boolean; full_name: string; registration_number: string; email: string; mobile: string; college: string; department: string; year_of_study: string };
+type Person = { team: string; certificate: string; person: number; done: boolean; full_name: string; registration_number: string; email: string; mobile: string; college: string; department: string; year_of_study: string };
 type State = { due: Due; people: Person[] };
 type Q = { key: string; label: string; labelFor?: (a: Record<string, string>) => string; options?: string[]; list?: string[]; max?: number; show?: (a: Record<string, string>) => boolean };
 
@@ -39,6 +41,8 @@ const PARTS: { title: string; note?: (a: Record<string, string>) => string; ques
 ];
 const DETAILS: [keyof Person, string][] = [["full_name", "Name"], ["registration_number", "Registration number"], ["college", "College"], ["department", "Department"], ["year_of_study", "Year of study"], ["email", "Email"], ["mobile", "Mobile"]];
 
+const bravoKey = (s: State) => `caw-bravo-${s.people[0].email}`; // students share computers
+
 export default function Feedback() {
   const title = useRef<HTMLHeadingElement>(null);
   const [s, setS] = useState<State | null>(null);
@@ -50,11 +54,13 @@ export default function Feedback() {
   const [missing, setMissing] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const [greeted, setGreeted] = useState(true);
 
   async function load() {
     try {
       const r = await api.get<State>("/feedback");
       setS(r);
+      setGreeted(!!sessionStorage.getItem(bravoKey(r)));
       if (r.people.length === 1) setWho(0);
       if (r.people.some((p) => p.done)) api.get<Me>("/dashboard").then(setRank).catch(() => {});
     } catch (e) {
@@ -101,6 +107,20 @@ export default function Feedback() {
     setBusy(false);
   }
 
+  if (open && !greeted) return (
+    <main className="container" style={{ paddingTop: 28, paddingBottom: 40 }}>
+      <section className="card bravo">
+        <div className="bravo-pic"><img src="/brand/mascot-thumbs-up.webp" width={900} height={784} alt="The Yojo Solutions husky gives a thumbs up" /></div>
+        <div>
+          <div className="kicker">// CTF COMPLETED</div>
+          <h1 className="page-title" tabIndex={-1} ref={(el) => el?.focus()}>Congratulations!</h1>
+          <p>{s!.people.length > 1 ? <>Well done, team <b>{s!.people[0].team}</b>.</> : <>Well done, <b>{s!.people[0].full_name}</b>.</>} You have successfully completed the Crypto AI Wars CTF.</p>
+          <p>One last step: fill in the feedback form, and your participation certificate is ready to download.</p>
+          <button type="button" className="btn btn-primary" onClick={() => { sessionStorage.setItem(bravoKey(s!), "1"); setGreeted(true); scrollTo(0, 0); }}>Continue to the feedback form</button>
+        </div>
+      </section>
+    </main>
+  );
   const need = (key: string) => missing === key && <p className="err" role="alert">Please answer this question.</p>;
   return (
     <>
@@ -109,12 +129,12 @@ export default function Feedback() {
         <header className="page-head">
           <div className="kicker">// CRYPTO AI WARS</div>
           <h1 className="page-title">Feedback</h1>
-          {open && <p className="hint">Your challenges are submitted. Please answer every question. It takes about 2 minutes.</p>}
+          {open && <p className="hint">Please answer every question. It takes about 2 minutes. Your certificate opens after you submit.</p>}
         </header>
         {signedOut ? (
           <div className="card pad-lg"><h2>Please log in</h2><p>The form belongs to your CTF account.</p><Link href="/login" className="btn btn-primary">Login</Link></div>
         ) : !s ? (err ? <p className="err" role="alert">{err}</p> : <div className="skeleton" style={{ height: 320 }} />)
-        : sent || (s.due && !left.length) ? (
+        : sent || (s.due && !left.length) ? (<>
           <div className="card pad-lg">
             <h2 ref={title} tabIndex={-1}>{sent ? `Thank you, ${sent}` : "Thank you"}</h2>
             <p>{sent ? "Your feedback is saved." : "Your feedback is already saved."}</p>
@@ -125,6 +145,7 @@ export default function Feedback() {
               {!left.length && <Link href="/scoreboard" className="btn btn-primary">Scoreboard</Link>}
             </div>
           </div>
+          <Certificates list={s.people} /></>
         ) : !s.due ? (
           <div className="card pad-lg"><h2>The form is not open yet</h2><p>It opens after you end your CTF, or when the CTF ends for everyone.</p><Link href="/challenges" className="btn btn-primary">Go to the challenges</Link></div>
         ) : (

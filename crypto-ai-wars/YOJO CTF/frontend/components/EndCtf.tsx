@@ -28,7 +28,7 @@ export default function EndCtf() {
     <section id="end-ctf" className="card pad-lg end-ctf">
       <h2>{over ? "Your CTF is over" : "Finished? End your CTF"}</h2>
       {over ? <p>Your challenges are submitted and your score is saved. {s.people.every((p) => p.done) ? "Thank you for your feedback." : "Please fill in the feedback form."}</p> : <>
-        <p>This submits your challenges and opens the feedback form. After that {team ? "nobody in your team" : "you"} can{team ? "" : "not"} answer {team ? "any more challenges" : "any more challenges"}.</p>
+        <p>This submits your challenges and opens the feedback form. Your participation certificate comes after it. After that {team ? "nobody in your team" : "you"} can{team ? "" : "not"} answer {team ? "any more challenges" : "any more challenges"}.</p>
         <p><b>{s.unanswered === 0 ? "You have answered every challenge." : `${s.unanswered} ${s.unanswered === 1 ? "challenge has" : "challenges have"} no answer yet.`}</b></p>
         <label className="end-sure"><input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} /> {team ? "Our whole team wants" : "I want"} to end the CTF and submit</label>
       </>}

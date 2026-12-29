@@ -109,6 +109,10 @@ class PathQuizReq(BaseModel):
     answers: list[int] = Field(max_length=20)
 
 
+class ParticipantsReq(BaseModel):
+    ids: list[DbId] = Field(min_length=1, max_length=2000)
+
+
 class FeedbackReq(BaseModel):
     person: int = 0
     overall: str = Field("", max_length=40)
