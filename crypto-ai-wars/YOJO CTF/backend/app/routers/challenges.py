@@ -33,16 +33,17 @@ from app.services import competition as comp_svc, feedback, progression
 router = APIRouter(prefix="/api/challenges", tags=["challenges"])
 
 
-def _open_challenge(db: Session, code: str, ckey: str) -> Challenge:
+def _open_challenge(db: Session, code: str, user: User) -> Challenge:
     """The published challenge, or 404 if it is not visible and 403 if it is still locked or the event has not started."""
     comp = comp_svc.get_competition(db)
-    if not comp_svc.missions_open(comp):
+    preview = progression.can_preview(user)
+    if not preview and not comp_svc.missions_open(comp):
         raise HTTPException(403, comp_svc.phase_reason(comp))
     path = progression.ordered_visible(db)
     ch = next((c for c in path if c.code == code.upper()), None)
     if ch is None:
         raise HTTPException(404, "Challenge not found.")
-    if ch.id not in progression.unlocked_ids(path, progression.answered_ids(db, ckey)):
+    if not preview and ch.id not in progression.unlocked_ids(path, progression.answered_ids(db, competitor_key(user))):
         raise HTTPException(403, progression.LOCKED_MESSAGE)
     return ch
 
@@ -120,7 +121,8 @@ def _hidden_card(step: int) -> dict:
 def list_challenges(db: Session = Depends(get_db), user: User = Depends(current_user)):
     comp = comp_svc.get_competition(db)
     started = comp_svc.missions_open(comp)
-    if not started:
+    preview = progression.can_preview(user)
+    if not started and not preview:
         count = len(progression.ordered_visible(db))
         return {
             "challenges": [_hidden_card(step) for step in range(1, count + 1)],
@@ -144,21 +146,21 @@ def list_challenges(db: Session = Depends(get_db), user: User = Depends(current_
             _card(
                 ch,
                 step=step,
-                locked=ch.id not in unlocked,
+                locked=not preview and ch.id not in unlocked,
                 solved=ch.id in my_awarded,
                 closed=ch.id in my_completed,
                 solves=solves.get(ch.id, 0),
                 first_blood_key=fb.get(ch.id),
             )
         )
-    return {"challenges": out, "started": started, "flag_format": f"{settings.flag_format_prefix}{{...}}"}
+    return {"challenges": out, "started": True, "preview": preview, "flag_format": f"{settings.flag_format_prefix}{{...}}"}
 
 
 @router.get("/{code}")
 def challenge_detail(code: str, db: Session = Depends(get_db), user: User = Depends(current_user)):
     comp = comp_svc.get_competition(db)
     ckey = competitor_key(user)
-    ch = _open_challenge(db, code, ckey)
+    ch = _open_challenge(db, code, user)
     solve_row = db.scalar(
         select(ChallengeSolve).where(
             ChallengeSolve.competitor_key == ckey, ChallengeSolve.challenge_id == ch.id
@@ -226,7 +228,7 @@ def challenge_detail(code: str, db: Session = Depends(get_db), user: User = Depe
         ],
         "hints_enabled": comp.hints_enabled,
         "notes": note.body if note else "",
-        "submissions_open": comp_svc.submissions_open(comp) and not feedback.ended_early(user),
+        "submissions_open": comp_svc.submissions_open(comp) and not feedback.ended_early(user) and not progression.can_preview(user),
     }
 
 
@@ -234,7 +236,7 @@ def challenge_detail(code: str, db: Session = Depends(get_db), user: User = Depe
 def download_evidence(
     code: str, attachment_id: int, db: Session = Depends(get_db), user: User = Depends(current_user)
 ):
-    ch = _open_challenge(db, code, competitor_key(user))
+    ch = _open_challenge(db, code, user)
     att = next((a for a in ch.attachments if a.id == attachment_id), None)
     if att is None:
         raise HTTPException(404, "Attachment not found.")
@@ -258,7 +260,7 @@ def download_evidence(
 @router.post("/notes", dependencies=[Depends(require_csrf)])
 def save_notes(req: NotesReq, db: Session = Depends(get_db), user: User = Depends(current_user)):
     ckey = competitor_key(user)
-    ch = _open_challenge(db, req.challenge_code, ckey)
+    ch = _open_challenge(db, req.challenge_code, user)
     note = db.scalar(
         select(InvestigationNote).where(
             InvestigationNote.competitor_key == ckey, InvestigationNote.challenge_id == ch.id

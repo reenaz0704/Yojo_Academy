@@ -11,9 +11,18 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.database import aware, utcnow
-from app.models import Challenge, ChallengeSolve, ChallengeStatus, FlagSubmission
+from app.models import Challenge, ChallengeSolve, ChallengeStatus, FlagSubmission, Role, User
 
+PREVIEW_MESSAGE = "This account can only look at the challenges. It cannot submit answers or open hints."
 LOCKED_MESSAGE = "This challenge is locked. Submit an answer for the previous challenge to open it."
+
+
+def can_preview(user: User) -> bool:
+    """An organiser who may read every challenge at any time, also before the start (owner, 29 Dec).
+
+    Given to one admin account at a time, on the server: users.survey["preview"] = true. It never scores.
+    """
+    return user.role == Role.admin and (user.survey or {}).get("preview") is True
 
 
 def ordered_visible(db: Session) -> list[Challenge]:

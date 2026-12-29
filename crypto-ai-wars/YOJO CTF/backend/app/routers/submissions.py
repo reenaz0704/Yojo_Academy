@@ -43,6 +43,8 @@ def submit_flag(
     comp = comp_svc.get_competition(db)
     if not comp_svc.submissions_open(comp):
         raise HTTPException(403, comp_svc.phase_reason(comp))
+    if progression.can_preview(user):
+        raise HTTPException(403, progression.PREVIEW_MESSAGE)
     if feedback.ended_early(user):
         raise HTTPException(403, ENDED)
     if settings.require_email_verification and not user.email_verified:
@@ -185,6 +187,8 @@ def unlock_hint(
         raise HTTPException(403, "Hints are disabled for this competition.")
     if not comp_svc.submissions_open(comp):
         raise HTTPException(403, comp_svc.phase_reason(comp))
+    if progression.can_preview(user):
+        raise HTTPException(403, progression.PREVIEW_MESSAGE)
     if feedback.ended_early(user):
         raise HTTPException(403, ENDED)
 

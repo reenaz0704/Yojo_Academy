@@ -45,6 +45,7 @@ function ArenaInner() {
   const [list, setList] = useState<Ch[] | null>(null);
   const [stats, setStats] = useState<{ score: number; solved: number; total_challenges: number; rank: number | null; total_competitors: number } | null>(null);
   const [started, setStarted] = useState(true);
+  const [organiser, setOrganiser] = useState(false);
   const [cat, setCat] = useState(params.get("cat") ?? "all");
   const [diff, setDiff] = useState("all");
   const [status, setStatus] = useState("all");
@@ -53,7 +54,7 @@ function ArenaInner() {
   const [lockedStep, setLockedStep] = useState<number | null>(null);
 
   const load = useCallback(() => {
-    api.get<{ challenges: Ch[]; started: boolean }>("/challenges").then((d) => { setStarted(d.started); setList(d.challenges); }).catch((e) => {
+    api.get<{ challenges: Ch[]; started: boolean; preview?: boolean }>("/challenges").then((d) => { setStarted(d.started); setOrganiser(!!d.preview); setList(d.challenges); }).catch((e) => {
       if (e instanceof ApiError && e.status === 401) router.push("/login");
     });
     api.get<{ score: number; solved: number; total_challenges: number; rank: number | null; total_competitors: number }>("/dashboard")
@@ -113,6 +114,7 @@ function ArenaInner() {
         ]} />
         <div style={{ height: 22 }} />
         {!started && <p className="chal-veil-note"><Lock size={18} /> The challenges are hidden until the competition starts.</p>}
+        {organiser && <p className="chal-veil-note"><Lock size={18} /> Organiser view: only your account sees every challenge. Do not show this screen to participants.</p>}
         {started && <div className="row-wrap" style={{ marginBottom: 18 }}>
           <input className="input" style={{ maxWidth: 220 }} placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} />
           <select className="input" style={{ maxWidth: 170 }} value={cat} onChange={(e) => setCat(e.target.value)}>
