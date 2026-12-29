@@ -154,7 +154,7 @@ function ArenaInner() {
                 <span className="chal-pts">{c.points}<small>PTS</small></span>
               </div>
               <h3 style={{ margin: "10px 0 4px" }}>{c.name}</h3>
-              <p className="hint card-excerpt">{c.locked ? `Locked. Submit an answer for mission ${c.step - 1} to open this one.` : preview(c.short_description)}</p>
+              <p className="hint card-excerpt">{c.locked ? `Locked. Solve mission ${c.step - 1} to open this one.` : preview(c.short_description)}</p>
               <div className="row-wrap" style={{ gap: 8, marginTop: 6 }}>
                 {c.locked && <span className="tag"><Lock size={13} /> Locked</span>}
                 {c.solved && <span className="tag solved"><CheckCircle2 size={13} /> Solved</span>}

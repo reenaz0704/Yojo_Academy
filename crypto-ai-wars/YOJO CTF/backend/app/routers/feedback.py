@@ -20,7 +20,7 @@ def get_feedback(db: Session = Depends(get_db), user: User = Depends(current_use
     return {
         "due": fb.due(db, user),
         "can_end": user.role == Role.participant and comp_svc.missions_open(comp_svc.get_competition(db)),
-        "unanswered": len(path - progression.answered_ids(db, competitor_key(user))),
+        "unsolved": len(path - progression.solved_ids(db, competitor_key(user))),
         "people": [p | {
             "done": str(p["person"]) in done,
             "team": user.team.name if user.team else "",

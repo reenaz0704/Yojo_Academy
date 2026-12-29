@@ -6,7 +6,7 @@ import { Flag } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import type { Due } from "@/components/FeedbackGate";
 
-type State = { due: Due; can_end: boolean; unanswered: number; people: { done: boolean }[] };
+type State = { due: Due; can_end: boolean; unsolved: number; people: { done: boolean }[] };
 
 export default function EndCtf() {
   const router = useRouter();
@@ -29,7 +29,7 @@ export default function EndCtf() {
       <h2>{over ? "Your CTF is over" : "Finished? End your CTF"}</h2>
       {over ? <p>Your challenges are submitted and your score is saved. {s.people.every((p) => p.done) ? "Thank you for your feedback." : "Please fill in the feedback form."}</p> : <>
         <p>This submits your challenges and opens the feedback form. Your participation certificate comes after it. After that {team ? "nobody in your team" : "you"} can{team ? "" : "not"} answer {team ? "any more challenges" : "any more challenges"}.</p>
-        <p><b>{s.unanswered === 0 ? "You have answered every challenge." : `${s.unanswered} ${s.unanswered === 1 ? "challenge has" : "challenges have"} no answer yet.`}</b></p>
+        <p><b>{s.unsolved === 0 ? "You have solved every challenge." : `${s.unsolved} ${s.unsolved === 1 ? "challenge is" : "challenges are"} not solved yet.`}</b></p>
         <label className="end-sure"><input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} /> {team ? "Our whole team wants" : "I want"} to end the CTF and submit</label>
       </>}
       {err && <p className="err" role="alert">{err}</p>}

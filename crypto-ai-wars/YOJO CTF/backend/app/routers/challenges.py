@@ -43,7 +43,7 @@ def _open_challenge(db: Session, code: str, user: User) -> Challenge:
     ch = next((c for c in path if c.code == code.upper()), None)
     if ch is None:
         raise HTTPException(404, "Challenge not found.")
-    if not preview and ch.id not in progression.unlocked_ids(path, progression.answered_ids(db, competitor_key(user))):
+    if not preview and ch.id not in progression.unlocked_ids(path, progression.solved_ids(db, competitor_key(user))):
         raise HTTPException(403, progression.LOCKED_MESSAGE)
     return ch
 
@@ -134,7 +134,7 @@ def list_challenges(db: Session = Depends(get_db), user: User = Depends(current_
     my_completed = progression.solved_ids(db, ckey)  # solved OR forfeited → drives the "closed" badge
     my_awarded = _awarded_ids(db, ckey)              # correct solves only → drives the badge
     path = progression.ordered_visible(db)
-    unlocked = progression.unlocked_ids(path, progression.answered_ids(db, ckey))
+    unlocked = progression.unlocked_ids(path, my_completed)
     fb_q = select(FirstBlood)
     if comp.scoreboard_frozen and comp.scoreboard_frozen_at:
         fb_q = fb_q.where(FirstBlood.created_at <= comp.scoreboard_frozen_at)

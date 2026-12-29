@@ -200,7 +200,7 @@ export default function ChallengePage() {
       // A forfeit/closed result is not a win, but the lab is now done — reload to lock it.
       const terminal = ok || r.result === "forfeited" || r.result === "closed";
       setMsg({ t: r.message, ok }); if (r.next) setNext(r.next);
-      setLast(!r.next && ["correct", "incorrect", "forfeited"].includes(r.result));
+      setLast(!r.next && ["correct", "forfeited"].includes(r.result));
       setFx({ kind: ok ? "correct" : "wrong", key: Date.now() });
       if (terminal) { setFlag(""); load(); }
     } catch (e) { setMsg({ t: e instanceof ApiError ? e.message : "Submission failed.", ok: false }); setFx({ kind: "wrong", key: Date.now() }); }
@@ -278,6 +278,7 @@ export default function ChallengePage() {
             <div className="card">
               <h3><Flag size={18} style={{ verticalAlign: "-3px" }} /> Submit answer</h3>
               <p className="hint">Expected format: <code>{d.flag_format}</code></p>
+              {!d.closed && d.max_attempts == null && <p className="hint">You can try as many times as you need. Only a correct answer opens the next lab.</p>}
 
               {d.single_attempt && !d.closed && (
                 <p className="err" style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
@@ -299,13 +300,13 @@ export default function ChallengePage() {
               {!d.submissions_open && <p className="err">Submissions are closed right now.</p>}
               <div key={fx?.key} className={fx?.kind === "wrong" ? "flag-wrong" : undefined}>
                 <form onSubmit={submit} className="row" style={{ gap: 8, marginTop: 8 }}>
-                  <input className="input mono" placeholder="CAW{...}" value={flag} onChange={(e) => setFlag(e.target.value)} disabled={d.closed || !d.submissions_open} required />
-                  <button className="btn btn-primary" disabled={busy || d.closed || !d.submissions_open}>{d.solved ? "Solved" : d.forfeited ? "Closed" : busy ? "Checking…" : "Submit"}</button>
+                  <input className="input mono" style={{ minWidth: 0 }} placeholder="CAW{...}" value={flag} onChange={(e) => setFlag(e.target.value)} disabled={d.closed || !d.submissions_open} required />
+                  <button className="btn btn-primary" style={{ flex: "0 0 auto" }} disabled={busy || d.closed || !d.submissions_open}>{d.solved ? "Solved" : d.forfeited ? "Closed" : busy ? "Checking…" : "Submit"}</button>
                 </form>
               </div>
               {msg && <p className={`${msg.ok ? "ok" : "err"}${fx?.kind === "correct" && msg.ok ? " flag-correct" : ""}`} style={{ marginTop: 10, display: "inline-block" }}>{msg.ok ? "✔ " : ""}{msg.t}</p>}
               {next && <p style={{ marginTop: 12 }}><Link href={`/challenges/${next.code}`} className="btn btn-primary">Go to the next lab</Link></p>}
-              {last && <div style={{ marginTop: 12 }}><p>That was the last lab. You can go back to any lab you got wrong, or end your CTF.</p><Link href="/challenges#end-ctf" className="btn btn-primary">Go to End CTF</Link></div>}
+              {last && <div style={{ marginTop: 12 }}><p>That was the last lab. You can end your CTF now.</p><Link href="/challenges#end-ctf" className="btn btn-primary">Go to End CTF</Link></div>}
             </div>
           </div>
 

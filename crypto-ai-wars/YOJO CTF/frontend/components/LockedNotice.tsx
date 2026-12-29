@@ -1,5 +1,5 @@
 "use client";
-// Explains why a locked mission does not open: the competition has not started, or an earlier mission has no answer yet.
+// Explains why a locked mission does not open: the competition has not started, or an earlier mission is not solved yet.
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { Lock, LockOpen } from "lucide-react";
@@ -22,8 +22,8 @@ export default function LockedNotice({ step, list, started, onClose }: { step: n
       {m.locked ? <Lock size={30} color="var(--accent)" /> : <LockOpen size={30} color="var(--accent)" />}
       <h2 id="locked-title">{title}</h2>
       {!m.locked ? <p><b>{m.name}</b> is ready for you.</p>
-        : started ? <p>Missions open one at a time. {current ? <>Submit an answer for <b>mission {current.step}: {current.name}</b> first, then keep going in order to reach <b>{m.name}</b>.</> : <>Answer the earlier missions first to open <b>{m.name}</b>.</>}</p>
-        : <p><b>{m.name}</b> will stay locked until the organisers start the event. Mission 1 opens first, and each answer you submit, right or wrong, opens the next one.</p>}
+        : started ? <p>Missions open one at a time. {current ? <>Solve <b>mission {current.step}: {current.name}</b> first, then keep going in order to reach <b>{m.name}</b>.</> : <>Solve the earlier missions first to open <b>{m.name}</b>.</>}</p>
+        : <p><b>{m.name}</b> will stay locked until the organisers start the event. Mission 1 opens first, and each correct answer opens the next one. You can try as often as you need.</p>}
       <div className="row-wrap">
         {go && <Link href={`/challenges/${go.code}`} className="btn btn-primary">{m.locked ? `Go to mission ${go.step}` : "Open mission"}</Link>}
         <button type="button" className={go ? "btn" : "btn btn-primary"} onClick={() => box.current?.close()}>{go ? "Close" : "Got it"}</button>

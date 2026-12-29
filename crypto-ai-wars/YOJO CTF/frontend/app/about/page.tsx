@@ -12,7 +12,7 @@ const PeerNet = dynamic(() => import("@/components/PeerNet"), { ssr: false });
 
 const LOOP = [
   { icon: <Swords size={20} />, title: "Enter the arena", text: "Register, log in, and your first mission is open." },
-  { icon: <Gamepad2 size={20} />, title: "Start mission 1", text: "Submit your answer to open the next one, right or wrong." },
+  { icon: <Gamepad2 size={20} />, title: "Start mission 1", text: "Only a correct answer opens the next one. Try as often as you need." },
   { icon: <Radar size={20} />, title: "Investigate", text: "Download the evidence and analyse it with your own tools." },
   { icon: <Flag size={20} />, title: "Capture the flag", text: "Submit CAW{...}. The server checks it instantly." },
   { icon: <Trophy size={20} />, title: "Climb the board", text: "Points land live on the scoreboard for everyone to see." },
@@ -73,7 +73,7 @@ export default function About() {
             <div className="kicker">// 02 · THE FORMAT</div>
             <h2>Played like a game</h2>
             <ul className="spec">
-              <li><b>Mission ladder</b><span>Only the first challenge is open. Each answer opens the next, right or wrong.</span></li>
+              <li><b>Mission ladder</b><span>Only the first challenge is open. Each correct answer opens the next.</span></li>
               <li><b>Four stages</b><span>They get harder as you go. Topics stay secret until the start.</span></li>
               <li><b>Live scoreboard</b><span>Ranked by points, ties broken by who got there first.</span></li>
               <li><b>First blood</b><span>The first solver of each challenge is marked on the board.</span></li>

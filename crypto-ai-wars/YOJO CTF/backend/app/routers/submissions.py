@@ -102,12 +102,7 @@ def submit_flag(
 
     if not correct:
         if limit is None:
-            following = progression.next_after(db, ch)
-            return {
-                "result": "incorrect",
-                "message": "Incorrect. You can try this lab again" + (", or move on: the next lab is open." if following else "."),
-                "next": following,
-            }
+            return {"result": "incorrect", "message": "Incorrect. Try again. The next lab opens after a correct answer."}
         # Limited-attempt challenge: count this competitor's format-valid wrong
         # guesses (invalid-format probes are never recorded for these).
         used = db.scalar(
@@ -139,7 +134,6 @@ def submit_flag(
             "result": "incorrect",
             "message": f"Incorrect. {remaining} attempt{'s' if remaining != 1 else ''} left.",
             "attempts_left": remaining,
-            "next": progression.next_after(db, ch),
         }
 
     res = scoring.record_solve(db, competitor_key=ckey, user_id=user.id, challenge=ch, comp=comp)
