@@ -801,6 +801,11 @@ html, body { overflow-x: clip; }
 .chal[data-locked]::after { background: var(--line-strong); box-shadow: none; }
 .chal[data-locked] h3, .chal[data-locked] .chal-pts { color: var(--text-dim); text-shadow: none; }
 .chal[data-locked] .tag { color: var(--text-dim); border-color: var(--line-strong); }
+/* before the start: filler text behind a blur, the real details stay on the server */
+.chal-veil { filter: blur(7px); user-select: none; pointer-events: none; }
+.chal-veil-label { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 700; font-size: 17px; color: var(--text); }
+.chal-veil-note { display: flex; align-items: center; gap: 8px; margin: 0 0 18px; font-weight: 600; }
+.chal-veil-note svg { flex: none; }
 /* glows read as smudges on a white page */
 [data-theme="light"] .chal-pts, [data-theme="light"] h2 { text-shadow: none; }
 /* the category badge shares its class name with the About category panels: keep badge spacing */

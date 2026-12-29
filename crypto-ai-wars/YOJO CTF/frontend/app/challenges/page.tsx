@@ -27,13 +27,13 @@ function preview(s: string): string {
 }
 
 // Missions open one at a time: a locked one explains why instead of opening (the server refuses it too).
-function ChallengeCard({ c, i, onLocked, children }: { c: Ch; i: number; onLocked: (code: string) => void; children: React.ReactNode }) {
+function ChallengeCard({ c, i, onLocked, children }: { c: Ch; i: number; onLocked: (step: number) => void; children: React.ReactNode }) {
   const style = { color: "inherit", textDecoration: "none", ["--i" as any]: Math.min(i, 8) };
   if (c.locked) return (
     <div className="card reveal chal" data-diff={c.difficulty} data-locked="1" style={style}
-      role="button" tabIndex={0} aria-haspopup="dialog" aria-label={`${c.code}, ${c.name}: locked. Show why`}
-      onClick={() => onLocked(c.code)}
-      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onLocked(c.code); } }}>{children}</div>
+      role="button" tabIndex={0} aria-haspopup="dialog" aria-label={`Mission ${c.step}${c.difficulty ? `, ${c.name}` : ""}: locked. Show why`}
+      onClick={() => onLocked(c.step)}
+      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onLocked(c.step); } }}>{children}</div>
   );
   return <Link href={`/challenges/${c.code}`} className="card card-hover reveal chal" data-diff={c.difficulty} data-solved={c.solved ? "1" : undefined} style={style}>{children}</Link>;
 }
@@ -49,7 +49,7 @@ function ArenaInner() {
   const [status, setStatus] = useState("all");
   const [sort, setSort] = useState("points");
   const [q, setQ] = useState("");
-  const [lockedCode, setLockedCode] = useState<string | null>(null);
+  const [lockedStep, setLockedStep] = useState<number | null>(null);
 
   const load = useCallback(() => {
     api.get<{ challenges: Ch[]; started: boolean }>("/challenges").then((d) => { setStarted(d.started); setList(d.challenges); }).catch((e) => {
@@ -61,9 +61,10 @@ function ArenaInner() {
   useEffect(() => { load(); }, [load]);
 
   // Ask the server again, so a page left open since before the start never shows an old reason.
-  const showLocked = (code: string) => { setLockedCode(code); load(); };
+  const showLocked = (step: number) => { setLockedStep(step); load(); };
 
   const shown = useMemo(() => {
+    if (!started) return list ?? [];
     let xs = (list ?? []).filter((c) =>
       (cat === "all" || c.category === cat) &&
       (diff === "all" || c.difficulty === diff) &&
@@ -74,7 +75,7 @@ function ArenaInner() {
       sort === "solves" ? b.solve_count - a.solve_count :
       DIFF_ORDER[a.difficulty] - DIFF_ORDER[b.difficulty]);
     return xs;
-  }, [list, cat, diff, status, sort, q]);
+  }, [list, started, cat, diff, status, sort, q]);
 
   return (
     <>
@@ -110,7 +111,8 @@ function ArenaInner() {
           { icon: <Lightbulb size={20} />, title: "Hints if stuck", text: "They cost points once, so spend them wisely." },
         ]} />
         <div style={{ height: 22 }} />
-        <div className="row-wrap" style={{ marginBottom: 18 }}>
+        {!started && <p className="chal-veil-note"><Lock size={18} /> The challenges are hidden until the competition starts.</p>}
+        {started && <div className="row-wrap" style={{ marginBottom: 18 }}>
           <input className="input" style={{ maxWidth: 220 }} placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} />
           <select className="input" style={{ maxWidth: 170 }} value={cat} onChange={(e) => setCat(e.target.value)}>
             <option value="all">All categories</option><option value="threat-hunting">Threat Hunting</option><option value="cryptography">Cryptography</option>
@@ -124,12 +126,23 @@ function ArenaInner() {
           <select className="input" style={{ maxWidth: 170 }} value={sort} onChange={(e) => setSort(e.target.value)}>
             <option value="points">Sort: Points</option><option value="difficulty">Sort: Difficulty</option><option value="solves">Sort: Solve count</option>
           </select>
-        </div>
+        </div>}
 
         <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fill,minmax(300px,1fr))" }}>
           {!list && Array.from({ length: 6 }).map((_, i) => <div key={i} className="card"><div className="skeleton" style={{ height: 80 }} /></div>)}
           {list && shown.length === 0 && <div className="empty">No challenges match your filters.</div>}
-          {shown.map((c, i) => (
+          {!started && shown.map((c, i) => (
+            <ChallengeCard key={c.code} c={c} i={i} onLocked={showLocked}>
+              {/* Filler only: the server does not send the real details before the start. */}
+              <div className="chal-veil" aria-hidden="true">
+                <div className="row-wrap" style={{ gap: 8 }}><span className="tag">XX-000</span><span className="tag">xxxxxx</span><div className="spacer" /><span className="chal-pts">000<small>PTS</small></span></div>
+                <h3 style={{ margin: "10px 0 4px" }}>Xxxxxxx xx xxxxxx</h3>
+                <p className="hint card-excerpt">Xxxx xxx xxxxxxxx xxx xxxxxx xx xxx xxxxxx xxxx xxxxxx xxx xxxxx xxxx.</p>
+              </div>
+              <span className="chal-veil-label"><Lock size={20} /> Mission {c.step}</span>
+            </ChallengeCard>
+          ))}
+          {started && shown.map((c, i) => (
             <ChallengeCard key={c.code} c={c} i={i} onLocked={showLocked}>
               <div className="row-wrap" style={{ gap: 8 }}>
                 <span className="tag cat">{c.category === "threat-hunting" ? <Radar size={13} /> : <Lock size={13} />}{c.code}</span>
@@ -138,7 +151,7 @@ function ArenaInner() {
                 <span className="chal-pts">{c.points}<small>PTS</small></span>
               </div>
               <h3 style={{ margin: "10px 0 4px" }}>{c.name}</h3>
-              <p className="hint card-excerpt">{c.locked && !started ? "Opens when the competition starts." : c.locked ? `Locked. Submit an answer for mission ${c.step - 1} to open this one.` : preview(c.short_description)}</p>
+              <p className="hint card-excerpt">{c.locked ? `Locked. Submit an answer for mission ${c.step - 1} to open this one.` : preview(c.short_description)}</p>
               <div className="row-wrap" style={{ gap: 8, marginTop: 6 }}>
                 {c.locked && <span className="tag"><Lock size={13} /> Locked</span>}
                 {c.solved && <span className="tag solved"><CheckCircle2 size={13} /> Solved</span>}
@@ -149,7 +162,7 @@ function ArenaInner() {
             </ChallengeCard>
           ))}
         </div>
-        {lockedCode && <LockedNotice code={lockedCode} list={list ?? []} started={started} onClose={() => setLockedCode(null)} />}
+        {lockedStep !== null && <LockedNotice step={lockedStep} list={list ?? []} started={started} onClose={() => setLockedStep(null)} />}
       </main>
       <Footer />
     </>

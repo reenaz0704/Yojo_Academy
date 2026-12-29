@@ -74,7 +74,7 @@ export default function About() {
             <h2>Played like a game</h2>
             <ul className="spec">
               <li><b>Mission ladder</b><span>Only the first challenge is open. Each answer opens the next, right or wrong.</span></li>
-              <li><b>Four stages</b><span>Phishing → Hidden signals → Cipher → Network forensics.</span></li>
+              <li><b>Four stages</b><span>They get harder as you go. Topics stay secret until the start.</span></li>
               <li><b>Live scoreboard</b><span>Ranked by points, ties broken by who got there first.</span></li>
               <li><b>First blood</b><span>The first solver of each challenge is marked on the board.</span></li>
             </ul>

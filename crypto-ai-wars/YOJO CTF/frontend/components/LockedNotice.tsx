@@ -6,11 +6,11 @@ import { Lock, LockOpen } from "lucide-react";
 
 type Mission = { code: string; name: string; step: number; locked: boolean; solved: boolean };
 
-export default function LockedNotice({ code, list, started, onClose }: { code: string; list: Mission[]; started: boolean; onClose: () => void }) {
+export default function LockedNotice({ step, list, started, onClose }: { step: number; list: Mission[]; started: boolean; onClose: () => void }) {
   const box = useRef<HTMLDialogElement>(null);
   useEffect(() => { box.current?.showModal(); }, []);
 
-  const m = list.find((c) => c.code === code);
+  const m = list.find((c) => c.step === step);
   if (!m) return null;
   const current = [...list].reverse().find((c) => !c.locked);
   const go = m.locked ? (started ? current : undefined) : m;

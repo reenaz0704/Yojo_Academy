@@ -95,16 +95,44 @@ def _card(ch: Challenge, *, step: int, locked: bool, solved: bool, closed: bool,
     }
 
 
+def _hidden_card(step: int) -> dict:
+    """Before the start nobody can prepare: the real name, code, topic and value never leave the server."""
+    return {
+        "code": f"MISSION-{step:02d}",
+        "name": f"Mission {step}",
+        "category": "",
+        "category_name": "",
+        "secondary_category": None,
+        "difficulty": "",
+        "points": 0,
+        "step": step,
+        "locked": True,
+        "short_description": "",
+        "solve_count": 0,
+        "solved": False,
+        "closed": False,
+        "workspace": "",
+        "first_blood": False,
+    }
+
+
 @router.get("")
 def list_challenges(db: Session = Depends(get_db), user: User = Depends(current_user)):
     comp = comp_svc.get_competition(db)
     started = comp_svc.missions_open(comp)
+    if not started:
+        count = len(progression.ordered_visible(db))
+        return {
+            "challenges": [_hidden_card(step) for step in range(1, count + 1)],
+            "started": False,
+            "flag_format": f"{settings.flag_format_prefix}{{...}}",
+        }
     solves = _solve_counts(db, comp)
     ckey = competitor_key(user)
     my_completed = progression.solved_ids(db, ckey)  # solved OR forfeited → drives the "closed" badge
     my_awarded = _awarded_ids(db, ckey)              # correct solves only → drives the badge
     path = progression.ordered_visible(db)
-    unlocked = progression.unlocked_ids(path, progression.answered_ids(db, ckey)) if started else set()
+    unlocked = progression.unlocked_ids(path, progression.answered_ids(db, ckey))
     fb_q = select(FirstBlood)
     if comp.scoreboard_frozen and comp.scoreboard_frozen_at:
         fb_q = fb_q.where(FirstBlood.created_at <= comp.scoreboard_frozen_at)
