@@ -24,7 +24,6 @@ CHOICES = {
 }
 WORKSHOP = ("Which workshop day did you like most?", ("Day 1", "Day 2"))
 TOPIC = "Which topic did you like on that day?"
-TRAINER = ("Which trainer's workshop did you like most?", ("Surya Sadanala", "Sumithra Vadisala", "Pramod Kumar Sadhu"))
 YOJO = ("Would you like to start your journey with Yojo Solutions?", ("Interested", "Not interested"))
 OTHER_CAREER = "Which career would you like to choose?"
 REMARKS = "Your remarks"

@@ -30,7 +30,7 @@ export default function PersonDetails({ p, onClose, onAction }: { p: any; onClos
       {(s.career_cyber || s.quiz) && <><h3>Registration answers and path quiz</h3>
         {list([...career(s), ["Workshop", s.workshop_rating], ["Interesting topic", s.workshop_topic], ["Path quiz", s.quiz?.path], ["Path quiz scores", s.quiz && ["Offensive", "Defensive", "GRC"].map((t) => `${t} ${s.quiz.percentages[t]}%`).join(", ")]])}</>}
       {feedback.length > 0 && <><h3>Feedback ({feedback.length} of {people.length})</h3>{feedback.map(([n, a]) => (
-        <div key={n} className="person-member">{list([["From", people[Number(n)]?.full_name], ["CTF", a.overall], ["Difficulty", a.difficulty], ["Organisation", a.organisation], ["Would recommend", a.recommend], ["Workshops", a.workshops], ["Workshop day liked most", a.workshop], ["Topic they liked", a.topic], ["Favourite trainer", a.trainer], ...career(a), ["Yojo Solutions", a.yojo_interest], ["Remarks", a.remarks]])}</div>
+        <div key={n} className="person-member">{list([["From", people[Number(n)]?.full_name], ["CTF", a.overall], ["Difficulty", a.difficulty], ["Organisation", a.organisation], ["Would recommend", a.recommend], ["Workshops", a.workshops], ["Workshop day liked most", a.workshop], ["Topic they liked", a.topic], ...career(a), ["Yojo Solutions", a.yojo_interest], ["Remarks", a.remarks]])}</div>
       ))}</>}
       {feedback.length > 0 && feedback.length < people.length && <p><b>Feedback still missing from:</b> {people.filter((_, n) => !s.feedback[n]).map((x) => x.full_name).join(", ")}</p>}
       <div className="row-wrap" style={{ gap: 8, marginTop: 22 }}>

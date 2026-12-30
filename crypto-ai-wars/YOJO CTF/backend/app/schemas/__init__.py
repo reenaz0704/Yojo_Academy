@@ -122,7 +122,6 @@ class FeedbackReq(BaseModel):
     workshops: str = Field("", max_length=40)
     workshop: str = Field("", max_length=60)
     topic: str = Field("", max_length=200)
-    trainer: str = Field("", max_length=60)
     career_cyber: str = Field("", max_length=40)
     yojo_interest: str = Field("", max_length=40)
     career_path: str = Field("", max_length=120)

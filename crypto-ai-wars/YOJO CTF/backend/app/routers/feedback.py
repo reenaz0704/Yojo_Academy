@@ -63,7 +63,6 @@ def submit_feedback(req: FeedbackReq, db: Session = Depends(get_db), user: User 
     cyber = out["career_cyber"] == "Yes"
     out["workshop"] = _choice(req.workshop, *fb.WORKSHOP) if attended else ""
     out["topic"] = _text(req.topic, fb.TOPIC) if attended else ""
-    out["trainer"] = _choice(req.trainer, *fb.TRAINER) if attended else ""
     out["yojo_interest"] = _choice(req.yojo_interest, *fb.YOJO) if cyber else ""
     out["career_path"] = "" if cyber else _text(req.career_path, fb.OTHER_CAREER)
     out["remarks"] = _text(req.remarks, fb.REMARKS)

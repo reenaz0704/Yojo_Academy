@@ -30,7 +30,6 @@ const PARTS: { title: string; note?: (a: Record<string, string>) => string; ques
     { key: "workshops", label: "How were the workshops?", options: [...RATING, ABSENT] },
     { key: "workshop", label: "Which workshop day did you like most?", options: ["Day 1", "Day 2"], show: attended },
     { key: "topic", label: "Which topic did you like?", labelFor: (a) => `Which topic did you like on ${a.workshop}?`, max: 200, show: (a) => attended(a) && !!a.workshop },
-    { key: "trainer", label: "Which trainer's workshop did you like most?", options: ["Surya Sadanala", "Sumithra Vadisala", "Pramod Kumar Sadhu"], show: attended },
   ] },
   { title: "Your career", note: (a) => a.career_cyber === "No" ? "That is a good choice too. Knowing how to stay secure helps in every career." : a.yojo_interest === "Interested" ? "Yojo Solutions may contact you with the details above." : "", questions: [
     { key: "career_cyber", label: "Would you like to continue your career in cyber security?", options: ["Yes", "No"] },

@@ -378,7 +378,7 @@ def export(what: str, db: Session = Depends(get_db)):
                 ]])
     elif what == "feedback":
         w.writerow(["team", "full_name", "email", "mobile", "college", "department", "year", "reg_no", "ctf", "difficulty",
-                    "organisation", "recommend", "workshops", "workshop_day", "liked_topic", "favourite_trainer",
+                    "organisation", "recommend", "workshops", "workshop_day", "liked_topic",
                     "career_in_cyber_security", "yojo_solutions", "other_career", "remarks", "sent_at_utc"])
         for u in db.scalars(select(User).where(User.role == Role.participant).order_by(User.id)):
             done = feedback.answers(u)
@@ -388,7 +388,7 @@ def export(what: str, db: Session = Depends(get_db)):
                 w.writerow([_csv_safe(x) for x in [
                     u.team.name if u.team else "Single player", p["full_name"], p["email"], p["mobile"], p["college"],
                     p["department"], p["year_of_study"], p["registration_number"], a["overall"], a["difficulty"],
-                    a["organisation"], a["recommend"], a["workshops"], a["workshop"], a["topic"], a["trainer"], a["career_cyber"],
+                    a["organisation"], a["recommend"], a["workshops"], a["workshop"], a["topic"], a["career_cyber"],
                     a["yojo_interest"], a["career_path"], a["remarks"], a["at"][:19].replace("T", " "),
                 ]])
     elif what == "scoreboard":
