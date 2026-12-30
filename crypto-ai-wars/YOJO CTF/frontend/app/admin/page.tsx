@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import PersonDetails from "@/components/PersonDetails";
+import FeedbackFilters from "@/components/FeedbackFilters";
 import { api, ApiError } from "@/lib/api";
 
 type Overview = {
@@ -12,7 +13,7 @@ type Overview = {
   challenge_solve_rates: { code: string; name: string; solves: number; status: string }[];
   top: { rank: number; name: string; total: number }[];
 };
-const TABS = ["Overview", "Challenges", "Participants", "Monitoring"] as const;
+const TABS = ["Overview", "Challenges", "Participants", "Feedback", "Monitoring"] as const;
 
 // The competition controls. Each one asks first, because it changes the site for every player at once.
 const CONTROLS = {
@@ -69,7 +70,7 @@ export default function Admin() {
   }
   useEffect(() => { loadOverview(); }, []);
   useEffect(() => {
-    if (tab === "Participants") api.get<{ participants: any[] }>("/admin/participants").then((d) => setParticipants(d.participants)).catch(fail);
+    if (tab === "Participants" || tab === "Feedback") api.get<{ participants: any[] }>("/admin/participants").then((d) => setParticipants(d.participants)).catch(fail);
     if (tab === "Monitoring") {
       api.get<{ submissions: any[] }>("/admin/submissions").then((d) => setSubs(d.submissions)).catch(fail);
       api.get("/admin/suspicious").then(setSusp).catch(fail);
@@ -232,9 +233,11 @@ export default function Admin() {
                 {picked.some((p) => !p.suspended) && <span className="hint">Suspend them first, then you can delete them.</span>}
               </div>
             )}
-            {opened && <PersonDetails key={opened.id} p={opened} onClose={() => setOpenId(null)} onAction={(a) => participantAction(opened, a)} />}
           </div>
         )}
+
+        {tab === "Feedback" && <FeedbackFilters participants={participants} onOpen={setOpenId} />}
+        {opened && <PersonDetails key={opened.id} p={opened} onClose={() => setOpenId(null)} onAction={(a) => participantAction(opened, a)} />}
 
         {tab === "Monitoring" && (
           <>
