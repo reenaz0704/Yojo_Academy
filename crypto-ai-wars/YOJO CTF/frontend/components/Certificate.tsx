@@ -82,17 +82,18 @@ export default function Certificate({ c }: { c: Cert }) {
         <polygon points={ring(5, 17, 7)} transform="translate(0 -10)" fill="#1E0B3A" /><text y="22" fontSize="8.8" fontWeight="700" letterSpacing=".3" fill="#1E0B3A" style={cin}>PARTICIPANT</text>
       </g>
 
-      {/* one signature: the same person holds both posts */}
-      {[["30 December 2026", "Date", 268], ["Roja Rani P", "Managing Director and Chairman", W - 268]].map(([name, role, x]) => (
+      {/* the principal's own signature, with their agreement (30 Dec); the Yojo signatory holds both posts */}
+      <image href="/brand/principal-signature.webp" x="215" y="606" width="96" height="84" />
+      {[["Dr. Sudhakar Jyothula", "Principal", "Vignan's Institute of Information Technology", 268], ["Roja Rani P", "Managing Director and Chairman", "Yojo Solutions", W - 268]].map(([name, role, org, x]) => (
         <g key={name} transform={`translate(${x} 0)`}>
           <line x1="-128" x2="128" y1="682" y2="682" stroke="#1E0B3A" strokeWidth="1.2" />
-          <text y={role === "Date" ? 672 : 707} fontSize="18" fontWeight="700" fill="#1E0B3A" style={cin}>{name}</text>
-          <text y={role === "Date" ? 703 : 726} fontSize="16" fontWeight="600" fill="#4A3B63" style={ser}>{role}</text>
-          {role !== "Date" && <text y="742" fontSize="15" fontWeight="600" fill="#4A3B63" style={ser}>Yojo Solutions</text>}
+          <text y="707" fontSize="18" fontWeight="700" fill="#1E0B3A" style={cin}>{name}</text>
+          <text y="726" fontSize="16" fontWeight="600" fill="#4A3B63" style={ser}>{role}</text>
+          <text y="742" fontSize="15" fontWeight="600" fill="#4A3B63" style={ser}>{org}</text>
         </g>
       ))}
       <g transform={`translate(${W - 268} 657) rotate(-4)`} fill="#1B2A6B"><text fontSize="58" style={{ fontFamily: sign.style.fontFamily }}>Roja Rani P</text></g>
-      <text x="48" y="748" textAnchor="start" fontSize="13" fontWeight="600" fill="#4A3B63" style={ser}>{`Certificate No. ${c.certificate}`}</text>
+      <text x={W - 48} y="60" textAnchor="end" fontSize="13" fontWeight="600" fill="#4A3B63" style={ser}>{`Certificate No. ${c.certificate}`}</text>
     </svg>
   );
 }
