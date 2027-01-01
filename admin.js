@@ -878,9 +878,8 @@
     const och = s => chip((OS[s] || [s])[0], (OS[s] || [s, ''])[1]);
     const ach = s => s === 'not_required' ? '' : chip(OA[s][0], OA[s][1]);
     // Step-up: try with the session's recent MFA; if the API asks (428), take a code and send it once.
-    const stepped = async (fn, fresh) => {
+    const stepped = async fn => {
       const code = async () => { const c = await ask('Confirm with your authenticator', { mfa: true, label: 'Authenticator code', ok: 'Confirm' }); return c ? { 'X-Step-Up-Code': c } : null; };
-      if (fresh) { const h = await code(); return h ? fn(h) : null; }
       try { return await fn({}); } catch (e) { if (e.status !== 428) throw e; const h = await code(); return h ? fn(h) : null; }
     };
     const f = { q: '', status: '', approval: '', from: '', to: '' }; let cursors = [null], pg = 0, tm;

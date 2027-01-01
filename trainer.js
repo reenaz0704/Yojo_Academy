@@ -1493,7 +1493,7 @@
       const u = LIVE.user, p = u.staffProfile || {};
       view.innerHTML = `<div class="card-h"><h1>My profile</h1></div><section class="card"><div class="kv">
           <span>Name<b>${esc(p.displayName || u.displayName || '')}</b></span><span>Email<b>${esc(u.email)}</b></span><span>Capability<b>${esc(ME.capability)}</b></span><span>Batches<b>${esc(ME.batches.join(', ') || 'none')}</b></span></div>
-        <p class="note" style="margin-top:.8rem">To change your password, sign out and use “Forgot password” on the sign-in page; your authenticator code is asked for. Editing the trainer profile from this console is not connected yet.</p></section>`;
+        <p class="note" style="margin-top:.8rem">To change your password, sign out and use “Forgot password” on the sign-in page. Editing the trainer profile from this console is not connected yet.</p></section>`;
     });
   }
 

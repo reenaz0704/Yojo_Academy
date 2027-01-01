@@ -72,7 +72,7 @@ export class StaffAuthService {
     rawEmail: string,
     password: string,
     meta: RequestMeta,
-  ): Promise<{ next: 'totp'; challengeId: string } | { next: 'onboarding'; session: IssuedSession }> {
+  ): Promise<{ next: 'totp'; challengeId: string } | { next: 'done' | 'onboarding'; session: IssuedSession }> {
     const email = normEmail(rawEmail);
     const found = await this.prisma.user.findUnique({ where: { email } });
     const user = isStaffRole(found) ? found : null;
@@ -102,6 +102,17 @@ export class StaffAuthService {
       });
     }
     this.login.assertCanSignIn(user);
+
+    if (!this.cfg.STAFF_LOGIN_CODES) {
+      // Someone whose setup was open only for the authenticator has nothing left to do and becomes active here.
+      const ready = user.status === 'active' || (await this.activateIfComplete(user, meta));
+      return {
+        next: ready ? 'done' : 'onboarding',
+        session: await this.login.start(user, ready ? 'full' : 'onboarding', meta, 'auth.staff.login', {
+          detail: { method: 'password' },
+        }),
+      };
+    }
 
     if (!(await this.mfa.hasConfirmedTotp(user.id))) {
       if (user.status === 'invited') {
@@ -285,7 +296,7 @@ export class StaffAuthService {
   async onboardingState(userId: string): Promise<OnboardingState> {
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, include: { staffProfile: true } });
     const pending: OnboardingStep[] = [];
-    if (!(await this.mfa.hasConfirmedTotp(userId))) pending.push('mfa');
+    if (this.cfg.STAFF_LOGIN_CODES && !(await this.mfa.hasConfirmedTotp(userId))) pending.push('mfa');
     const accepted = await this.prisma.consent.findMany({
       where: {
         userId,
@@ -378,6 +389,18 @@ export class StaffAuthService {
     const onboarding = await this.onboardingState(current.userId);
     if (!onboarding.complete) return { onboarding };
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: current.userId } });
+    await this.activate(user, meta);
+    const session = await this.login.rotate(current, user, 'full', meta, true);
+    return { onboarding, session };
+  }
+
+  private async activateIfComplete(user: User, meta: RequestMeta): Promise<boolean> {
+    if (!(await this.onboardingState(user.id)).complete) return false;
+    await this.activate(user, meta);
+    return true;
+  }
+
+  private async activate(user: User, meta: RequestMeta): Promise<void> {
     if (user.status === 'invited') {
       await this.prisma.user.update({ where: { id: user.id }, data: { status: 'active' } });
       await this.audit.record({
@@ -391,8 +414,6 @@ export class StaffAuthService {
         requestId: meta.requestId,
       });
     }
-    const session = await this.login.rotate(current, user, 'full', meta, true);
-    return { onboarding, session };
   }
 
   // ── Access requests ─────────────────────────────────────────────────────
@@ -486,7 +507,7 @@ export class StaffAuthService {
     const userId = await this.redis.get(key);
     if (!userId) throw new AppError(410, 'RESET_LINK_INVALID', 'This reset link has expired. Ask for a new one.');
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
-    if (await this.mfa.hasConfirmedTotp(user.id)) {
+    if (this.cfg.STAFF_LOGIN_CODES && (await this.mfa.hasConfirmedTotp(user.id))) {
       const ok = code
         ? await this.mfa.verifyTotp(user.id, code)
         : recoveryCode

@@ -666,7 +666,7 @@
         '<div class="field"><label for="st-pw">Password</label><input id="st-pw" type="password" autocomplete="current-password"></div>' +
         '<div id="stErr"></div><button class="btn btn-primary btn-block" type="submit">Continue</button></form>' +
         '<p class="note" style="margin-top:.6rem;text-align:right"><button type="button" class="linkbtn" id="forgot">Forgot password?</button></p>' +
-        '<p class="note" style="margin-top:1rem">An authenticator (MFA) code is required after the password. No public ' + (tr ? 'trainer' : 'admin') + ' sign-up: accounts are created by invitation from a Platform Admin. <button type="button" class="linkbtn" id="reqAccess">Request access</button></p>';
+        '<p class="note" style="margin-top:1rem">No public ' + (tr ? 'trainer' : 'admin') + ' sign-up: accounts are created by invitation from a Platform Admin. <button type="button" class="linkbtn" id="reqAccess">Request access</button></p>';
       if (prefill) $('#st-mail').value = prefill;
       $('#reqAccess').addEventListener('click', viewRequestAccess);
       $('#forgot').addEventListener('click', viewForgot);
@@ -676,7 +676,7 @@
         busy(form, true);
         api.staff.login(email, pw).then(function (r) {
           if (r.next === 'totp') return viewTotp({ challengeId: r.challengeId, role: S.staff }, 'password');
-          liveOnboarding(r.onboarding);
+          r.next === 'done' ? landStaffLive() : liveOnboarding(r.onboarding);
         }, function (e) { busy(form, false); show('#stErr', e); });
       };
     };
@@ -732,7 +732,7 @@
         '<div class="field"><label for="tk-p1">' + (twoPw ? 'New password' : 'Password') + '</label><input id="tk-p1" type="password" autocomplete="' + (twoPw ? 'new-password' : 'current-password') + '"></div>' +
         (twoPw ? '<div class="field"><label for="tk-p2">Confirm password</label><input id="tk-p2" type="password" autocomplete="new-password"></div>' +
           '<p class="note" id="tkSuggestNote">Type your own password, or <button class="btn btn-ghost btn-sm" type="button" id="tkSuggest">suggest a strong one</button></p>' : '') +
-        (kind === 'reset' ? '<div class="field"><label for="tk-c">Authenticator code (if you set one up)</label><input id="tk-c" inputmode="numeric" maxlength="6" class="mono" autocomplete="one-time-code"></div>' : '') +
+        (kind === 'reset' ? '<div class="field" id="tkCode" hidden><label for="tk-c">Authenticator code</label><input id="tk-c" inputmode="numeric" maxlength="6" class="mono" autocomplete="one-time-code"></div>' : '') +
         '<div id="tkErr"></div><button class="btn btn-primary btn-block" type="submit">Continue</button></form>';
       // OI-12: people choose their own password; a random one is only a suggestion they can take, change or ignore.
       if (twoPw) $('#tkSuggest').addEventListener('click', function () {
@@ -746,7 +746,10 @@
         if (twoPw && weakPw(p1)) { $('#tkErr').innerHTML = alertBox('err', weakPw(p1)); return; }
         if (twoPw && p1 !== $('#tk-p2').value) { $('#tkErr').innerHTML = alertBox('err', 'The two passwords do not match.'); return; }
         busy(form, true);
-        var done = function (e) { busy(form, false); show('#tkErr', e); };
+        var done = function (e) {
+          busy(form, false); show('#tkErr', e);
+          if (e && e.problem && e.problem.needs === 'mfa' && $('#tkCode')) { $('#tkCode').hidden = false; $('#tk-c').focus(); } // only when the server asks
+        };
         if (kind === 'invite') api.staff.acceptInvite(token, p1).then(function (r) { liveOnboarding(r.onboarding); }, done);
         else if (kind === 'mfa-reenrol') api.staff.mfaReenrol(token, p1).then(function (r) { liveOnboarding(r.onboarding); }, done);
         else {
@@ -772,7 +775,7 @@
     function liveOnboarding(state) {
       landingMode(false); $('#tabsWrap').hidden = true;
       if (!state || state.complete) return landStaffLive();
-      var steps = ['mfa', 'policy', 'profile'], step = steps.filter(function (s) { return state.pending.indexOf(s) >= 0; })[0];
+      var steps = ['mfa', 'policy', 'profile'].filter(function (s) { return s !== 'mfa' || state.pending.indexOf(s) >= 0; }), step = steps.filter(function (s) { return state.pending.indexOf(s) >= 0; })[0];
       var bar = '<div class="steps" aria-hidden="true">' + steps.map(function (s) { return '<i class="' + (state.pending.indexOf(s) < 0 || s === step ? 'on' : '') + '"></i>'; }).join('') + '</div>';
       var head = function (t, n) { return '<div><h3>' + t + '</h3><p class="note">' + n + '</p></div>'; };
       var fail = function (form, sel) { return function (e) { busy(form, false); show(sel, e); }; };

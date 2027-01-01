@@ -59,7 +59,7 @@ export class SettingsController {
     this.settings.assertEditable(s.adminRole!, section);
     if (!ifMatch || !/^"?\d+"?$/.test(ifMatch))
       throw new AppError(428, 'IF_MATCH_REQUIRED', 'Send If-Match with the version you are editing.');
-    if (this.cfg.ADMIN_ACTION_CODES && STEP_UP_SECTIONS.includes(section))
+    if (this.cfg.STAFF_LOGIN_CODES && this.cfg.ADMIN_ACTION_CODES && STEP_UP_SECTIONS.includes(section))
       await this.mfa.requireFreshCode(s.userId, stepUpCode);
     return this.settings.update(section, body.value, Number(ifMatch.replace(/"/g, '')), {
       userId: s.userId,

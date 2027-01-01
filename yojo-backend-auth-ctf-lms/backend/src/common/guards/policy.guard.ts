@@ -66,7 +66,8 @@ export class PolicyGuard implements CanActivate {
 
     const stepUp = this.reflector.getAllAndOverride<'window' | 'fresh' | undefined>(STEP_UP_KEY, targets);
     const skip =
-      !this.cfg.ADMIN_ACTION_CODES && this.reflector.getAllAndOverride<boolean | undefined>(EVERYDAY_KEY, targets);
+      !this.cfg.STAFF_LOGIN_CODES ||
+      (!this.cfg.ADMIN_ACTION_CODES && this.reflector.getAllAndOverride<boolean | undefined>(EVERYDAY_KEY, targets));
     if (stepUp && s && !skip) {
       const header = req.headers['x-step-up-code'];
       const code = typeof header === 'string' ? header : undefined;
