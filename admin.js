@@ -357,23 +357,35 @@
   /* ======================= 4. STUDENT MANAGEMENT ======================= */
   P.students = (id, sub, qs) => id === 'staff' ? staffPage() : id ? studentDetail(id, sub) : page([['Student Management']], async () => {
     const f = { q: '', path: '', plan: qs.get('plan') || '', batch: '', mode: '' }; let pg = 0;
-    const render = async () => { const rows = await API.students(f); const show = rows.slice(pg * pageSize, pg * pageSize + pageSize);
+    const live = !!(LIVE && LIVE.user); let gone = qs.get('show') === 'deleted';
+    const render = async () => { if (gone) return renderGone(); const rows = await API.students(f); const show = rows.slice(pg * pageSize, pg * pageSize + pageSize);
       const head = ['Student', 'Institution', 'Path', 'Plan', 'Enrolment', 'Batch / mode'].concat(rows.some(r => r.att != null) ? ['Attendance', 'Index'] : []).concat(['']);
       $('#sList').innerHTML = `<p class="note" style="margin:.4rem 0">${rows.length} students${LIVE && LIVE.user ? ' (live) · open one for the profile, progress, labs and audit' : ' · paid users and CTF registrants. Free users are in <a href="#/admin/total">Total Users</a>'}.</p>` + (rows.length ? tbl(head, show.map(r => [`<b>${esc(r.name)}</b><br><span class="mono note">${esc(r.id)}</span>`, esc(r.institution), esc(r.path), (r.plan === 'ctf' ? chip('CTF', 'b') : st(r.plan)) + (r.planName && r.plan === 'paid' ? `<br><small class="note">${esc(r.planName)}</small>` : ''), st(r.enrol === 'Active' ? 'Active' : r.enrol), `${esc(r.batch)}<br><small class="note">${esc(r.mode)}</small>`]
-        .concat(r.att != null ? [pbar(r.att), `<b>${r.pi}</b>`] : rows.some(x => x.att != null) ? ['<span class="note">–</span>', '<span class="note">–</span>'] : []).concat([r.ctf ? '<a class="btn btn-xs" href="#/admin/ctf">Open</a>' : `<a class="btn btn-xs" href="#/admin/users/${r.id}">Open</a>`]))) + pager(rows.length, pg, 'pg') : empty('No students match these filters')); };
-    view.innerHTML = `<div class="card-h"><h1>Student Management</h1><div class="r">${ROLE === 'platform' ? '<a class="btn" href="#/admin/students/staff">Staff accounts</a>' : ''}</div></div>
+        .concat(r.att != null ? [pbar(r.att), `<b>${r.pi}</b>`] : rows.some(x => x.att != null) ? ['<span class="note">–</span>', '<span class="note">–</span>'] : []).concat([r.ctf ? '<a class="btn btn-xs" href="#/admin/ctf">Open</a>' : `<span class="acts"><a class="btn btn-xs" href="#/admin/users/${r.id}">Open</a>${live ? stuActs(r) : ''}</span>`]))) + pager(rows.length, pg, 'pg') : empty('No students match these filters')); };
+    const stuActs = r => ` <button class="btn btn-xs btn-primary" data-act="pEdit" data-id="${r.uid}">Edit</button> <button class="btn btn-xs btn-danger" data-act="pDel" data-id="${r.uid}" data-n="${esc(r.name)}">Delete</button>`;
+    // Deleted students keep their history here until an admin restores or permanently erases them.
+    const renderGone = async () => { const q = f.q.trim().toLowerCase(), rows = (await API.people('archived')).filter(x => [x.name, x.email, x.code, x.college, x.phone].join(' ').toLowerCase().includes(q)), bt = (a, l, x, c = '') => `<button class="btn btn-xs ${c}" data-act="${a}" data-id="${x.id}" data-n="${esc(x.name || x.email)}">${l}</button>`;
+      $('#sList').innerHTML = `<p class="note" style="margin:.4rem 0">${rows.length} deleted student${rows.length === 1 ? "" : "s"}. Deleted students cannot sign in.</p>` + (rows.length ? tbl(['Student', 'College', 'Deleted', ''], rows.slice(pg * pageSize, pg * pageSize + pageSize).map(x => [`<b>${esc(x.name || '–')}</b><br><span class="mono note">${esc(x.code)} · ${esc(x.email)}</span>`, esc(x.college || '–'), x.archived ? `${fDT(x.archived.at)}<br><span class="note">${esc([x.archived.reasonCode, x.archived.note].filter(Boolean).join(' · '))}</span>` : '–', `<span class="acts">${bt('pRestore', 'Restore', x, 'btn-primary')} ${bt('pHist', 'History', x)} ${bt('pErase', 'Erase', x, 'btn-danger')}</span>`])) + pager(rows.length, pg, 'pg') : empty('No deleted students')); };
+    view.innerHTML = `<div class="card-h"><h1>Student Management</h1><div class="r toolbar">${live ? '<button class="btn btn-primary" data-act="sAdd">Add student</button>' : ''}${ROLE === 'platform' ? '<a class="btn" href="#/admin/students/staff">Staff accounts</a>' : ''}</div></div>
       ${ROLE !== 'platform' ? `<p class="note" style="margin-bottom:.6rem">${ROLE === 'payment' ? 'Payment admins see plan and payment context only.' : ROLE === 'content' ? 'Content admins see learning progress only.' : 'Support admins state a reason before opening a record.'}</p>` : ''}
       <div class="card toolbar"><label style="flex:2;min-width:200px">Search<input data-inp="q" placeholder="Name, email or user ID"></label>
         <label>Path<select data-chg="path"><option value="">All</option><option>Offensive</option><option>Defensive</option><option>GRC</option></select></label>
         <label>Plan<select data-chg="plan"><option value="">All</option><option value="paid" ${f.plan === 'paid' ? 'selected' : ''}>Paid</option><option value="ctf" ${f.plan === 'ctf' ? 'selected' : ''}>CTF registered</option></select></label>
         <label>Batch<select data-chg="batch" id="sBatch"><option value="">All</option>${(LIVE && LIVE.user ? [] : ['SOC-B7', 'FND-B3', 'OPS-B2']).map(b => `<option>${b}</option>`).join('')}</select></label>
-        ${LIVE && LIVE.user ? '' : '<label>Mode<select data-chg="mode"><option value="">All</option><option>Online</option><option>Offline</option></select></label>'}</div><div id="sList"></div>`;
+        ${LIVE && LIVE.user ? '' : '<label>Mode<select data-chg="mode"><option value="">All</option><option>Online</option><option>Offline</option></select></label>'}${live ? `<label>Show<select data-chg="show"><option value="">Active students</option><option value="deleted" ${gone ? 'selected' : ''}>Deleted students</option></select></label>` : ''}</div><div id="sList"></div>`;
     if (LIVE && LIVE.user && API.batchCodes) API.batchCodes().then(cs => { const sel = $('#sBatch'); if (sel) sel.insertAdjacentHTML('beforeend', cs.map(c => `<option>${esc(c)}</option>`).join('')); });
     let tm; H.q = el => { clearTimeout(tm); tm = setTimeout(() => { f.q = el.value; pg = 0; render(); }, 200); };
     ['path', 'plan', 'batch', 'mode'].forEach(k => H[k] = el => { f[k] = el.value; pg = 0; render(); });
     H.pg = b => { pg = +b.dataset.p; render(); };
+    if (live) {
+      H.show = el => { gone = el.value === 'deleted'; pg = 0; ['path', 'plan', 'batch'].forEach(k => { $(`[data-chg=${k}]`).disabled = gone; }); render().catch(fail); };
+      const [cols, bs] = await Promise.all([API.colleges(), API.batchList()]);
+      const tools = stuTools({ isT: false, find: id => API.person(id), cols, bs, done: added => { if (added) { pg = 0; } render().catch(fail); } });
+      H.sAdd = () => tools.pAdd(false);
+    }
     await render();
   });
+  let stuTools = null; // set below, where the live people tools are
   function studentDetail(id, tab) {
     return page([['Student Management', '#/admin/students'], [id]], async () => {
       const s = await API.student(id); tab = s.tabs.includes(tab) ? tab : s.tabs[0];
@@ -1295,21 +1307,83 @@
     let pplTab = 'student', pplState = 'active';
     const pplHead = act => `<div class="card-h"><h1>Students, Trainers & Batches</h1><div class="r toolbar"><button class="btn btn-primary" data-act="pAddS">Add student</button><button class="btn btn-primary" data-act="pAddT">Add trainer</button><button class="btn btn-primary" data-act="bNew">Create batch</button></div></div>
         <div class="card toolbar">${[['student', 'Students'], ['trainer', 'Trainers'], ['batch', 'Batches']].map(([k, l]) => `<button class="btn btn-sm ${act === k ? 'btn-primary' : ''}" aria-pressed="${act === k}" data-act="pTab" data-k="${k}">${l}</button>`).join('')}`;
-    P.people = (kind, pid) => (kind === 'student' || kind === 'trainer') && pid ? personPage(kind, pid) : page([['Students, Trainers & Batches']], async () => {
-      if (pplTab === 'batch') { await batchList(); }
+    // Add, edit, delete, restore and erase, shared by Students & Trainers and Student Management (owner, 1 Jan 2027).
+    const peopleTools = ({ isT, find, cols, bs, done }) => {
       const ffm = (id, fields) => `<form class="form" id="${id}">${fields}<p class="err" id="${id}E"></p></form>`;
       // Sensitive changes need a fresh authenticator code (step-up): ask once, then retry the action.
       const needsStepUp = x => x && (x.needs === 'step_up' || x.needs === 'stepUp' || (x.problem && /step/i.test(x.problem.needs || '')) || /authenticator code/i.test(x.message || ''));
       let SU = null; const apost = (p, b) => api.post(p, b, SU || undefined); const apatch = (p, b) => api.patch(p, b, SU || undefined);
       const withStepUp = async fn => { try { return await fn(); } catch (x) { if (!needsStepUp(x)) throw x; const code = await ask('Confirm with your authenticator', { label: '6-digit code from your authenticator app', mfa: true, ok: 'Confirm' }); if (!code) throw new Error('Cancelled.'); SU = { 'X-Step-Up-Code': String(code).trim() }; try { return await fn(); } finally { SU = null; } } };
       const ssb = (m, id, fn) => $('#' + id, m).addEventListener('submit', async e => { e.preventDefault(); const b = e.target.querySelector('[type=submit]') || $('[form="' + id + '"]', m); try { if (b) b.disabled = true; await withStepUp(() => fn(e.target)); } catch (x) { $('#' + id + 'E', m).textContent = x.message; } finally { if (b) b.disabled = false; } });
-      const [rows, cols, bs] = await Promise.all([pplTab === 'batch' ? [] : api.get(`/admin/people?role=${pplTab}&state=${pplState}`), api.get('/public/institutions').catch(() => []), api.admin.batches().then(r => r.items).catch(() => [])]);
-      const RS = pplTab === 'trainer'
+      const RS = isT
         ? [['resigned', 'Resigned (resignation letter)'], ['contract_ended', 'Contract ended'], ['terminated', 'Terminated'], ['transferred', 'Transferred'], ['duplicate', 'Duplicate record'], ['other', 'Other']]
         : [['withdrew', 'Left / withdrew from the course'], ['course_completed', 'Course completed'], ['fees_unpaid', 'Fees not paid'], ['misconduct', 'Misconduct'], ['transferred', 'Transferred'], ['duplicate', 'Duplicate record'], ['other', 'Other']];
       const rsOpts = RS.map(([v, l]) => `<option value="${v}">${l}</option>`).join('');
+      const colOpts = sel => '<option value="">Not linked to a college</option>' + cols.map(c => `<option value="${c.id}" ${sel === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
+      const batchOpts = '<option value="">No batch yet</option>' + bs.map(b => `<option value="${b.id}">${esc(b.code)} · ${esc(b.name || '')}</option>`).join('');
+      const pAdd = trainer => {
+        if (trainer) {
+          const m = modal('Add trainer', ffm('ptF', `<div class="row2"><label>Full name<input name="n" required maxlength="100"></label><label>Phone<input name="ph" maxlength="16" placeholder="98xxxxxx10"></label></div>
+            <label>Email (any email, personal is fine)<input name="e" type="email" required maxlength="254"></label>
+            <div class="row2"><label>Designation<input name="d" maxlength="80" placeholder="Senior SOC Trainer"></label><label>Speciality<input name="sp" maxlength="120" placeholder="SOC, SIEM, Incident response"></label></div>
+            <div class="row2"><label>Role<select name="cap"><option value="trainer">Trainer</option><option value="trainer_mentor">Trainer + Mentor</option></select></label><label>Assign batch<select name="b">${batchOpts}</select></label></div>`), { wide: true, foot: '<button class="btn" data-x>Cancel</button><button class="btn btn-primary" form="ptF" type="submit">Create and send invitation</button>' });
+          ssb(m, 'ptF', async t => { const body = { email: t.e.value.trim(), role: 'trainer', capability: t.cap.value, name: t.n.value.trim() }; if (t.ph.value.trim()) body.phone = t.ph.value.trim(); if (t.d.value.trim()) body.designation = t.d.value.trim(); if (t.sp.value.trim()) body.speciality = t.sp.value.trim(); if (t.b.value) body.batchIds = [t.b.value];
+            await apost('/admin/staff/invites', body); m.close(); toast('Trainer created. The invitation was emailed to ' + body.email + '; they appear here after accepting it.'); done('trainer'); });
+        } else {
+          const m = modal('Add student (offline joiner)', ffm('psF', `<div class="row2"><label>Full name<input name="n" required maxlength="100"></label><label>Phone<input name="ph" maxlength="16" placeholder="98xxxxxx10"></label></div>
+            <label>Email (the student signs in with this email)<input name="e" type="email" required maxlength="254"></label>
+            <div class="row2"><label>College<select name="c">${colOpts('')}</select></label><label>City<input name="ci" maxlength="80"></label></div>
+            <div class="row2"><label>Plan<select name="pl"><option value="free">Free plan</option><option value="paid">Paid plan</option></select></label><label>Batch / course<select name="b">${batchOpts}</select></label></div>
+            <label>Student ID (optional)<input name="sid" maxlength="30" placeholder="YS-24-0193" class="mono"></label>
+            <label>Note for the record<input name="r" required minlength="5" maxlength="500" value="Offline joiner registered by admin"></label>`), { wide: true, foot: '<button class="btn" data-x>Cancel</button><button class="btn btn-primary" form="psF" type="submit">Add student</button>' });
+          ssb(m, 'psF', async t => { const body = { email: t.e.value.trim(), name: t.n.value.trim(), reason: t.r.value.trim() }; if (t.ph.value.trim()) body.phone = t.ph.value.trim(); if (t.ci.value.trim()) body.city = t.ci.value.trim(); if (t.c.value) body.institutionId = t.c.value; if (t.sid.value.trim()) body.studentNumber = t.sid.value.trim();
+            const s = await withStepUp(() => apost('/admin/students', body));
+            if (t.pl.value === 'paid') await withStepUp(() => apost(`/admin/students/${s.id}/entitlements`, { key: 'plan:paid', reason: 'Paid plan set at registration by admin' }));
+            if (t.b.value) await withStepUp(() => apost(`/admin/students/${s.id}/enrolments`, { batchId: t.b.value }));
+            m.close(); toast('Student added. They can sign in with ' + body.email + ' and will find everything ready.'); done('student'); });
+        }
+      };
+      H.pEdit = async b => { let x; try { x = await find(b.dataset.id); } catch (e) { return fail(e); } if (!x) return toast('This person is no longer in the list. Refresh the page.', true);
+        const planNow = x.paid ? 'paid' : 'free', had = (k, v) => String(x[k] || '') !== v;
+        const m = modal('Edit ' + (x.name || x.email), ffm('peF', `<div class="row2"><label>Full name<input name="n" required minlength="2" maxlength="100" value="${esc(x.name || '')}"></label><label>Phone<input name="ph" maxlength="16" pattern="[0-9+ \\-]{8,16}" title="8 to 16 digits" value="${esc(x.phone || '')}"></label></div>
+          ${isT ? `<div class="row2"><label>Designation<input name="d" maxlength="80" value="${esc(x.designation || '')}"></label><label>Speciality<input name="sp" maxlength="120" value="${esc(x.speciality || '')}"></label></div><p class="note">Email: ${esc(x.email)} (sign-in email, not editable here).</p>`
+            : `<label>Email (the student signs in with this email)<input name="e" type="email" required maxlength="254" value="${esc(x.email)}"></label>
+          <div class="row2"><label>College<select name="c">${!x.institutionId && x.college ? `<option value="keep" selected>${esc(x.college)} (typed by the student)</option>` : ''}${colOpts(x.institutionId)}</select></label><label>City<input name="ci" maxlength="80" value="${esc(x.city || '')}"></label></div>
+          <label>Plan<select name="pl"><option value="free">Free plan</option><option value="paid" ${x.paid ? 'selected' : ''}>Paid plan</option></select></label>
+          <p class="note">If you change the email, the student is signed out and uses the new email from then on. To change batches, use <a href="#/admin/people/student/${x.id}" data-x>Batch and trainer</a>.</p>`}`), { wide: true, foot: '<button class="btn" data-x>Cancel</button><button class="btn btn-primary" form="peF" type="submit">Save</button>' });
+        ssb(m, 'peF', async t => { const body = {}, v = k => t[k].value.trim(); if (had('name', v('n'))) body.name = v('n'); if (had('phone', v('ph'))) body.phone = v('ph') || null;
+          if (isT) { body.designation = v('d'); body.speciality = v('sp'); }
+          else { if (v('e').toLowerCase() !== x.email.toLowerCase()) body.email = v('e'); if (t.c.value !== 'keep' && (had('institutionId', t.c.value) || (x.college && !t.c.value))) body.institutionId = t.c.value || null; if (had('city', v('ci'))) body.city = v('ci') || null; }
+          if (Object.keys(body).length) await apatch('/admin/people/' + x.id, body);
+          if (!isT && t.pl.value !== planNow) {
+            if (t.pl.value === 'paid') await apost(`/admin/students/${x.id}/entitlements`, { key: 'plan:paid', reason: 'Paid plan given by admin' });
+            else for (const e of (await api.admin.user(x.id)).entitlements.filter(e => e.key === 'plan:paid' && !e.revokedAt && (!e.endsAt || new Date(e.endsAt) > new Date()))) await apost(`/admin/students/${x.id}/entitlements/${e.id}/revoke`, { reason: 'Changed to the Free plan by admin' });
+          }
+          m.close(); toast('Saved.'); done(); }); };
+      const sendForm = async (path, f) => { const fd = new FormData(f); const res = await fetch(window.YojoAPI.base + path, { method: 'POST', body: fd, credentials: 'include', headers: { ...(SU || {}), 'X-CSRF-Token': (window.YojoAPI.csrf && window.YojoAPI.csrf()) || (document.cookie.match(/(?:^|; )(?:__Host-)?yc=([^;]+)/) || [])[1] || '' } });
+        const j = await res.json().catch(() => ({})); if (!res.ok) { const er = new Error(j.message || 'Could not save.'); er.needs = j.needs; throw er; } return j; };
+      const removal = (b, erase) => {
+        const m = modal((erase ? 'Permanently erase ' : 'Delete (archive) ') + b.dataset.n, ffm('prF', `${erase ? '<div class="card" style="border-color:#c0392b"><b style="color:#ff8a80">This permanently removes the name, email, phone and profile. It cannot be undone.</b></div>' : '<p class="note">Sign-in stops at once and the record moves to Archived. History is kept and it can be restored.</p>'}
+          <label>Reason<select name="reasonCode" required>${erase ? '<option value="data_erasure_request">Person asked for their data to be erased</option>' : ''}${rsOpts}</select></label>
+          <label>Details (optional)<textarea name="note" maxlength="1000" placeholder="${isT ? 'e.g. Resigned on 15 Nov 2026, last working day 30 Nov' : 'e.g. Student withdrew on 15 Nov 2026 by email'}"></textarea></label>
+          <label>Supporting document (optional: PDF, image or Word, up to 10 MB)<input name="document" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx"></label>
+          ${erase ? '<label>Type ERASE to confirm<input name="confirm" required autocomplete="off"></label>' : ''}`), { wide: true, foot: `<button class="btn" data-x>Cancel</button><button class="btn btn-danger" form="prF" type="submit">${erase ? 'Erase permanently' : 'Delete'}</button>` });
+        ssb(m, 'prF', async f => { await sendForm(`/admin/people/${b.dataset.id}/${erase ? 'erase' : 'archive'}`, f); m.close(); toast(erase ? 'Personal data erased.' : 'Archived. Sign-in stopped; restore it from Archived if needed.'); done(); });
+      };
+      H.pDel = b => removal(b, false); H.pErase = b => removal(b, true);
+      H.pRestore = b => { const m = modal('Restore ' + b.dataset.n, ffm('prsF', `<p class="note">Sign-in is switched back on with everything as it was.</p><label>Reason<textarea name="note" required minlength="5" maxlength="1000" placeholder="e.g. Student re-joined the course on 1 Dec 2026"></textarea></label>`), { foot: '<button class="btn" data-x>Cancel</button><button class="btn btn-primary" form="prsF" type="submit">Restore</button>' });
+        ssb(m, 'prsF', async f => { await apost(`/admin/people/${b.dataset.id}/restore`, { note: f.note.value.trim() }); m.close(); toast('Restored.'); done(); }); };
+      H.pHist = async b => { const h = await api.get(`/admin/people/${b.dataset.id}/history`);
+        modal('History · ' + b.dataset.n, h.length ? tbl(['When', 'Action', 'Reason', 'By', 'Document'], h.map(x => [fDT(x.at), esc(x.action), `${esc(x.reasonCode)}<br><span class="note">${esc(x.note)}</span>`, esc(x.by || '–'), x.docName ? `<a class="btn btn-xs" href="${window.YojoAPI.base}/admin/people/documents/${x.id}" target="_blank" rel="noopener">${esc(x.docName)}</a>` : '–'])) : '<p class="note">No archive or restore actions yet.</p>', { wide: true }); };
+      return { withStepUp, apost, pAdd };
+    };
+    stuTools = peopleTools;
+    P.people = (kind, pid) => (kind === 'student' || kind === 'trainer') && pid ? personPage(kind, pid) : page([['Students, Trainers & Batches']], async () => {
+      if (pplTab === 'batch') { await batchList(); }
+      const [rows, cols, bs] = await Promise.all([pplTab === 'batch' ? [] : api.get(`/admin/people?role=${pplTab}&state=${pplState}`), api.get('/public/institutions').catch(() => []), api.admin.batches().then(r => r.items).catch(() => [])]);
       const tab = (k, l, cur, act) => `<button class="btn btn-sm ${cur === k ? 'btn-primary' : ''}" data-act="${act}" data-k="${k}">${l}</button>`;
       const isT = pplTab === 'trainer';
+      const { withStepUp, apost, pAdd } = peopleTools({ isT, find: id => rows.find(r => r.id === id), cols, bs, done: t => { if (t) { pplTab = t; pplState = 'active'; } P.people(); } });
       if (pplTab !== 'batch') view.innerHTML = `${pplHead(pplTab)}<span style="width:1rem"></span>${tab('active', 'Active', pplState, 'pState')}${tab('archived', 'Archived', pplState, 'pState')}
           <label style="flex:1;min-width:200px;margin-left:auto">Search<input data-inp="pq" placeholder="Name, email or ID"></label>${!isT && pplState === 'active' ? '<button class="btn btn-sm" data-act="pGive">Give Paid plan</button>' : ''}</div>
         <section class="card" id="pList"></section>
@@ -1336,53 +1410,7 @@
         P.people();
       };
       H.pTab = b => { pplTab = b.dataset.k; P.people(); }; H.pState = b => { pplState = b.dataset.k; P.people(); };
-      const colOpts = sel => '<option value="">Not linked to a college</option>' + cols.map(c => `<option value="${c.id}" ${sel === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
-      const batchOpts = '<option value="">No batch yet</option>' + bs.map(b => `<option value="${b.id}">${esc(b.code)} · ${esc(b.name || '')}</option>`).join('');
       H.bNew = () => batchForm().catch(fail); H.pAddS = () => pAdd(false); H.pAddT = () => pAdd(true);
-      const pAdd = trainer => {
-        if (trainer) {
-          const m = modal('Add trainer', ffm('ptF', `<div class="row2"><label>Full name<input name="n" required maxlength="100"></label><label>Phone<input name="ph" maxlength="16" placeholder="98xxxxxx10"></label></div>
-            <label>Email (any email, personal is fine)<input name="e" type="email" required maxlength="254"></label>
-            <div class="row2"><label>Designation<input name="d" maxlength="80" placeholder="Senior SOC Trainer"></label><label>Speciality<input name="sp" maxlength="120" placeholder="SOC, SIEM, Incident response"></label></div>
-            <div class="row2"><label>Role<select name="cap"><option value="trainer">Trainer</option><option value="trainer_mentor">Trainer + Mentor</option></select></label><label>Assign batch<select name="b">${batchOpts}</select></label></div>`), { wide: true, foot: '<button class="btn" data-x>Cancel</button><button class="btn btn-primary" form="ptF" type="submit">Create and send invitation</button>' });
-          ssb(m, 'ptF', async t => { const body = { email: t.e.value.trim(), role: 'trainer', capability: t.cap.value, name: t.n.value.trim() }; if (t.ph.value.trim()) body.phone = t.ph.value.trim(); if (t.d.value.trim()) body.designation = t.d.value.trim(); if (t.sp.value.trim()) body.speciality = t.sp.value.trim(); if (t.b.value) body.batchIds = [t.b.value];
-            await apost('/admin/staff/invites', body); m.close(); toast('Trainer created. The invitation was emailed to ' + body.email + '; they appear here after accepting it.'); pplTab = 'trainer'; pplState = 'active'; P.people(); });
-        } else {
-          const m = modal('Add student (offline joiner)', ffm('psF', `<div class="row2"><label>Full name<input name="n" required maxlength="100"></label><label>Phone<input name="ph" maxlength="16" placeholder="98xxxxxx10"></label></div>
-            <label>Email (the student signs in with this email)<input name="e" type="email" required maxlength="254"></label>
-            <div class="row2"><label>College<select name="c">${colOpts('')}</select></label><label>City<input name="ci" maxlength="80"></label></div>
-            <div class="row2"><label>Plan<select name="pl"><option value="free">Free plan</option><option value="paid">Paid plan</option></select></label><label>Batch / course<select name="b">${batchOpts}</select></label></div>
-            <label>Student ID (optional)<input name="sid" maxlength="30" placeholder="YS-24-0193" class="mono"></label>
-            <label>Note for the record<input name="r" required minlength="5" maxlength="500" value="Offline joiner registered by admin"></label>`), { wide: true, foot: '<button class="btn" data-x>Cancel</button><button class="btn btn-primary" form="psF" type="submit">Add student</button>' });
-          ssb(m, 'psF', async t => { const body = { email: t.e.value.trim(), name: t.n.value.trim(), reason: t.r.value.trim() }; if (t.ph.value.trim()) body.phone = t.ph.value.trim(); if (t.ci.value.trim()) body.city = t.ci.value.trim(); if (t.c.value) body.institutionId = t.c.value; if (t.sid.value.trim()) body.studentNumber = t.sid.value.trim();
-            const s = await withStepUp(() => apost('/admin/students', body));
-            if (t.pl.value === 'paid') await withStepUp(() => apost(`/admin/students/${s.id}/entitlements`, { key: 'plan:paid', reason: 'Paid plan set at registration by admin' }));
-            if (t.b.value) await withStepUp(() => apost(`/admin/students/${s.id}/enrolments`, { batchId: t.b.value }));
-            m.close(); toast('Student added. They can sign in with ' + body.email + ' and will find everything ready.'); pplTab = 'student'; pplState = 'active'; P.people(); });
-        }
-      };
-      H.pEdit = b => { const x = rows.find(r => r.id === b.dataset.id);
-        const m = modal('Edit ' + (x.name || x.email), ffm('peF', `<div class="row2"><label>Full name<input name="n" maxlength="100" value="${esc(x.name || '')}"></label><label>Phone<input name="ph" maxlength="16" value="${esc(x.phone || '')}"></label></div>
-          ${isT ? `<div class="row2"><label>Designation<input name="d" maxlength="80" value="${esc(x.designation || '')}"></label><label>Speciality<input name="sp" maxlength="120" value="${esc(x.speciality || '')}"></label></div>` : `<div class="row2"><label>College<select name="c">${colOpts(x.institutionId)}</select></label><label>City<input name="ci" maxlength="80" value="${esc(x.city || '')}"></label></div>`}
-          <p class="note">Email: ${esc(x.email)} (sign-in email, not editable here).</p>`), { wide: true, foot: '<button class="btn" data-x>Cancel</button><button class="btn btn-primary" form="peF" type="submit">Save</button>' });
-        ssb(m, 'peF', async t => { const body = {}; if (t.n.value.trim()) body.name = t.n.value.trim(); if (t.ph.value.trim()) body.phone = t.ph.value.trim();
-          if (isT) { body.designation = t.d.value.trim(); body.speciality = t.sp.value.trim(); } else { if (t.c.value) body.institutionId = t.c.value; if (t.ci.value.trim()) body.city = t.ci.value.trim(); }
-          await apatch('/admin/people/' + x.id, body); m.close(); toast('Saved.'); P.people(); }); };
-      const sendForm = async (path, f) => { const fd = new FormData(f); const res = await fetch(window.YojoAPI.base + path, { method: 'POST', body: fd, credentials: 'include', headers: { ...(SU || {}), 'X-CSRF-Token': (window.YojoAPI.csrf && window.YojoAPI.csrf()) || (document.cookie.match(/(?:^|; )(?:__Host-)?yc=([^;]+)/) || [])[1] || '' } });
-        const j = await res.json().catch(() => ({})); if (!res.ok) { const er = new Error(j.message || 'Could not save.'); er.needs = j.needs; throw er; } return j; };
-      const removal = (b, erase) => {
-        const m = modal((erase ? 'Permanently erase ' : 'Delete (archive) ') + b.dataset.n, ffm('prF', `${erase ? '<div class="card" style="border-color:#c0392b"><b style="color:#ff8a80">This permanently removes the name, email, phone and profile. It cannot be undone.</b></div>' : '<p class="note">Sign-in stops at once and the record moves to Archived. History is kept and it can be restored.</p>'}
-          <label>Reason<select name="reasonCode" required>${erase ? '<option value="data_erasure_request">Person asked for their data to be erased</option>' : ''}${rsOpts}</select></label>
-          <label>Details (optional)<textarea name="note" maxlength="1000" placeholder="${isT ? 'e.g. Resigned on 15 Nov 2026, last working day 30 Nov' : 'e.g. Student withdrew on 15 Nov 2026 by email'}"></textarea></label>
-          <label>Supporting document (optional: PDF, image or Word, up to 10 MB)<input name="document" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx"></label>
-          ${erase ? '<label>Type ERASE to confirm<input name="confirm" required autocomplete="off"></label>' : ''}`), { wide: true, foot: `<button class="btn" data-x>Cancel</button><button class="btn btn-danger" form="prF" type="submit">${erase ? 'Erase permanently' : 'Delete'}</button>` });
-        ssb(m, 'prF', async f => { await sendForm(`/admin/people/${b.dataset.id}/${erase ? 'erase' : 'archive'}`, f); m.close(); toast(erase ? 'Personal data erased.' : 'Archived. Sign-in stopped; restore it from Archived if needed.'); P.people(); });
-      };
-      H.pDel = b => removal(b, false); H.pErase = b => removal(b, true);
-      H.pRestore = b => { const m = modal('Restore ' + b.dataset.n, ffm('prsF', `<p class="note">Sign-in is switched back on with everything as it was.</p><label>Reason<textarea name="note" required minlength="5" maxlength="1000" placeholder="e.g. Student re-joined the course on 1 Dec 2026"></textarea></label>`), { foot: '<button class="btn" data-x>Cancel</button><button class="btn btn-primary" form="prsF" type="submit">Restore</button>' });
-        ssb(m, 'prsF', async f => { await apost(`/admin/people/${b.dataset.id}/restore`, { note: f.note.value.trim() }); m.close(); toast('Restored.'); P.people(); }); };
-      H.pHist = async b => { const h = await api.get(`/admin/people/${b.dataset.id}/history`);
-        modal('History · ' + b.dataset.n, h.length ? tbl(['When', 'Action', 'Reason', 'By', 'Document'], h.map(x => [fDT(x.at), esc(x.action), `${esc(x.reasonCode)}<br><span class="note">${esc(x.note)}</span>`, esc(x.by || '–'), x.docName ? `<a class="btn btn-xs" href="${window.YojoAPI.base}/admin/people/documents/${x.id}" target="_blank" rel="noopener">${esc(x.docName)}</a>` : '–'])) : '<p class="note">No archive or restore actions yet.</p>', { wide: true }); };
     });
 
     /* ---- Batches: create a batch, put students in it, add classes and take attendance. The college, the trainer, the
@@ -1553,33 +1581,55 @@
     const when = t => t ? new Date(t).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '–';
     const stat = r => chip(r.status, r.status === 'Suspended' ? 'r' : 'b');
     const kind = r => r.team ? 'Team leader' : 'Single player';
-    P.ctf = id => page(id ? [['CTF Registrations', '#/admin/ctf'], [id]] : [['CTF Registrations']], async () => {
-      const rows = await API.ctfRegistrations();
+    // The list is kept for a minute, so opening a card or a person does not wait for the CTF server again.
+    let got = null;
+    const load = async () => { if (!got || Date.now() - got.at > 60e3) got = { at: Date.now(), rows: await API.ctfRegistrations() }; return got.rows; };
+    P.ctf = (id, _, qs = new URLSearchParams()) => page(id ? [['CTF Registrations', '#/admin/ctf'], [id]] : [['CTF Registrations']], async () => {
+      const rows = await load();
       if (id) {
         const r = rows.find(x => x.id === id);
         if (!r) { view.innerHTML = empty('Registration not found', ' It may have been removed.') + '<p><a class="btn" href="#/admin/ctf">Back to CTF Registrations</a></p>'; return; }
         const row = (k, v) => `<tr><th style="text-align:left;width:34%">${k}</th><td>${esc(v || '–')}</td></tr>`;
         view.innerHTML = `<div class="card-h"><h1>${esc(r.name)}</h1><div class="r"><a class="btn" href="#/admin/ctf">Back to all registrations</a></div></div>
-          <div class="card"><h2>Registration details</h2><table class="tbl">${row('ID', r.id)}${row('Email', r.email)}${row('Phone', r.phone)}${row('College', r.institution)}${row('Department and year', r.level)}${row('Roll number', r.rollNo)}${row('Playing as', kind(r))}${row('Team', r.team)}${row('Event', r.event)}${row('Registered', when(r.at))}${row('Sign-ins', String(r.loginCount))}${row('Last sign-in', when(r.lastLogin))}${row('Status', r.status)}</table></div>
+          <div class="card"><h2>Registration details</h2><table class="tbl">${row('ID', r.id)}${row('Email', r.email)}${row('Phone', r.phone)}${row('College', r.institution)}${r.typed.trim() !== r.institution ? row('College as typed', r.typed) : ''}${row('Department and year', r.level)}${row('Roll number', r.rollNo)}${row('Playing as', kind(r))}${row('Team', r.team)}${row('Event', r.event)}${row('Registered', when(r.at))}${row('Sign-ins', String(r.loginCount))}${row('Last sign-in', when(r.lastLogin))}${row('Status', r.status)}</table></div>
           ${r.team ? `<div class="card" style="margin-top:1rem"><h2>Team members (${r.members.length})</h2>${r.members.length ? tbl(['Name', 'Roll number', 'Email', 'Phone', 'Department and year'], r.members.map(m => [`<b>${esc(m.name)}</b>`, esc(m.rollNo), esc(m.email), esc(m.phone), esc(m.level)])) : '<p class="note">No other members.</p>'}</div>` : ''}`;
         return;
       }
-      let q = '', col = '', pg = 0;
+      let q = '', col = qs.get('college') || '', pg = 0;
+      const v = ['people', 'teams', 'signed-in', 'colleges'].includes(qs.get('view')) ? qs.get('view') : '';
+      const people = rows.flatMap(r => [{ ...r, r, as: kind(r) }, ...r.members.map(m => ({ ...m, r, as: 'Team member', institution: r.institution, team: r.team }))]);
       const colleges = [...new Set(rows.map(r => r.institution).filter(Boolean))].sort();
-      const render = () => {
-        const xs = rows.filter(r => (!q || [r.name, r.email, r.phone, r.institution, r.rollNo, r.team, r.id, ...r.members.flatMap(m => [m.name, m.email, m.phone, m.rollNo])].join(' ').toLowerCase().includes(q)) && (!col || r.institution === col));
-        $('#cList').innerHTML = `<p class="note" style="margin:.4rem 0">${xs.length} of ${rows.length} registrations</p>` + (xs.length
-          ? tbl(['Registrant', 'Team', 'Contact', 'College', 'Sign-ins', 'Registered', 'Status'], xs.slice(pg * pageSize, (pg + 1) * pageSize).map(r => [`<a href="#/admin/ctf/${encodeURIComponent(r.id)}"><b>${esc(r.name)}</b></a><br><span class="mono note">${esc(r.rollNo || r.id)}</span>`, r.team ? `${esc(r.team)}<br><small class="note">${r.members.length + 1} people</small>` : 'Single player', `${esc(r.email)}<br><small class="note">${esc(r.phone)}</small>`, `${esc(r.institution || '–')}<br><small class="note">${esc(r.level)}</small>`, `<b>${r.loginCount}</b><br><small class="note">last ${when(r.lastLogin)}</small>`, when(r.at), stat(r)])) + pager(xs.length, pg, 'pg')
-          : empty(rows.length ? 'No registrations match' : 'No CTF registrations yet', rows.length ? '' : ' People who register on ctf.yojoacademy.com appear here.'));
+      const link = (r, t) => `<a href="#/admin/ctf/${encodeURIComponent(r.id)}"><b>${esc(t)}</b></a>`, two = (x, y) => `${x}<br><small class="note">${y}</small>`;
+      const hit = (q, ...xs) => !q || xs.join(' ').toLowerCase().includes(q);
+      const inCol = r => !col || r.institution === col;
+      const all = r => [r.name, r.email, r.phone, r.institution, r.typed, r.rollNo, r.level, r.team, r.id];
+      const regs = xs => tbl(['Registrant', 'Team', 'Contact', 'College', 'Sign-ins', 'Registered', 'Status'], xs.map(r => [`${link(r, r.name)}<br><span class="mono note">${esc(r.rollNo || r.id)}</span>`, r.team ? two(esc(r.team), r.members.length + 1 + ' people') : 'Single player', two(esc(r.email), esc(r.phone)), two(esc(r.institution || '–'), esc(r.level)), two(`<b>${r.loginCount}</b>`, 'last ' + when(r.lastLogin)), when(r.at), stat(r)]));
+      const regRows = () => rows.filter(r => inCol(r) && hit(q, ...all(r), ...r.members.flatMap(m => [m.name, m.email, m.phone, m.rollNo])));
+      const VIEWS = {
+        '': ['registrations', rows.length, regRows, regs],
+        people: ['people', people.length, () => people.filter(p => inCol(p) && hit(q, ...all(p), p.r.typed)), xs => tbl(['Person', 'Playing as', 'Team', 'Contact', 'College'], xs.map(p => [`${link(p.r, p.name || '–')}<br><span class="mono note">${esc(p.rollNo || '')}</span>`, p.as, esc(p.team || '–'), two(esc(p.email), esc(p.phone)), two(esc(p.institution || '–'), esc(p.level))]))],
+        teams: ['teams', rows.filter(r => r.team).length, () => regRows().filter(r => r.team), xs => tbl(['Team', 'Leader', 'Members', 'College'], xs.map(r => [link(r, r.team), two(esc(r.name), esc(r.phone)), two(`${r.members.length + 1} people`, esc([r.name, ...r.members.map(m => m.name)].join(', '))), esc(r.institution || '–')]))],
+        'signed-in': ['registrations that have signed in', rows.filter(r => r.loginCount).length, () => regRows().filter(r => r.loginCount), regs],
+        colleges: ['colleges', colleges.length, () => colleges.map(name => { const rs = rows.filter(r => r.institution === name); return { name, rs, n: people.filter(p => p.institution === name).length, typed: [...new Set(rs.map(r => r.typed.trim()))].filter(t => t !== name) }; }).filter(c => (!col || c.name === col) && hit(q, c.name, ...c.typed)).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name)),
+          xs => tbl(['College', 'Registrations', 'People', 'Students typed it as', ''], xs.map(c => [`<b>${esc(c.name)}</b>`, c.rs.length, c.n, c.typed.length ? `<span class="note">${esc(c.typed.join(' | '))}</span>` : '–', `<a class="btn btn-xs btn-primary" href="#/admin/ctf?view=people&amp;college=${encodeURIComponent(c.name)}">Show people</a>`]))],
       };
+      const [what, total, pick, draw] = VIEWS[v];
+      const render = () => {
+        const xs = pick();
+        $('#cList').innerHTML = `<p class="note" style="margin:.4rem 0">${xs.length} of ${total} ${what}</p>` + (xs.length ? draw(xs.slice(pg * pageSize, (pg + 1) * pageSize)) + pager(xs.length, pg, 'pg')
+          : empty(rows.length ? 'Nothing matches' : 'No CTF registrations yet', rows.length ? '' : ' People who register on ctf.yojoacademy.com appear here.'));
+      };
+      const card = (k, n, l, note = '', c = '') => `<a class="stat ${c}" href="#/admin/ctf${v === k ? '' : '?view=' + k}" ${v === k ? 'aria-current="true"' : ''}><b>${n}</b><span>${l}</span><small>${note}</small></a>`;
       view.innerHTML = `<div class="card-h"><h1>CTF Registrations</h1><div class="r"><button class="btn" data-act="reload">Refresh</button> <button class="btn" data-act="exp" ${rows.length ? '' : 'disabled'}>Export CSV</button></div></div>
-        <div class="grid g4"><div class="stat blue"><b>${rows.reduce((n, r) => n + 1 + r.members.length, 0)}</b><span>People</span><small>${rows.length} registrations</small></div><div class="stat"><b>${rows.filter(r => r.team).length}</b><span>Teams</span></div><div class="stat"><b>${rows.filter(r => r.loginCount).length}</b><span>Have signed in</span></div><div class="stat"><b>${colleges.length}</b><span>Colleges</span></div></div>
-        <div class="card toolbar" style="margin-top:1rem"><label style="flex:2;min-width:200px">Search<input data-inp="q" placeholder="Leader, member, email, phone, roll number or team"></label><label>College<select data-chg="col"><option value="">All</option>${colleges.map(c => `<option>${esc(c)}</option>`).join('')}</select></label></div><div id="cList"></div>
-        <p class="note">Read live from ctf.yojoacademy.com. To suspend someone or start the competition, use the CTF's own admin page.</p>`;
+        <div class="grid g4">${card('people', people.length, 'People', rows.length + ' registrations', 'blue')}${card('teams', VIEWS.teams[1], 'Teams', 'Open the team list')}${card('signed-in', VIEWS['signed-in'][1], 'Have signed in', 'Open the list')}${card('colleges', colleges.length, 'Colleges', 'Open the college list')}</div>
+        <div class="card-h" id="cHead" style="margin:1.2rem 0 .6rem"><h2>${{ people: 'Everyone who registered', teams: 'Teams', 'signed-in': 'Have signed in', colleges: 'Colleges' }[v] || 'All registrations'}</h2><div class="r">${v || col ? '<a class="btn btn-sm" href="#/admin/ctf">Show all registrations</a>' : ''}</div></div>
+        <div class="card toolbar"><label style="flex:2;min-width:200px">Search<input data-inp="q" placeholder="Name, email, phone, roll number, team or college"></label><label>College<select data-chg="col"><option value="">All</option>${colleges.map(c => `<option ${c === col ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label></div><div id="cList"></div>
+        <p class="note">Read live from ctf.yojoacademy.com. Different spellings and short forms of one college are shown under one name here; what each student typed is kept in their details and in the export. To suspend someone or start the competition, use the CTF's own admin page.</p>`;
       H.q = el => { q = el.value.trim().toLowerCase(); pg = 0; render(); }; H.col = el => { col = el.value; pg = 0; render(); };
-      H.pg = b => { pg = +b.dataset.p; render(); }; H.reload = () => P.ctf();
-      H.exp = () => csv('ctf-registrations.csv', [['ID', 'Name', 'Email', 'Phone', 'College', 'Department and year', 'Roll number', 'Team', 'Playing as', 'Sign-ins', 'Last sign-in', 'Event', 'Registered', 'Status']].concat(rows.flatMap(r => [[r.id, r.name, r.email, r.phone, r.institution, r.level, r.rollNo, r.team, kind(r), r.loginCount, r.lastLogin || '', r.event, r.at, r.status], ...r.members.map(m => [r.id, m.name, m.email, m.phone, r.institution, m.level, m.rollNo, r.team, 'Team member', '', '', r.event, r.at, r.status])]).map(a => a.map(v => /^[=+\-@\t\r]/.test(String(v ?? '')) ? "'" + v : v))));
+      H.pg = b => { pg = +b.dataset.p; render(); }; H.reload = () => { got = null; route(); };
+      H.exp = () => csv('ctf-registrations.csv', [['ID', 'Name', 'Email', 'Phone', 'College', 'College as typed', 'Department and year', 'Roll number', 'Team', 'Playing as', 'Sign-ins', 'Last sign-in', 'Event', 'Registered', 'Status']].concat(rows.flatMap(r => [[r.id, r.name, r.email, r.phone, r.institution, r.typed, r.level, r.rollNo, r.team, kind(r), r.loginCount, r.lastLogin || '', r.event, r.at, r.status], ...r.members.map(m => [r.id, m.name, m.email, m.phone, r.institution, r.typed, m.level, m.rollNo, r.team, 'Team member', '', '', r.event, r.at, r.status])]).map(a => a.map(v => /^[=+\-@\t\r]/.test(String(v ?? '')) ? "'" + v : v))));
       render();
+      if (v) setTimeout(() => { const h = $('#cHead'); if (h && h.getBoundingClientRect().top > innerHeight * 0.6) h.scrollIntoView({ block: 'start' }); });
     });
   };
 
@@ -1635,9 +1685,9 @@
     const render = () => { const xs = d.rows.filter(r => (!t || r.type === t) && (!q || (r.name + r.email + r.id).toLowerCase().includes(q)));
       $('#tList').innerHTML = `<p class="note" style="margin:.4rem 0">${xs.length} users</p>` + (xs.length ? tbl(['User', 'Email', 'Type', 'Where they came from', 'Institution'], xs.slice(pg * pageSize, pg * pageSize + pageSize).map(r => [`<b>${esc(r.name)}</b><br><span class="mono note">${esc(r.id)}</span>`, esc(r.email), chip(r.type, r.type === 'Paid' ? 'g' : r.type === 'CTF' ? 'b' : '') + (r.alsoUser ? '<br><small class="note">Also has an account</small>' : ''), esc(r.where), esc(r.institution)])) + pager(xs.length, pg, 'pg') : empty('No users match')); };
     view.innerHTML = `<div class="card-h"><h1>Total Users</h1></div>
-      <div class="grid g4"><div class="stat blue"><b>${d.total}</b><span>Total users</span><small>Free + paid + CTF</small></div><div class="stat"><b>${d.free}</b><span>Free</span></div><div class="stat green"><b>${d.paid}</b><span>Paid</span></div><div class="stat cyan"><b>${d.ctf}</b><span>CTF registered</span><small>${d.ctfAlsoUsers} also have an account</small></div></div>
+      <div class="grid g4"><button type="button" class="stat blue" data-act="card" data-k=""><b>${d.total}</b><span>Total users</span><small>Free + paid + CTF</small></button><button type="button" class="stat" data-act="card" data-k="Free"><b>${d.free}</b><span>Free</span></button><button type="button" class="stat green" data-act="card" data-k="Paid"><b>${d.paid}</b><span>Paid</span></button><button type="button" class="stat cyan" data-act="card" data-k="CTF"><b>${d.ctf}</b><span>CTF registered</span><small>${d.ctfAlsoUsers} also have an account</small></button></div>
       <div class="card toolbar" style="margin-top:1rem"><label style="flex:2;min-width:200px">Search<input data-inp="q" placeholder="Name, email or ID"></label><label>Type<select data-chg="t"><option value="">All</option><option>Free</option><option>Paid</option><option>CTF</option></select></label></div><div id="tList"></div>`;
-    H.q = el => { q = el.value.trim().toLowerCase(); pg = 0; render(); }; H.t = el => { t = el.value; pg = 0; render(); }; H.pg = b => { pg = +b.dataset.p; render(); };
+    H.q = el => { q = el.value.trim().toLowerCase(); pg = 0; render(); }; H.t = el => { t = el.value; pg = 0; $$('[data-act=card]').forEach(c => c.setAttribute('aria-pressed', c.dataset.k === t)); render(); }; H.card = b => { const el = $('[data-chg=t]'); el.value = b.dataset.k; H.t(el); }; H.pg = b => { pg = +b.dataset.p; render(); };
     render();
   });
 

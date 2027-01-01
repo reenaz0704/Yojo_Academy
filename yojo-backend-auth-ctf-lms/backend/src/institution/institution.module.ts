@@ -135,7 +135,7 @@ export class InstitutionService {
   async students(s: Session, req: AppRequest, silent = false) {
     const me = await this.me(s.userId);
     const users = await this.prisma.user.findMany({
-      where: { role: 'student', status: { not: 'deleted' }, studentProfile: { institutionId: me.institutionId } },
+      where: { role: 'student', status: { notIn: ['archived', 'deleted'] }, studentProfile: { institutionId: me.institutionId } },
       orderBy: { createdAt: 'asc' },
       take: 2000,
       select: {
