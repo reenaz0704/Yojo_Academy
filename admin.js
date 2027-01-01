@@ -1400,7 +1400,7 @@
           <label>Classes are<select name="m">${[['offline', 'In person'], ['online', 'Online'], ['hybrid', 'Both']].map(([k, l]) => `<option value="${k}" ${sel(k, v.mode)}>${l}</option>`).join('')}</select></label></div>
         <div class="row2"><label>Start date (optional)<input name="s" type="date" value="${(v.startDate || '').slice(0, 10)}"></label><label>End date (optional)<input name="e" type="date" value="${(v.endDate || '').slice(0, 10)}"></label></div>
         <label>Course (optional)<select name="co"><option value="">No course linked</option>${cs.map(c => `<option value="${c.id}" ${sel(c.id, v.courseId)}>${esc(c.title)}</option>`).join('')}</select></label>
-        <p class="note">Linking a course opens that course for every student in the batch, also when it is a paid course.</p>`), bFoot('btF', b ? 'Save changes' : 'Create batch'));
+        <p class="note">A linked course opens for the batch's students who are on the Paid plan (or have bought that course).</p>`), bFoot('btF', b ? 'Save changes' : 'Create batch'));
       bSubmit(m, 'btF', async f => {
         const body = { name: f.n.value.trim(), mode: f.m.value };
         if (f.s.value && f.e.value && f.e.value < f.s.value) throw new Error('The end date is before the start date.');
