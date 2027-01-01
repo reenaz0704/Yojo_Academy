@@ -20,7 +20,7 @@
   if (!LIVE) try { const s = JSON.parse(sessionStorage.getItem('yojo_demo_session')); const db = JSON.parse(localStorage.getItem('yojo_demo_db_v1')); user = db && s && db.users.find(u => u.email === s.email); } catch {}
   if (!user || user.role !== 'admin' || user.status !== 'active' || !user.mfaSecret) {
     document.body.innerHTML = `<main style="min-height:100vh;display:grid;place-items:center;padding:1rem"><div class="card denied"><span class="eyebrow">Admin console</span><h1>Sign in to continue</h1>
-      <p class="note">${user ? 'This account is not an active admin. Students and trainers cannot open the admin console.' : 'Your session has ended or you are not signed in. Admins sign in with an organisation email, a one-time code and an authenticator (MFA).'}</p><a class="btn btn-primary" href="login.html?role=employee&as=admin">Go to admin login</a></div></main>`;
+      <p class="note">${user ? 'This account is not an active admin. Students and trainers cannot open the admin console.' : 'Your session has ended or you are not signed in. Admins sign in with their organisation email and password.'}</p><a class="btn btn-primary" href="login.html?role=employee&as=admin">Go to admin login</a></div></main>`;
     return;
   }
   // For now one admin runs everything: every admin account gets full Platform Admin access.
@@ -79,9 +79,6 @@
     ['attendance', 'Attendance', 'attendance', 'M8 3v3M16 3v3M4 7h16v13H4zM8 13l2.5 2.5L16 11'],
     ['performance', 'Performance', 'performance', 'M4 19V5M4 19h16M8 15l3-4 3 2 5-6'],
     ...(LIVE && LIVE.user ? [
-      ['courses', 'Courses', 'courses', 'M4 5h16v4H4zM5 9v11h14V9M10 13h4'],
-      ['labs', 'Labs', 'labs', 'M9 3h6M10 3v6L5 19a1.5 1.5 0 0 0 1.3 2h11.4a1.5 1.5 0 0 0 1.3-2l-5-10V3'],
-      ['assessments', 'Assessments', 'assessments', 'M9 4h6v3H9zM6 6h12v15H6zM9 12l2 2 4-4'],
       ['blogs', 'Intel Review', 'blogs', 'M5 4h11l3 3v13H5zM8 9h8M8 13h8M8 17h5M15 4v4h4'],
       ['adverts', 'Adverts', 'adverts', 'M4 5h16v14H4zM8 15l3-4 2 3 2-2 3 3M8 9h.01'],
       ['people', 'Students, Trainers & Batches', 'students', 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M3 20v-1a6 6 0 0 1 12 0v1M17 8v6M14 11h6'],
@@ -124,6 +121,13 @@
     view.removeAttribute('aria-busy');
   }
   const P = {};
+  // Owner, 1 Jan 2027: courses, labs and assessments sit inside Performance as tabs, not as separate menu sections.
+  const PERF = { performance: 'Students', courses: 'Courses', labs: 'Labs', assessments: 'Assessments' };
+  const inPerf = k => !!(LIVE && LIVE.user) && Object.hasOwn(PERF, k);
+  let perfCnt = {};
+  const perfTabs = cur => `<div class="toolbar perf-tabs" role="tablist" aria-label="Performance of" style="margin:.2rem 0 1rem">${Object.entries(PERF).filter(([k]) => API.can(k) !== '-').map(([k, l]) => `<a role="tab" aria-selected="${k === cur}" class="btn btn-sm ${k === cur ? 'btn-primary' : ''}" data-pt="${k}" href="#/admin/${k}">${l}<span class="ptn">${perfCnt[k] ? ' (' + perfCnt[k] + ')' : ''}</span></a>`).join('')}</div>`;
+  const perfHead = (cur, right) => `<div class="card-h"><h1>Performance</h1><div class="r">${right}</div></div>${perfTabs(cur)}`;
+  const perfCrumb = (k, ...rest) => [['Performance', '#/admin/performance'], [PERF[k], '#/admin/' + k], ...rest];
   // Demo: these live in the trainer console. Live (Yojo API): admins manage them here too (owner, 24 Oct).
   const TRAINER_ONLY = LIVE && LIVE.user ? {} : { courses: 'Course Management', labs: 'Lab Management', assessments: 'Assessments' };
   function route() {
@@ -135,7 +139,7 @@
     // course, lab and assessment management now live only in the trainer console
     if (TRAINER_ONLY[mod]) { H = {}; setCrumb([[TRAINER_ONLY[mod]]]); $$('#nav a').forEach(a => a.removeAttribute('aria-current')); view.innerHTML = `<div class="card denied"><span class="eyebrow">Moved to the trainer console</span><h1>${TRAINER_ONLY[mod]} is managed by trainers</h1><p class="note">Courses, labs and assessments are created and run from the Trainer LMS. The admin console keeps students, attendance, performance, finance, reports and settings.</p><a class="btn btn-primary" href="#/admin/dashboard">Back to the dashboard</a></div>`; return; }
     const arg = decodeURIComponent(parts[2] || ''), arg2 = decodeURIComponent(parts[3] || '');
-    $$('#nav a').forEach(a => a.dataset.mod === (mod === 'batches' ? 'people' : mod) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+    $$('#nav a').forEach(a => a.dataset.mod === (mod === 'batches' ? 'people' : inPerf(mod) ? 'performance' : mod) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
     $('#side').classList.remove('open');
     (P[mod] || P.notfound)(arg, arg2, new URLSearchParams(qs || ''));
     // seen-tracking for the sidebar badges: a section list marks all its waiting items seen; one record marks only it
@@ -163,6 +167,8 @@
         const seen = seenGet();
         Object.keys(navIds).forEach(k => { cnt[k] = navIds[k].filter(id => !(seen[k] || []).includes(id)).length; });
         Object.keys(nc.unread || {}).forEach(k => { cnt[k] = nc.unread[k]; });
+        perfCnt = {}; Object.keys(PERF).forEach(k => { perfCnt[k] = cnt[k] || 0; }); cnt.performance = Object.values(perfCnt).reduce((a, b) => a + b, 0);
+        $$('[data-pt]').forEach(a => { const n = perfCnt[a.dataset.pt]; a.querySelector('.ptn').textContent = n ? ` (${n})` : ''; });
       } catch {} }
       $$('#nav a .cnt').forEach(c => { const v = cnt[c.closest('a').dataset.mod]; c.hidden = !v; c.textContent = v > 99 ? '99+' : (v || ''); });
     } catch {}
@@ -171,7 +177,7 @@
   const togglePop = (btn, pop) => { btn.addEventListener('click', e => { e.stopPropagation(); const open = pop.hidden; $$('.pop').forEach(p => p.hidden = true); pop.hidden = !open; btn.setAttribute('aria-expanded', open); }); };
   togglePop($('#bellBtn'), $('#bellPop')); togglePop($('#avBtn'), $('#avPop'));
   document.addEventListener('click', e => { if (!e.target.closest('.pop') && !e.target.closest('.gsearch') && !e.target.closest('.bigsearch')) $$('.pop').forEach(p => p.hidden = true); });
-  $('#avPop').innerHTML = `<div style="padding:.4rem .6rem .6rem"><b>${esc(ME.name)}</b><br><small class="note">${esc(ME.email)}</small><br>${chip(ME.roleName, 'b')} ${chip('MFA on', 'g')}</div>
+  $('#avPop').innerHTML = `<div style="padding:.4rem .6rem .6rem"><b>${esc(ME.name)}</b><br><small class="note">${esc(ME.email)}</small><br>${chip(ME.roleName, 'b')}</div>
     <button class="pi" id="auditBtn">My audit log</button>${LIVE && LIVE.user ? '' : '<button class="pi" id="gapBtn">What needs a real backend</button>'}<button class="pi" id="outBtn" style="color:var(--red)">Sign out</button>`;
   const signOut = async () => { sessionStorage.removeItem('yojo_demo_session'); if (LIVE) await LIVE.logout(); location.href = 'login.html'; };
   $('#outBtn').onclick = signOut;
@@ -731,11 +737,11 @@
     const lbatches = () => api.admin.batches().then(r => r.items);
     const ov = id => api.get('/admin/lms/batches/' + id + '/overview');
     const nz = v => (v === null || v === undefined ? '–' : v);
-    const batchPage = (title, body) => (_, __, qs) => page([[title]], async () => {
+    const batchPage = (title, body, tabs = () => '') => (_, __, qs) => page([[title]], async () => {
       const bs = await lbatches();
-      if (!bs.length) { view.innerHTML = `<div class="card-h"><h1>${title}</h1></div><div class="card">${empty('No batches yet', ' Create a batch first, then add students.')}<p><a class="btn btn-primary" href="#/admin/batches">Go to Batches</a></p></div>`; return; }
+      if (!bs.length) { view.innerHTML = `<div class="card-h"><h1>${title}</h1></div>${tabs()}<div class="card">${empty('No batches yet', ' Create a batch first, then add students.')}<p><a class="btn btn-primary" href="#/admin/batches">Go to Batches</a></p></div>`; return; }
       const sel = (qs && qs.get('batch')) || bs[0].id;
-      view.innerHTML = `<div class="card-h"><h1>${title}</h1></div><div class="card toolbar"><label>Batch<select data-chg="batch">${bs.map(b => `<option value="${b.id}" ${b.id === sel ? 'selected' : ''}>${esc(b.code)} · ${esc(b.name)}</option>`).join('')}</select></label></div><div id="lBody"></div>`;
+      view.innerHTML = `<div class="card-h"><h1>${title}</h1></div>${tabs()}<div class="card toolbar"><label>Batch<select data-chg="batch">${bs.map(b => `<option value="${b.id}" ${b.id === sel ? 'selected' : ''}>${esc(b.code)} · ${esc(b.name)}</option>`).join('')}</select></label></div><div id="lBody"></div>`;
       const render = async id => { $('#lBody').innerHTML = '<div class="skel" style="height:200px"></div>'; body(await ov(id)); };
       H.batch = el => render(el.value);
       await render(sel);
@@ -786,7 +792,7 @@
       $('#lBody').innerHTML = `<div class="grid g4"><div class="stat blue"><b>${nz(d.summary.performanceAvg)}</b><span>Average Performance Index</span></div><div class="stat"><b>${d.summary.attendanceAvg === null ? '–' : d.summary.attendanceAvg + '%'}</b><span>Attendance avg</span></div><div class="stat cyan"><b>${labsAvg}${labsAvg === '–' ? '' : '%'}</b><span>Labs cleared avg</span></div><div class="stat"><b>${avg(r => r.quizAvg)}</b><span>Quiz avg</span></div></div>
         <section class="card" style="margin-top:1rem"><h2>Students</h2>${d.students.length ? tbl(['Student', 'Index', 'Attendance', 'Labs', 'Quiz avg', 'XP', 'Flags'], d.students.slice().sort((a, b) => (a.performanceIndex ?? 101) - (b.performanceIndex ?? 101)).map(r => [`<b>${esc(r.name || '')}</b>`, `<b>${nz(r.performanceIndex)}</b>`, r.attendance.pct === null ? '–' : pbar(r.attendance.pct), `${r.labsCleared}/${r.labsTotal}`, nz(r.quizAvg), r.xp, r.flags.length ? r.flags.map(f => chip(f, 'r')).join(' ') : chip('OK', 'g')])) : empty('No students in this batch')}
           <p class="note" style="margin-top:.5rem">${esc(d.rules.performanceIndex)} Flags: attendance under ${d.requiredAttendancePct}%, no activity for ${d.rules.inactiveDays} days, quiz average under ${d.rules.quizFlagPct}%. The index guides mentoring; it never decides fees, grades or access.</p></section>`;
-    });
+    }, () => perfTabs('performance'));
     // System Settings from the server (audit 29 Oct): each section is versioned (If-Match); policy, plans and auth
     // also ask for a fresh authenticator code. Numbers, switches and text are edited as fields; lists as JSON.
     const SDESC = { plans: 'Plan names and prices shown at checkout (prices stay 0 until the owner sets them).', xp: 'XP a student earns for each verified activity.', ai: 'Daily message caps for the Orbi assistant.', promos: 'Promo codes students can enter at checkout (percent off).', billing: 'Checkout tax rule and receipt header. Leave the tax rate empty (not set) until the GST decision (OD-07): no tax is then added.', maintenance: 'Maintenance banner for the whole platform.', policy: 'Attendance minimum, Performance Index weights and approval targets.', auth: 'One-time codes, staff lockout and step-up timing.', gamification: 'Daily patches, weekly ops, streak rules, hint costs and ranks.' };
@@ -1006,11 +1012,11 @@
     const debounced = fn => el => { clearTimeout(tmq); tmq = setTimeout(() => fn(el.value.trim()), 150); };
 
     /* ---- Courses (report) ---- */
-    P.courses = (id) => id ? liveCourseAdmin(id) : page([['Courses']], async () => {
+    P.courses = (id) => id ? liveCourseAdmin(id) : page(perfCrumb('courses'), async () => {
       const [cs, cr] = await Promise.all([api.get('/admin/courses'), api.get('/admin/course-changes').catch(() => ({ items: [], counts: {} }))]); const f = { q: '', status: '' };
       const draw = () => { const rows = cs.filter(c => (!f.status || c.status === f.status) && match(f.q, c.title, c.code, c.category));
         $('#cList').innerHTML = rows.length ? tbl(['Course', 'Category', 'Status', 'Lessons', 'Batches', 'Updated', ''], rows.map(c => [`<b>${esc(c.title)}</b><br><span class="mono note">${esc(c.code)} · v${c.version}</span>`, esc(c.category), s2(c.status), c._count ? (c._count.lessons ?? '–') : '–', c._count ? (c._count.batches ?? '–') : '–', c.updatedAt ? fDT(c.updatedAt) : '–', `<a class="btn btn-xs btn-primary" href="#/admin/courses/${c.id}">View students</a>`])) : empty('No courses match', f.q ? 'Try another search.' : 'Trainers have not created a course yet.'); };
-      view.innerHTML = `<div class="card-h"><h1>Courses</h1><div class="r">${chip(cs.length + ' courses')}</div></div>
+      view.innerHTML = `${perfHead('courses', chip(cs.length + ' courses'))}
         ${changeQueue(cr)}
         ${searchBar('Course title, code or category', `<label>Status<select data-chg="status"><option value="">All</option>${['draft', 'published', 'unpublished', 'archived'].map(s => `<option>${s}</option>`).join('')}</select></label>`)}<div id="cList"></div>${RO_NOTE}`;
       H.q = debounced(v => { f.q = v; draw(); }); H.status = el => { f.status = el.value; draw(); }; draw();
@@ -1018,15 +1024,15 @@
       H.ccNo = async b => { const note = await ask('Reject change ' + b.dataset.code, { label: 'Note for the trainer', placeholder: 'What should change before it can go live?', ok: 'Reject', danger: true }); if (!note) return;
         try { await api.post('/admin/course-changes/' + b.dataset.id + '/decide', { approve: false, note: note }); toast(b.dataset.code + ' rejected. The trainer gets your note.'); P.courses(); } catch (e) { fail(e); } };
     });
-    const liveCourseAdmin = id => page([['Courses', '#/admin/courses'], ['…']], async () => {
+    const liveCourseAdmin = id => page(perfCrumb('courses', ['…']), async () => {
       const [c, st] = await Promise.all([api.get('/admin/courses/' + id), api.get('/admin/courses/' + id + '/students')]);
-      setCrumb([['Courses', '#/admin/courses'], [c.title]]);
+      setCrumb(perfCrumb('courses', [c.title]));
       const rows = st.rows, f = { q: '', batch: '' };
       const avg = rows.length ? Math.round(rows.reduce((a, r) => a + r.progress, 0) / rows.length) : null;
       const batches = [...new Set(rows.map(r => r.batch))];
       const draw = () => { const rs = rows.filter(r => (!f.batch || r.batch === f.batch) && match(f.q, r.name, r.code, r.email, r.batch));
         $('#sList').innerHTML = rs.length ? tbl(['Student', 'Batch', 'Status', 'Progress', 'Last active'], rs.map(r => [stuCell(r), `<span class="mono">${esc(r.batch)}</span>`, s2(r.status), pct(r.progress), r.lastActive ? fDT(r.lastActive) : '–'])) : empty('No students match', f.q ? 'Try another name, code or email.' : 'No student is enrolled in this course yet.'); };
-      view.innerHTML = `<div class="card-h"><div><h1>${esc(c.title)}</h1><p class="note"><span class="mono">${esc(c.code)}</span> · v${c.version} ${s2(c.status)} · ${esc(c.category || '')}${c.level ? ' · ' + esc(c.level) : ''}</p></div></div>
+      view.innerHTML = `<div class="card-h"><div><h1>${esc(c.title)}</h1><p class="note"><span class="mono">${esc(c.code)}</span> · v${c.version} ${s2(c.status)} · ${esc(c.category || '')}${c.level ? ' · ' + esc(c.level) : ''}</p></div></div>${perfTabs('courses')}
         <div class="grid g4"><div class="stat"><b>${rows.length}</b><span>Students enrolled</span></div><div class="stat blue"><b>${avg ?? '–'}${avg == null ? '' : '%'}</b><span>Average progress</span></div><div class="stat green"><b>${rows.filter(r => r.progress >= 100).length}</b><span>Finished every lesson</span></div><div class="stat"><b>${st.publishedLessons}</b><span>Published lessons</span></div></div>
         ${searchBar('Student name, ID, email or batch', batches.length > 1 ? `<label>Batch<select data-chg="batch"><option value="">All</option>${batches.map(b => `<option>${esc(b)}</option>`).join('')}</select></label>` : '')}
         <section class="card" id="sList"></section>
@@ -1035,19 +1041,19 @@
     });
 
     /* ---- Labs (report) ---- */
-    P.labs = (code) => code ? liveLab(code) : page([['Labs']], async () => {
+    P.labs = (code) => code ? liveLab(code) : page(perfCrumb('labs'), async () => {
       const ms = await api.get('/admin/missions'); const f = { q: '' };
       const draw = () => { const rows = ms.filter(m => match(f.q, m.title, m.code, m.category));
         $('#lList').innerHTML = rows.length ? tbl(['Lab', 'Category', 'XP', 'Attempts', 'Status', ''], rows.map(m => [`<b>${esc(m.title)}</b><br><span class="mono note">${esc(m.code)}</span>`, esc(m.category), m.xpReward, m._count.attempts, s2(m.status), `<a class="btn btn-xs btn-primary" href="#/admin/labs/${encodeURIComponent(m.code)}">View students</a>`])) : empty('No labs match', f.q ? 'Try another search.' : 'No labs yet.'); };
-      view.innerHTML = `<div class="card-h"><h1>Labs</h1><div class="r">${chip(ms.length + ' labs')}</div></div>${searchBar('Lab title, code or category')}<section class="card" id="lList"></section>${RO_NOTE}`;
+      view.innerHTML = `${perfHead('labs', chip(ms.length + ' labs'))}${searchBar('Lab title, code or category')}<section class="card" id="lList"></section>${RO_NOTE}`;
       H.q = debounced(v => { f.q = v; draw(); }); draw();
     });
-    const liveLab = code => page([['Labs', '#/admin/labs'], [code]], async () => {
+    const liveLab = code => page(perfCrumb('labs', [code]), async () => {
       const [m, rows] = await Promise.all([api.get('/admin/missions/' + encodeURIComponent(code)), api.get(`/admin/missions/${encodeURIComponent(code)}/students`)]);
       const f = { q: '', st: '' }, done = rows.filter(r => r.status === 'completed').length;
       const draw = () => { const rs = rows.filter(r => (!f.st || (f.st === 'completed' ? r.status === 'completed' : r.status !== 'completed')) && match(f.q, r.name, r.code, r.email));
         $('#sList').innerHTML = rs.length ? tbl(['Student', 'Result', 'Attempts', 'Wrong answers', 'XP', 'Cleared', 'Last started'], rs.map(r => [stuCell(r), r.status === 'completed' ? chip('Cleared', 'g') : chip('Not cleared', 'a'), r.attempts, r.submissions, r.xp, r.completedAt ? fDT(r.completedAt) : '–', fDT(r.lastStartedAt)])) : empty('No students match', f.q ? 'Try another name, code or email.' : 'No student has started this lab yet.'); };
-      view.innerHTML = `<div class="card-h"><div><h1>${esc(m.title)}</h1><p class="note"><span class="mono">${esc(m.code)}</span> ${s2(m.status)} · ${esc(m.category || '')}${m.difficulty ? ' · ' + esc(m.difficulty) : ''} · ${m.xpReward} XP</p></div></div>
+      view.innerHTML = `<div class="card-h"><div><h1>${esc(m.title)}</h1><p class="note"><span class="mono">${esc(m.code)}</span> ${s2(m.status)} · ${esc(m.category || '')}${m.difficulty ? ' · ' + esc(m.difficulty) : ''} · ${m.xpReward} XP</p></div></div>${perfTabs('labs')}
         <div class="grid g4"><div class="stat"><b>${rows.length}</b><span>Students started</span></div><div class="stat green"><b>${done}</b><span>Cleared</span></div><div class="stat blue"><b>${rows.length ? Math.round(100 * done / rows.length) + '%' : '–'}</b><span>Clear rate</span></div><div class="stat"><b>${(m.hints || []).length}</b><span>Hints available</span></div></div>
         ${searchBar('Student name, ID or email', '<label>Result<select data-chg="st"><option value="">All</option><option value="completed">Cleared</option><option value="open">Not cleared</option></select></label>')}
         <section class="card" id="sList"></section>${m.description ? `<section class="card" style="margin-top:1rem"><h3>About this lab</h3><p class="note">${esc(m.description)}</p></section>` : ''}${RO_NOTE}`;
@@ -1055,22 +1061,22 @@
     });
 
     /* ---- Assessments (report) ---- */
-    P.assessments = (aid) => aid ? liveAssessment(aid) : page([['Assessments']], async () => {
+    P.assessments = (aid) => aid ? liveAssessment(aid) : page(perfCrumb('assessments'), async () => {
       const [as, cs] = await Promise.all([api.get('/admin/assessments'), api.get('/admin/courses')]);
       const cname = new Map(cs.map(c => [c.id, c.title])); const f = { q: '', kind: '' };
       const draw = () => { const rows = as.filter(a => (!f.kind || a.kind === f.kind) && match(f.q, a.title, a.code, cname.get(a.courseId)));
         $('#aList').innerHTML = rows.length ? tbl(['Assessment', 'Course', 'Kind', 'Due', 'Status', 'Attempts', ''], rows.map(a => [`<b>${esc(a.title)}</b><br><span class="mono note">${esc(a.code)} · pass ${a.passMarks}/${a.maxMarks}</span>`, esc(cname.get(a.courseId) || ''), esc(a.kind), a.dueAt ? fDT(a.dueAt) : '–', s2(a.status), a._count.attempts, `<a class="btn btn-xs btn-primary" href="#/admin/assessments/${a.id}">View students</a>`])) : empty('No assessments match', f.q ? 'Try another search.' : 'No assessments yet.'); };
-      view.innerHTML = `<div class="card-h"><h1>Assessments</h1><div class="r">${chip(as.length + ' assessments')}</div></div>
+      view.innerHTML = `${perfHead('assessments', chip(as.length + ' assessments'))}
         ${searchBar('Assessment title, code or course', `<label>Kind<select data-chg="kind"><option value="">All</option>${['quiz', 'assignment', 'lab_challenge', 'practical', 'exam'].map(k => `<option>${k}</option>`).join('')}</select></label>`)}<section class="card" id="aList"></section>${RO_NOTE}`;
       H.q = debounced(v => { f.q = v; draw(); }); H.kind = el => { f.kind = el.value; draw(); }; draw();
     });
-    const liveAssessment = aid => page([['Assessments', '#/admin/assessments'], ['…']], async () => {
+    const liveAssessment = aid => page(perfCrumb('assessments', ['…']), async () => {
       const [a, subs, rep] = await Promise.all([api.get('/admin/assessments/' + aid), api.get(`/admin/assessments/${aid}/submissions`), api.get(`/admin/assessments/${aid}/report`)]);
-      setCrumb([['Assessments', '#/admin/assessments'], [a.title]]);
+      setCrumb(perfCrumb('assessments', [a.title]));
       const f = { q: '', st: '' }, states = [...new Set(subs.map(s => s.status))];
       const draw = () => { const rs = subs.filter(s => (!f.st || s.status === f.st) && match(f.q, s.student && s.student.name, s.student && s.student.code));
         $('#sList').innerHTML = rs.length ? tbl(['Student', 'Submitted', 'State', 'Score', 'Result'], rs.map(s => [s.student ? `<a href="#/admin/users/${encodeURIComponent(s.student.id || s.studentId || '')}"><b>${esc(s.student.name || '')}</b></a><br><span class="mono note">${esc(s.student.code || '')}</span>` : '–', s.submittedAt ? fDT(s.submittedAt) : '–', s2(s.status), s.score == null ? '–' : `${s.score}/${a.maxMarks}`, s.score == null ? '<span class="note">Not graded</span>' : s.score >= a.passMarks ? chip('Pass', 'g') : chip('Below pass', 'r')])) : empty('No students match', f.q ? 'Try another name or ID.' : 'No submissions yet.'); };
-      view.innerHTML = `<div class="card-h"><div><h1>${esc(a.title)}</h1><p class="note"><span class="mono">${esc(a.code)}</span> ${s2(a.status)} · ${esc(a.kind)} · pass ${a.passMarks}/${a.maxMarks}${a.dueAt ? ' · due ' + fDT(a.dueAt) : ''}</p></div></div>
+      view.innerHTML = `<div class="card-h"><div><h1>${esc(a.title)}</h1><p class="note"><span class="mono">${esc(a.code)}</span> ${s2(a.status)} · ${esc(a.kind)} · pass ${a.passMarks}/${a.maxMarks}${a.dueAt ? ' · due ' + fDT(a.dueAt) : ''}</p></div></div>${perfTabs('assessments')}
         <div class="grid g4"><div class="stat"><b>${subs.length}</b><span>Students submitted</span></div><div class="stat green"><b>${rep.graded}</b><span>Graded</span></div><div class="stat blue"><b>${rep.average ?? '–'}</b><span>Average score</span></div><div class="stat ${rep.passRatePct != null && rep.passRatePct < 50 ? 'red' : ''}"><b>${rep.passRatePct == null ? '–' : rep.passRatePct + '%'}</b><span>Pass rate</span></div></div>
         <p class="note">${esc(rep.rule || '')}</p>
         ${searchBar('Student name or ID', states.length > 1 ? `<label>State<select data-chg="st"><option value="">All</option>${states.map(s => `<option>${esc(s)}</option>`).join('')}</select></label>` : '')}
@@ -1307,7 +1313,7 @@
       if (pplTab !== 'batch') view.innerHTML = `${pplHead(pplTab)}<span style="width:1rem"></span>${tab('active', 'Active', pplState, 'pState')}${tab('archived', 'Archived', pplState, 'pState')}
           <label style="flex:1;min-width:200px;margin-left:auto">Search<input data-inp="pq" placeholder="Name, email or ID"></label>${!isT && pplState === 'active' ? '<button class="btn btn-sm" data-act="pGive">Give Paid plan</button>' : ''}</div>
         <section class="card" id="pList"></section>
-        <p class="note" style="margin-top:.6rem">${isT ? 'Trainers can use any email (no company email needed). They get an invitation, set a password and authenticator, and see their batches.' : 'Students added here sign in later with the same email and land in a ready portal (college, plan and batch already set).'} Delete archives the record: sign-in stops, history is kept, and it can be restored. Permanent erase removes personal data and cannot be undone.</p>`;
+        <p class="note" style="margin-top:.6rem">${isT ? 'Trainers can use any email (no company email needed). They get an invitation, set a password, and see their batches.' : 'Students added here sign in later with the same email and land in a ready portal (college, plan and batch already set).'} Delete archives the record: sign-in stops, history is kept, and it can be restored. Permanent erase removes personal data and cannot be undone.</p>`;
       const draw = q => {
         if (!$('#pList')) return;
         const r = rows.filter(x => !q || [x.name, x.email, x.code].join(' ').toLowerCase().includes(q.toLowerCase()));
