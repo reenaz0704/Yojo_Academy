@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="trainer.css">
-<link rel="stylesheet" href="admin.css">
+<link rel="stylesheet" href="admin.css?v=20270101b">
 </head>
 <body class="admin" data-page="ctf">
 <a class="skip" href="#view">Skip to content</a>
@@ -88,10 +88,10 @@ function totp(secret, t = Date.now()) {
 const totpOk = (secret, code) => [-1, 0, 1].some(s => totp(secret, Date.now() + s * 30000) === String(code).trim());
 window.AdminMFA = { secret: null, ok(code) { return !!this.secret && totpOk(this.secret, code); }, code() { return this.secret ? totp(this.secret) : ''; } };
 </script>
-<script src="trainer-data.js"></script>
-<script src="insight-core.js"></script>
-<script src="admin-data.js"></script>
-<script src="yojo-api.js"></script>
-<script src="admin-live.js"></script>
+<script src="trainer-data.js?v=20270101b"></script>
+<script src="insight-core.js?v=20270101b"></script>
+<script src="admin-data.js?v=20270101b"></script>
+<script src="yojo-api.js?v=20270101b"></script>
+<script src="admin-live.js?v=20270101b"></script>
 </body>
 </html>

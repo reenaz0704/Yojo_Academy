@@ -81,3 +81,18 @@ body.admin::after{background-image:linear-gradient(rgba(96,165,250,.05) 1px,tran
 .admin .li b,.admin .tbl td b,.admin .notif b{font-family:var(--f-body)}
 /* sample-data warning on demo screens in live mode (audit, 29 Oct) */
 .warn{border:1px solid rgba(248,113,113,.45);background:rgba(248,113,113,.08);border-radius:12px;padding:.7rem .9rem;font-size:.86rem;color:#FECACA;margin:.4rem 0 .8rem}
+/* Batches: one row per student when taking attendance */
+.mk{border:0;border-bottom:1px solid var(--border);padding:.7rem 0;margin:0;display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:center;justify-content:space-between;min-width:0}
+.mk legend{float:left;padding:0;flex:1 1 220px}
+.mk-o{display:flex;flex-wrap:wrap;gap:.4rem}
+.mk-o label{cursor:pointer;margin:0}
+.mk-o input{position:absolute;opacity:0;width:1px;height:1px}
+.mk-o span{display:block;min-height:40px;padding:.5rem .8rem;border:1px solid var(--border);border-radius:8px;font-weight:600}
+.mk-o input:focus-visible+span{outline:2px solid var(--quantum);outline-offset:2px}
+.mk-present input:checked+span{background:var(--green);border-color:var(--green);color:#04140b}
+.mk-late input:checked+span{background:var(--amber);border-color:var(--amber);color:#1d1300}
+.mk-absent input:checked+span{background:var(--red);border-color:var(--red);color:#240404}
+.mk-excused input:checked+span{background:var(--quantum);border-color:var(--quantum);color:#03131f}
+.mk-save{position:sticky;bottom:0;margin-top:1rem;z-index:2}
+.acts{display:flex;flex-wrap:wrap;gap:.4rem;min-width:0}
+@media (max-width:720px){.acts{justify-content:flex-end}}

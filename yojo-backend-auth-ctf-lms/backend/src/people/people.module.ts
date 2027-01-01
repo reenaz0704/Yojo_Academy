@@ -35,11 +35,11 @@ import { StorageService } from '../storage/storage.service';
 /*
  * Admin-managed students and trainers (owner, 20 Nov 2026).
  * - Edit details of a student or trainer.
- * - "Delete" = ARCHIVE: needs a reason and a supporting document (required). Sign-in stops at once, sessions end, the
+ * - "Delete" = ARCHIVE: needs a reason from the list; the description and the supporting document are optional. Sign-in stops at once, sessions end, the
  *   person leaves active lists; history (attendance, grades, certificates, payments, batches taught) stays.
  * - RESTORE brings an archived person back as they were (reason required).
- * - ERASE permanently removes personal data (name, email, phone, profile) and cannot be undone (reason, document and
- *   the typed word ERASE required). Records needed for accounts and audit stay, de-identified.
+ * - ERASE permanently removes personal data (name, email, phone, profile) and cannot be undone (a reason from the
+ *   list and the typed word ERASE required). Records needed for accounts and audit stay, de-identified.
  * Every action is kept in person_removals (with the document) and in the hash-chained audit log.
  */
 
@@ -59,7 +59,8 @@ class EditPersonDto {
 }
 class RemoveDto {
   @IsIn(REASONS) reasonCode!: string;
-  @IsString() @Length(5, 1000) note!: string;
+  // The description is optional, like the document (owner, 1 Jan 2027).
+  @IsOptional() @IsString() @MaxLength(1000) note?: string;
   @IsOptional() @IsString() confirm?: string;
 }
 class RestoreDto {
@@ -184,10 +185,10 @@ export class PeopleService {
     const doc = await this.saveDoc(file);
     await this.prisma.$transaction(async (tx) => {
       await tx.user.update({ where: { id }, data: { status: 'archived' } });
-      await tx.personRemoval.create({ data: { userId: id, action: 'archived', reasonCode: dto.reasonCode, note: dto.note, actorId: actor.userId, ...doc } });
+      await tx.personRemoval.create({ data: { userId: id, action: 'archived', reasonCode: dto.reasonCode, note: dto.note?.trim() ?? '', actorId: actor.userId, ...doc } });
     });
     const ended = await this.sessions.revokeAll(id, 'admin_archived');
-    await this.log(actor, req, `${u.role}.archived`, id, dto.note, { reasonCode: dto.reasonCode, previousStatus: u.status, document: doc.docName, sessionsEnded: ended });
+    await this.log(actor, req, `${u.role}.archived`, id, dto.note?.trim() || dto.reasonCode, { reasonCode: dto.reasonCode, previousStatus: u.status, document: doc.docName, sessionsEnded: ended });
     return { ok: true };
   }
 
@@ -217,9 +218,9 @@ export class PeopleService {
         await tx.studentProfile.updateMany({ where: { userId: id }, data: { name: 'Erased user', city: null, studentNumber: null } });
       else
         await tx.staffProfile.updateMany({ where: { userId: id }, data: { displayName: 'Erased user', bio: null, linkedinUrl: null, certifications: [], languages: [] } });
-      await tx.personRemoval.create({ data: { userId: id, action: 'erased', reasonCode: dto.reasonCode, note: dto.note, actorId: actor.userId, ...doc } });
+      await tx.personRemoval.create({ data: { userId: id, action: 'erased', reasonCode: dto.reasonCode, note: dto.note?.trim() ?? '', actorId: actor.userId, ...doc } });
     });
-    await this.log(actor, req, `${u.role}.erased`, id, dto.note, { reasonCode: dto.reasonCode, document: doc.docName });
+    await this.log(actor, req, `${u.role}.erased`, id, dto.note?.trim() || dto.reasonCode, { reasonCode: dto.reasonCode, document: doc.docName });
     return { ok: true };
   }
 
