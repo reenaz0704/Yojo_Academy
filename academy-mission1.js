@@ -43,6 +43,14 @@ function hintGate(base) {
   });
 }
 
+/* One-by-one labs (owner, 28 Dec): the server opens the next lab only after a correct answer, and a wrong answer can
+   be tried again. This page only shows what the server says (locked_by, solved). */
+const LAB_PAGES = {};      // lab code -> page name, filled by makeMission
+let labAnswers = 0;        // goes up after each judged answer, so locked cards ask the server again
+const labHref = id => '#/academy/mission/' + LAB_PAGES[id];
+const nextLab = id => LAB_ORDER[LAB_ORDER.indexOf(id) + 1] || null;
+const nextLabBtn = id => nextLab(id) && LAB_PAGES[nextLab(id)] ? `<a class="btn btn-primary" href="${labHref(nextLab(id))}">Go to the next lab: ${nextLab(id)}</a>` : '';
+
 function makeMission(CFG) {
   const API = window.YOJO_M1_API || `http://${location.hostname}:8100`;
   // live site: go through the Academy API (it signs lab calls); local development keeps talking to mission-api directly
@@ -52,6 +60,7 @@ function makeMission(CFG) {
   const { ID, BASE, XPK, LESSON, SLUG, TITLE, DESC, LEVEL, MINS, LESSON_XP, PER_Q, KEYWORDS } = CFG;
   const pct = x => Math.min(100, Math.round(100 * (x || 0) / MAX));
   const CID = CFG.CARD;
+  LAB_PAGES[ID] = SLUG;
   const st = { tab: 'lesson', sec: 0, mission: null, prog: null, sess: null, answers: [], qi: 0, result: null, busy: false, offline: false, token: null };
   async function http(path, opts = {}, retry = true) {
     if (VIA_ACADEMY) {  // live site: the Academy server signs each call for the signed-in student
@@ -97,14 +106,15 @@ function makeMission(CFG) {
   async function load() {
     let d;
     try { d = await http(BASE+'/mission'); } catch (e) { st.offline = true; return; }  // only a failed request means offline
-    st.mission = d; st.offline = false; MAX = d.max_xp || MAX;
+    st.mission = d; st.offline = false; st.seen = labAnswers; MAX = d.max_xp || MAX;
     try { sync(d.progress); } catch (e) { st.prog = d.progress; }  // the local profile not being ready yet is not an outage
     if (!PRACTICAL && !st.answers.length) st.answers = Array(d.questions.length).fill(null);
     if (PRACTICAL) st.sess = await http(BASE+'/session/current').catch(() => null);
   }
-  const todo = p => [!p.lesson_completed && 'finish the lesson', !p.quiz_scored && 'take the quiz'].filter(Boolean).join(', ') || 'nothing';
+  const todo = p => [!p.lesson_completed && 'finish the lesson', !p.solved && 'score 60% or more in the quiz'].filter(Boolean).join(', ') || 'nothing';
 
   const live = () => st.sess && st.sess.status === 'active';
+  const lockedBy = () => (st.prog && st.prog.locked_by) || null;
 
   function status() {
     const p = st.prog; if (!p) return '<span class="chip">Not started</span>';
@@ -120,9 +130,12 @@ function makeMission(CFG) {
     const draw = () => {
       const p = st.prog || {}, done = p.completed;
       el.className = 'mission' + (done && SHOW_CLEARED_RIBBON ? ' cleared' : '') + (open ? '' : ' locked'); el.dataset.cat = CAT;
-      if (!open) {  // LAB_ACCESS 'one-per-category': only the first lab of each category can be started
+      const need = lockedBy();
+      if (!open || need) {  // the lab before it is not solved yet (or LAB_ACCESS 'one-per-category')
+        if (need) el.className = 'mission locked';
         el.innerHTML = `<div class="row"><span class="chip b">${ID}</span><span class="chip">${CAT}</span><span class="chip a">🔒 Locked</span></div><b>${TITLE}</b>
           <span class="note">${DESC}</span><div class="row note"><span>${LEVEL} · ${MINS} min</span><span class="mono" style="color:var(--amber)">${MAX} XP</span></div>
+          ${need ? `<span class="note">Solve <a href="${labHref(need)}">${need}</a> to open this lab.</span>` : ''}
           <div class="row"><button class="btn btn-sm" disabled aria-disabled="true">🔒 Locked</button></div>`;
         return;
       }
@@ -139,7 +152,7 @@ function makeMission(CFG) {
       const sb = $('#'+CID+'Stop', el); if (sb) sb.onclick = () => stopSession(draw);
       $('#'+CID+'Info', el).onclick = info;
     };
-    draw(); if (!st.mission || st.offline) { await load(); if (el.isConnected) draw(); }
+    draw(); if (!st.mission || st.offline || (lockedBy() && st.seen !== labAnswers)) { await load(); if (el.isConnected) draw(); }
   }
   function info() {
     if (PRACTICAL) return modal(`<div class="row"><span class="chip b">${ID} · ${LEVEL}</span><button class="btn btn-sm" data-close>Close</button></div><h2>${TITLE}</h2>
@@ -199,12 +212,14 @@ function makeMission(CFG) {
         <div class="row">${active ? `<a class="btn btn-primary" href="${esc(s.url)}" id="m3Open" target="_blank" rel="noopener">Open target</a><button class="btn btn-amber" id="m3Stop" ${st.busy ? 'disabled' : ''}>■ Stop lab</button>` : `<button class="btn btn-primary" id="m3Start" ${st.busy ? 'disabled' : ''}>${st.busy ? 'Starting…' : '▶ Start lab'}</button>`}</div></section>
       <section class="card" style="display:grid;gap:.6rem;margin-top:.8rem"><h2>${CFG.FORM.title}</h2>
         ${p.completed ? '<div class="item"><span>✅ Mission completed</span><span class="chip g">XP already awarded</span></div>' : ''}
-        <form id="m3Form" style="display:grid;gap:.5rem" aria-label="${CFG.FORM.button}">
+        <form id="m3Form" style="display:grid;grid-template-columns:minmax(0,1fr);gap:.5rem" aria-label="${CFG.FORM.button}">
           <label for="m3Ans"><b>${CFG.FORM.label}</b> <span class="note">${CFG.FORM.note}</span></label>
           ${CFG.FORM.hint ? `<p class="note" style="margin:0">💡 <b>Hint:</b> ${CFG.FORM.hint}</p>` : ''}
-          <div class="row"><input id="m3Ans" autocomplete="off" spellcheck="false" maxlength="200" placeholder="${CFG.FORM.placeholder}" value="${esc(st.answerText || '')}" style="flex:1;min-width:0"><button class="btn btn-primary" type="submit" ${st.busy || !active ? 'disabled' : ''}>${st.busy ? 'Checking…' : CFG.FORM.button}</button></div>
+          <div class="row" style="flex-wrap:wrap"><input id="m3Ans" autocomplete="off" spellcheck="false" maxlength="200" placeholder="${CFG.FORM.placeholder}" value="${esc(st.answerText || '')}" style="flex:1 1 14rem;min-width:0"><button class="btn btn-primary" type="submit" ${st.busy || !active ? 'disabled' : ''}>${st.busy ? 'Checking…' : CFG.FORM.button}</button></div>
           ${!active ? '<span class="note">Start the lab to submit.</span>' : ''}
-          <div id="m3Result" role="status" class="note">${st.feedback ? st.feedback : ''}</div></form></section>`;
+          ${!p.completed ? `<span class="note">Only a correct answer gives XP${nextLab(ID) ? ' and opens the next lab' : ''}. You can try again after a wrong answer.</span>` : ''}
+          <div id="m3Result" role="status" class="note">${st.feedback ? st.feedback : ''}</div></form>
+        ${p.solved && nextLabBtn(ID) ? `<div class="row" style="flex-wrap:wrap;gap:.6rem">${nextLabBtn(ID)}</div>` : ''}</section>`;
     const rb = $('#m1Retry'); if (rb) rb.onclick = view;
     const a = $('#m3Start'), b = $('#m3Stop'), o = $('#m3Open'), f = $('#m3Form'), inp = $('#m3Ans');
     if (a) a.onclick = () => launchWithCountdown(drawPractical);
@@ -214,7 +229,7 @@ function makeMission(CFG) {
       e.preventDefault(); const answer = inp.value.trim(); if (!answer || st.busy || !live()) return;
       st.answerText = answer; st.busy = true; st.feedback = ''; drawPractical();
       try {
-        const r = await post(BASE+'/submit', { session_id: st.sess.session_id, answer }); sync(r.progress);
+        const r = await post(BASE+'/submit', { session_id: st.sess.session_id, answer }); labAnswers++; sync(r.progress);
         st.feedback = r.accepted ? (r.awarded ? `✅ ${esc(r.message)} Mission completed: +${r.awarded} XP.` : `✅ ${esc(r.message)} You already completed this mission, so no extra XP.`) : `❌ ${esc(r.message)} ${CFG.RETRY}`;
         if (r.accepted) st.answerText = '';
         // city campaign pop-up: "city saved" or "try again" (academy-cities.js)
@@ -245,7 +260,13 @@ function makeMission(CFG) {
     $('#view').innerHTML = '<p class="note" role="status">Loading mission…</p>';
     await load(); render();
   }
+  function drawLocked(need) {
+    $('#view').innerHTML = `<a class="note" href="#/academy/missions">← Missions</a><h1>${TITLE}</h1><p class="note">${ID} · ${LEVEL} · ${MINS} min</p>
+      <section class="card" style="display:grid;gap:.8rem;margin-top:.8rem"><h2>🔒 This lab is locked</h2><p>Labs open one by one. Solve <b>${need}</b> to open this one.</p>
+      <div class="row"><a class="btn btn-primary" href="${labHref(need)}">Go to ${need}</a></div></section>`;
+  }
   function render() {
+    if (lockedBy()) return drawLocked(lockedBy());
     if (PRACTICAL) return drawPractical();
     const p = st.prog || { xp: 0 }, tabs = [['lesson', 'Lesson'], ['quiz', 'Quiz']];
     $('#view').innerHTML = `<div class="row" style="flex-wrap:wrap;margin-bottom:.4rem"><div><a class="note" href="#/academy/missions">← Missions</a><h1>${TITLE}</h1><p class="note">${ID} · ${LEVEL} · ${MINS} min</p></div><div style="display:grid;gap:.3rem;justify-items:end">${status()}<span class="mono" style="color:var(--amber)">${p.xp}/${MAX} XP</span></div></div>
@@ -280,7 +301,7 @@ function makeMission(CFG) {
     if (st.result) return drawResult();
     const q = m.questions[st.qi], n = m.questions.length, answered = st.answers.filter(a => a !== null).length;
     $('#m1Body').innerHTML = `<section class="card" style="display:grid;gap:.8rem"><div class="row"><span class="chip">Question ${st.qi + 1} of ${n}</span><span class="note">${answered}/${n} answered</span></div>
-      ${p.quiz_scored ? '<p class="note">Your scored attempt is done. Retries are practice and award no XP.</p>' : ''}
+      ${p.quiz_scored ? `<p class="note">Your scored attempt is done, so this try gives no XP.${p.solved ? '' : ' Score 60% or more to open the next lab.'}</p>` : ''}
       <fieldset style="border:0;padding:0;margin:0;display:grid;gap:.5rem"><legend><h2 style="font-size:1.05rem">${esc(q.q)}</h2></legend>
       ${q.options.map((o, k) => `<label class="item" style="cursor:pointer;${st.answers[st.qi] === k ? 'border-color:var(--quantum)' : ''}"><span><input type="radio" name="m1q" value="${k}" ${st.answers[st.qi] === k ? 'checked' : ''}> ${esc(o)}</span></label>`).join('')}</fieldset>
       <div class="row"><button class="btn" id="m1QP" ${st.qi ? '' : 'disabled'}>← Previous</button>
@@ -290,10 +311,10 @@ function makeMission(CFG) {
     if (a) a.onclick = () => { st.qi--; drawQuiz(); }; if (b) b.onclick = () => { st.qi++; drawQuiz(); };
     if (s) s.onclick = async () => {
       st.busy = true; drawQuiz(); const wasDone = !!(st.prog && st.prog.completed);
-      try { st.result = await post(BASE+'/quiz/submit', { answers: st.answers }); sync(st.result.progress); st.offline = false;
+      try { st.result = await post(BASE+'/quiz/submit', { answers: st.answers }); labAnswers++; sync(st.result.progress); st.offline = false;
         const q = st.result;  // city campaign pop-up: mission completed now, or a low score (academy-cities.js)
         if (q.progress.completed && !wasDone) dispatchEvent(new CustomEvent('yojo:lab-result', { detail: { ok: true, first: true, code: ID, title: TITLE } }));
-        else if (q.total && q.score / q.total < 0.6) dispatchEvent(new CustomEvent('yojo:lab-result', { detail: { ok: false, code: ID, title: TITLE, msg: `You scored ${q.score}/${q.total}. You need at least 60% to hold the line.` } }));
+        else if (q.total && q.score / q.total < 0.6) dispatchEvent(new CustomEvent('yojo:lab-result', { detail: { ok: false, code: ID, title: TITLE, msg: `You scored ${q.score}/${q.total}. You need at least 60% to hold the line and open the next lab.` } }));
       }
       catch (e) { toast(failMsg(e) + ' Your answers are kept. Try again.'); }  // answers stay in st.answers
       st.busy = false; render();
@@ -302,12 +323,12 @@ function makeMission(CFG) {
   function drawResult() {
     const r = st.result, p = r.progress;
     $('#m1Body').innerHTML = `<section class="card" style="display:grid;gap:.8rem" role="status"><h2>Score: ${r.score}/${r.total}</h2>
-      <p>${r.scored_attempt ? `Quiz XP earned: <b class="mono" style="color:var(--amber)">+${r.awarded} XP</b>` : 'Practice attempt. No XP awarded; your XP was already paid on the first scored attempt.'}</p>
+      <p>${r.scored_attempt ? `Quiz XP earned: <b class="mono" style="color:var(--amber)">+${r.awarded} XP</b>` : 'No XP for this try: quiz XP is paid on the first try only.'}</p>
       <p>Mission XP: <b class="mono" style="color:var(--amber)">${p.xp}/${MAX}</b> ${p.completed ? '<span class="chip g">Mission completed</span>' : `<span class="chip b">Still to do: ${todo(p)}</span>`}</p>
       <div class="list">${r.review.map(v => `<div class="item" style="display:grid;gap:.15rem"><span>${v.correct ? '✅' : '❌'} <b>${esc(st.mission.questions[v.id].q)}</b></span>
         <span class="note">Your answer: ${esc(st.mission.questions[v.id].options[v.your_answer])}${v.correct ? '' : ' · Correct: ' + esc(st.mission.questions[v.id].options[v.correct_answer])}</span><span class="note">${esc(v.why)}</span></div>`).join('')}</div>
-      <div class="row"><button class="btn btn-primary" id="m1Retry2">Practice again</button><a class="btn" href="#/academy/missions">Back to missions</a></div></section>`;
-    $('#m1Retry2').onclick = () => { st.result = null; st.answers = Array(st.mission.questions.length).fill(null); st.qi = 0; render(); };
+      <div class="row" style="flex-wrap:wrap;gap:.6rem">${p.solved ? nextLabBtn(ID) : ''}<button class="btn${p.solved ? '' : ' btn-primary'}" id="m1Retry2">Try the quiz again</button><a class="btn" href="#/academy/missions">Back to missions</a></div></section>`;
+    const again = $('#m1Retry2'); if (again) again.onclick = () => { st.result = null; st.answers = Array(st.mission.questions.length).fill(null); st.qi = 0; render(); };
   }
   /** the mission's progress from the server (loads it once); used by the city campaign on the dashboard */
   async function progress() { if (!st.mission || st.offline) await load(); return st.prog; }

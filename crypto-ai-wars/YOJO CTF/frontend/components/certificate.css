@@ -1,0 +1,12 @@
+.certificate { display: block; width: 100%; height: auto; }
+.cert-sheet { background: #fff; box-shadow: 0 8px 30px rgba(30, 11, 58, .18); }
+.cert-one { max-width: 1000px; margin-bottom: 36px; }
+.cert-one .btn { margin-top: 14px; }
+.cert-one h2 { font-size: 20px; }
+.bravo { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: center; gap: 28px; max-width: 980px; margin: 0 auto; padding: 28px; }
+.bravo-pic { background: #fff; border-radius: var(--r); padding: 12px; }
+.bravo-pic img { display: block; width: 100%; height: auto; }
+.bravo h1 { margin: 6px 0 14px; font-size: clamp(28px, 3vw, 36px); line-height: 1.1; text-wrap: balance; }
+.bravo h1:focus { outline: none; }
+.bravo p { font-size: 17px; }
+@media (max-width: 720px) { .bravo { grid-template-columns: 1fr; gap: 18px; padding: 18px; } .bravo-pic { max-width: 360px; margin: 0 auto; } }

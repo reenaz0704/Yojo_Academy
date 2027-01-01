@@ -46,8 +46,11 @@ function ctxFor(
   return { ctx, req };
 }
 
-const make = (codes: boolean) =>
-  new PolicyGuard(new Reflector(), policy, settings, mfa, audit, { ADMIN_ACTION_CODES: codes } as AppConfig);
+const make = (codes: boolean, login = true) =>
+  new PolicyGuard(new Reflector(), policy, settings, mfa, audit, {
+    ADMIN_ACTION_CODES: codes,
+    STAFF_LOGIN_CODES: login,
+  } as AppConfig);
 const guard = make(true);
 const admin = (adminRole: AdminRole, extra: object = {}) => ({
   userId: 'u',
@@ -100,6 +103,11 @@ describe('PolicyGuard × access matrix', () => {
     await expect(make(true).canActivate(everyday.ctx)).rejects.toMatchObject({ status: 428 });
     const critical = ctxFor({ [STEP_UP_KEY]: 'fresh' }, admin('platform'));
     await expect(make(false).canActivate(critical.ctx)).rejects.toMatchObject({ status: 428 });
+  });
+
+  it('asks for no code at all while login codes are off', async () => {
+    for (const kind of ['fresh', 'window'] as const)
+      await expect(make(true, false).canActivate(ctxFor({ [STEP_UP_KEY]: kind }, admin('platform')).ctx)).resolves.toBe(true);
   });
 
   it('everyday actions still need the permission and the reason', async () => {

@@ -79,7 +79,7 @@ export class BatchesService {
   listAll() {
     return this.prisma.batch.findMany({
       orderBy: { code: 'asc' },
-      include: { _count: { select: { enrolments: true } } },
+      include: { _count: { select: { enrolments: { where: { status: 'active' } } } } },
       take: 500,
     });
   }
@@ -157,6 +157,19 @@ export class BatchesService {
       });
       await this.log(tx, 'enrolment.created', studentId, actor, { batchId }, 'user');
       return { id: e.id, studentId, batchId, status: e.status };
+    });
+  }
+
+  /** Takes a student out of a batch. Their attendance marks stay on record and return if they are added again. */
+  async unenrol(studentId: string, batchId: string, actor: AdminActor) {
+    return this.prisma.$transaction(async (tx) => {
+      const r = await tx.enrolment.updateMany({
+        where: { studentId, batchId, status: 'active' },
+        data: { status: 'withdrawn' },
+      });
+      if (!r.count) throw Errors.notFound('This student is not in the batch.');
+      await this.log(tx, 'enrolment.withdrawn', studentId, actor, { batchId }, 'user');
+      return { studentId, batchId, status: 'withdrawn' };
     });
   }
 

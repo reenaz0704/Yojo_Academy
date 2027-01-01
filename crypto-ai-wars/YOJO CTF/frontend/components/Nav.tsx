@@ -13,6 +13,7 @@ const LINKS = [
   ["/challenges", "Challenges"],
   ["/scoreboard", "Scoreboard"],
   ["/rules", "Rules"],
+  ["/path-quiz", "Path Quiz"],
 ];
 
 export default function Nav() {

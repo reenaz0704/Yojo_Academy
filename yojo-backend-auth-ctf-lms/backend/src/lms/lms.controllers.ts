@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query, Req } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import {
   CurrentSession,
@@ -122,6 +122,17 @@ export class AdminUsersController {
     @Req() req: AppRequest,
   ) {
     return this.batches.enrol(id, dto.batchId, actorOf(s, req));
+  }
+
+  @Delete('students/:id/enrolments/:batchId')
+  @RequirePermission('batches', 'Y')
+  unenrol(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('batchId', new ParseUUIDPipe()) batchId: string,
+    @CurrentSession() s: Session,
+    @Req() req: AppRequest,
+  ) {
+    return this.batches.unenrol(id, batchId, actorOf(s, req));
   }
 
   @Get('batches')

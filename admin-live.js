@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   var api = window.YojoAPI, A = window.AdminAPI;
-  function boot() { var s = document.createElement('script'); s.src = 'admin.js?v=20261227a'; document.body.appendChild(s); }
+  function boot() { var s = document.createElement('script'); s.src = 'admin.js?v=20270101c'; document.body.appendChild(s); }
   if (!api || !A) return boot();
 
   var ORIGIN = { signup: 'Website sign-up', yojo: 'Yojo (added by admin)', ctf: 'CTF registration', invite: 'Staff invite' };
@@ -49,14 +49,18 @@
     };
     // CTF registrations: read live from the CTF server (ctf.yojoacademy.com) through the Academy API. View only.
     A.ctfRegistrations = function () {
-      return api.get('/admin/ctf-registrations').then(function (d) {
-        return (d.items || []).map(function (r) {
+      return Promise.all([api.get('/admin/ctf-registrations'), A.colleges()]).then(function (x) {
+        var d = x[0], items = d.items || [], CN = window.CollegeNames;
+        // One name per college and department, whatever spelling or short form was typed; the typed text is kept.
+        var names = CN.colleges(items.map(function (r) { return { college: r.college, roll: r.registration_number }; }), x[1].map(function (c) { return c.name; }));
+        var study = function (p) { return [CN.dept(p.department, p.registration_number), CN.year(p.year_of_study)].filter(Boolean).join(' · '); };
+        return items.map(function (r, i) {
           return {
-            id: 'CTF-' + r.id, name: r.name || r.email, email: r.email, phone: r.phone || '', institution: r.college || '', city: '',
-            level: [r.department, r.year_of_study].filter(Boolean).join(' · '), rollNo: r.registration_number || '', team: r.team || '',
+            id: 'CTF-' + r.id, name: r.name || r.email, email: r.email, phone: r.phone || '', institution: names[i], typed: r.college || '', city: '',
+            level: study(r), rollNo: r.registration_number || '', team: r.team || '',
             // The rest of the team, entered by the leader: they have no accounts of their own.
             members: (r.team_members || []).map(function (m) {
-              return { name: m.full_name || '', email: m.email || '', phone: m.mobile || '', rollNo: m.registration_number || '', level: [m.department, m.year_of_study].filter(Boolean).join(' · ') };
+              return { name: m.full_name || '', email: m.email || '', phone: m.mobile || '', rollNo: m.registration_number || '', level: study(m) };
             }),
             loginCount: r.sign_ins || 0, lastLogin: r.last_sign_in_at, at: r.registered_at, event: d.event,
             status: r.suspended ? 'Suspended' : 'Registered', source: 'ctf.yojoacademy.com',
@@ -122,20 +126,26 @@
       return page();
     }
     A.batchCodes = function () { return api.admin.batches().then(function (b) { return (b.items || b).map(function (x) { return x.code; }); }, function () { return []; }); };
+    A.colleges = function () { return api.get('/public/institutions').catch(function () { return []; }); };
+    A.batchList = function () { return api.admin.batches().then(function (r) { return r.items || []; }, function () { return []; }); };
+    A.people = function (state) { return api.get('/admin/people?role=student&state=' + state); };
+    A.person = function (id) { return api.get('/admin/people?role=student&state=active&id=' + encodeURIComponent(id)).then(function (r) { return r.find(function (x) { return x.id === id; }); }); };
     A.students = function (f) {
       f = f || {};
-      return Promise.all([reports(2000), users('students', 2000)]).then(function (x) {
+      return Promise.all([reports(2000), users('students', 2000), A.colleges()]).then(function (x) {
+        x[0] = x[0].filter(function (s) { return s.status !== 'archived' && s.status !== 'deleted'; }); // deleted students have their own list
+        var names = window.CollegeNames.colleges(x[0].map(function (s) { return { college: s.institution }; }), x[2].map(function (c) { return c.name; }));
         var plan = {}; x[1].forEach(function (u) { plan[u.id] = u.plan; });
         var q = String(f.q || '').toLowerCase();
-        return x[0].map(function (s) {
+        return x[0].map(function (s, i) {
           CODE[s.code] = s.id;
           return {
-            id: s.code, name: s.name || s.email, email: s.email, institution: s.institution || '–', path: PATHN[s.path] || 'Not chosen',
+            id: s.code, uid: s.id, name: s.name || s.email, email: s.email, institution: names[i] || '–', typed: s.institution || '', path: PATHN[s.path] || 'Not chosen',
             plan: plan[s.id] === 'paid' ? 'paid' : 'free', enrol: s.batches.length ? 'Enrolled' : 'Not enrolled', batch: s.batches.join(', ') || '–',
             mode: '–', att: null, ctf: false,
           };
         }).filter(function (r) {
-          return (!q || (r.name + ' ' + r.email + ' ' + r.id).toLowerCase().indexOf(q) >= 0) && (!f.path || r.path === f.path) &&
+          return (!q || [r.name, r.email, r.id, r.institution, r.typed].join(' ').toLowerCase().indexOf(q) >= 0) && (!f.path || r.path === f.path) &&
             (!f.plan || r.plan === f.plan) && (!f.batch || r.batch.split(', ').indexOf(f.batch) >= 0);
         });
       }, fail);

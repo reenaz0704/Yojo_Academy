@@ -86,6 +86,9 @@ main{max-width:1280px;margin:0 auto;padding:1.2rem clamp(12px,3vw,28px) 80px}
 .grid{display:grid;gap:1rem}
 .g12{grid-template-columns:repeat(12,minmax(0,1fr))}
 .s12{grid-column:span 12}.s8{grid-column:span 8}.s6{grid-column:span 6}.s4{grid-column:span 4}.s3{grid-column:span 3}
+/* lab pages on phones: long codes and rows must not push a card wider than the screen */
+#view .card[style*="display:grid"]:not([style*="grid-template"]),#view .item[style*="display:grid"]:not([style*="grid-template"]){grid-template-columns:minmax(0,1fr)}
+#view .card code{overflow-wrap:anywhere}#view .card>.row{flex-wrap:wrap}
 .card{background:var(--glass);backdrop-filter:blur(14px);border:1px solid var(--glass-line);border-radius:18px;padding:1.1rem;min-width:0}
 .card h3{display:flex;justify-content:space-between;align-items:center;gap:.5rem;font:600 .72rem var(--f-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:.8rem}
 .hero{display:flex;gap:1.2rem;align-items:center;flex-wrap:wrap;justify-content:space-between}
@@ -755,8 +758,8 @@ addEventListener('storage', e => { if (e.key === SHARED_KEY && !e.newValue) loca
 </script>
 <script src="academy-game.js"></script>
 <script src="academy-unlock.js?v=20261210a"></script><script src="academy-upgrade.js?v=20261226b"></script><script src="resume-builder.js"></script>
-<script src="academy-mission1.js?v=20261210d"></script>
-<script src="academy-cities.js?v=20261210a"></script>
+<script src="academy-mission1.js?v=20261228b"></script>
+<script src="academy-cities.js?v=20261228b"></script>
 <script src="academy-story.js"></script>
 <script src="insight-core.js"></script><script src="insight-sdk.js"></script>
 </body>

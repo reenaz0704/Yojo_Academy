@@ -7,6 +7,7 @@ import Points from "@/components/Points";
 import { Trophy as T2, Timer, Droplet as D2 } from "lucide-react";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
+import YourRank, { type Me } from "@/components/YourRank";
 import { api } from "@/lib/api";
 
 type Entry = { rank: number; name: string; total: number; solved: number; threat_solves: number; crypto_solves: number; first_bloods: number; competitor_key: string; };
@@ -14,6 +15,7 @@ type Board = { frozen: boolean; phase: string; podium: Entry[]; entries: Entry[]
 
 export default function Scoreboard() {
   const [b, setB] = useState<Board | null>(null);
+  const [me, setMe] = useState<Me | null>(null);
   const [q, setQ] = useState("");
   const [live, setLive] = useState(false);
   const es = useRef<EventSource | null>(null);
@@ -22,6 +24,7 @@ export default function Scoreboard() {
 
   useEffect(() => {
     load();
+    api.get<Me>("/dashboard").then(setMe).catch(() => {}); // signed out: just the board
     const base = process.env.NEXT_PUBLIC_API_BASE ?? "";
     const src = new EventSource(`${base}/api/events`);
     src.addEventListener("open", () => setLive(true));
@@ -38,6 +41,8 @@ export default function Scoreboard() {
 
   const rows = (b?.entries ?? []).filter((e) => e.name.toLowerCase().includes(q.toLowerCase()));
 
+  const mine = b?.entries.find((e) => e.competitor_key === me?.competitor_key);
+
   return (
     <>
       <Nav />
@@ -50,6 +55,8 @@ export default function Scoreboard() {
           <div className="spacer" />
           <input className="input" style={{ maxWidth: 240 }} placeholder="Search competitor…" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
+
+        {b && me && <YourRank me={{ ...me, phase: b.phase }} rank={mine?.rank ?? null} of={b.entries.length} score={mine?.total ?? 0} solved={mine?.solved ?? 0} />}
 
         {b && b.podium.length > 0 && (
           <div className="grid grid-3" style={{ marginTop: 18 }}>
@@ -71,9 +78,9 @@ export default function Scoreboard() {
               {!b && Array.from({ length: 6 }).map((_, i) => <tr key={i}><td colSpan={7}><div className="skeleton" /></td></tr>)}
               {b && rows.length === 0 && <tr><td colSpan={7}><div className="empty">No competitors on the board yet.</div></td></tr>}
               {rows.map((e) => (
-                <tr key={e.competitor_key} className={e.rank <= 3 ? `top top-${e.rank}` : undefined}>
+                <tr key={e.competitor_key} className={`${e.rank <= 3 ? `top top-${e.rank}` : ""}${e === mine ? " mine" : ""}`}>
                   <td className={`rank rank-${e.rank}`}>{e.rank}</td>
-                  <td>{e.name}</td>
+                  <td>{e.name}{e === mine && <span className="tag" style={{ marginLeft: 8 }}>You</span>}</td>
                   <td className="mono" style={{ fontWeight: 700 }}>{e.total}</td>
                   <td>{e.solved}</td><td>{e.threat_solves}</td><td>{e.crypto_solves}</td><td>{e.first_bloods}</td>
                 </tr>

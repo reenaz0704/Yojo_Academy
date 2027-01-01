@@ -57,7 +57,12 @@ export const configSchema = z
     // as unavailable (no fake labs). Requests are signed with MISSION_SERVICE_SECRET (same value in mission-api).
     LAB_PROVIDER_URL: z.preprocess((v) => (v === '' ? undefined : v), z.string().url().optional()),
     MISSION_SERVICE_SECRET: z.preprocess((v) => (v === '' ? undefined : v), z.string().min(32).optional()),
-    // Ask for an authenticator code again on admin actions (plans, status, orders, refunds, erase, roles, settings).
+    // Ask admins and trainers for an authenticator code at sign-in. Off (owner, 1 Jan 2027: "remove login code its for
+    // everyone"): email and password only, no code anywhere, and new staff do not set up an authenticator. Set to true
+    // to bring it back: people who already set one up use it again; anyone active without one first needs the
+    // "authenticator reset" link from a Platform Admin.
+    STAFF_LOGIN_CODES: bool.default('false'),
+    // Only used while STAFF_LOGIN_CODES is on. Ask for an authenticator code again on admin actions (plans, status, orders, refunds, erase, roles, settings).
     // Off (owner, 26 Dec): the code is asked at login only. Changing a password or resetting an authenticator
     // still asks, because those change the login itself.
     ADMIN_ACTION_CODES: bool.default('false'),

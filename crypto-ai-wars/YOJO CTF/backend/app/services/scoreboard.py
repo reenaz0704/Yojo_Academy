@@ -32,6 +32,7 @@ from app.models import (
     Team,
     User,
 )
+from app.security.deps import competitor_key
 from app.services import competition as comp_svc
 
 
@@ -65,7 +66,9 @@ def build_scoreboard(db: Session, comp: Competition) -> list[dict]:
     cat_slug = {c.id: c.slug for c in db.scalars(select(Category))}
     solve_q = select(
         ChallengeSolve.competitor_key, Challenge.category_id, func.count().label("n")
-    ).join(Challenge, Challenge.id == ChallengeSolve.challenge_id)
+    ).join(Challenge, Challenge.id == ChallengeSolve.challenge_id).where(
+        ChallengeSolve.forfeit == False  # noqa: E712 — forfeits are 0-point completions, not solves
+    )
     if freeze_at is not None:
         solve_q = solve_q.where(ChallengeSolve.solved_at <= freeze_at)
     solve_q = solve_q.group_by(ChallengeSolve.competitor_key, Challenge.category_id)
@@ -89,9 +92,13 @@ def build_scoreboard(db: Session, comp: Competition) -> list[dict]:
     fb = {key: n for key, n in db.execute(fb_q).all()}
 
     names = _display_names(db)
+    # A suspended account takes no place on the board.
+    suspended = {competitor_key(u) for u in db.scalars(select(User).where(User.is_suspended))}
 
     entries = []
     for key, total, last_at in rows:
+        if key in suspended:
+            continue
         if total <= 0 and total_solves.get(key, 0) == 0:
             continue
         entries.append(

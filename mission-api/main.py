@@ -61,6 +61,14 @@ MISSIONS = {  # slug -> config. Mission ids and XP rules are server-side constan
     "m44": {"id": "SOC-01", "labslug": "soc-01", "kind": "practical", "check": "flag", "flagprefix": "YOJO_SOC_BRUTEFORCE_", "wrongflaghint": "Answer all seven investigation questions correctly in the YOJO SOC workspace to reveal the flag, then paste it here.", "title": "SOC Lab 01: Brute Force Attack Investigation", "difficulty": "Beginner", "minutes": "20-30"},
     "m2": {"id": "REC-01", "labslug": "recon-01", "title": "Reconnaissance Fundamentals", "difficulty": "Beginner", "minutes": "20-30", "lesson_xp": 20, "per_q": 5},
 }
+# One-by-one labs (owner, 28 Dec): only the first lab is open at the start. The next lab opens only after a correct
+# answer. A wrong answer pays no XP, and the student can try the same lab again. Same order as LAB_ORDER in academy-mission1.js.
+LAB_ORDER = ["INT-01", "REC-01", "WEB-01", "INFO-01", "DOM-01", "SUB-01", "END-01", "DIR-01", "IMG-01", "XSS-01", "DXSS-01", "SXSS-01",
+             "PATH-01", "PATH-02", "PATH-03", "PATH-04", "PATH-05", "AC-01", "AC-02", "AC-03", "AC-04", "AC-05", "BIZ-01", "BIZ-02", "BIZ-03",
+             "BIZ-05", "AUTH-02", "AUTH-03", "AUTH-04", "AUTH-05", "BIZ-06", "SQLI-01", "SQLI-02", "SQLI-03", "SQLI-04", "SQLI-05", "SOC-01"]
+QUIZ_PASS = 60  # percent; a quiz lab counts as solved from this score
+# Labs running at the same time, for all students together: they share this server with the CTF.
+MAX_ACTIVE = max(0, int(os.environ.get("LAB_MAX_ACTIVE", "50")))
 FLAG_DIGITS = min(12, max(4, int(os.environ.get("MISSION4_FLAG_DIGITS", "6"))))
 EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,190}$")
 
@@ -145,6 +153,30 @@ class LabIn(SessionIn):
     code: str = Field(min_length=4, max_length=64)
 
 
+def _solved(c, email, mid):
+    """True once the student has cleared this lab: a correct answer, or a quiz score of QUIZ_PASS percent."""
+    p = c.execute("SELECT completed_at, best_score FROM m_progress WHERE email=? AND mission=?", (email, mid)).fetchone()
+    return bool(p and (p["completed_at"] or (mid in quiz.QUIZZES and p["best_score"] * 100 >= QUIZ_PASS * len(quiz.QUIZZES[mid]))))
+
+
+def locked_by(c, email, mid):
+    """The lab that must be solved first, or None when this lab is open. A solved lab never locks again."""
+    i = LAB_ORDER.index(mid)
+    if i == 0 or _solved(c, email, LAB_ORDER[i - 1]) or _solved(c, email, mid):
+        return None
+    return LAB_ORDER[i - 1]
+
+
+def gate(c, email, mid):
+    return {"locked_by": locked_by(c, email, mid), "solved": _solved(c, email, mid)}
+
+
+def require_open(c, email, mid):
+    prev = locked_by(c, email, mid)
+    if prev:
+        raise HTTPException(403, f"This lab is locked. Solve {prev} first.")
+
+
 def progress(c, email, M):
     mid = M["id"]
     p = c.execute("SELECT * FROM m_progress WHERE email=? AND mission=?", (email, mid)).fetchone()
@@ -154,19 +186,19 @@ def progress(c, email, M):
             "first_score": scored["score"] if scored else None, "best_score": p["best_score"] if p else 0,
             "lab_completed": bool(p and p["lab_done_at"]),
             "xp": xp, "max_xp": db.MAX_XP[mid], "lesson_xp": M["lesson_xp"], "per_question_xp": M["per_q"],
-            "completed": bool(p and p["completed_at"])}
+            "completed": bool(p and p["completed_at"]), **gate(c, email, mid)}
 
 
 def practical_progress(c, email, M):
     p = c.execute("SELECT completed_at FROM m_progress WHERE email=? AND mission=?", (email, M["id"])).fetchone()
     n = c.execute("SELECT COUNT(*) FROM m_submissions WHERE email=? AND mission=?", (email, M["id"])).fetchone()[0]
     return {"completed": bool(p and p["completed_at"]), "completed_at": p["completed_at"] if p else None, "xp": db.mission_xp(c, email, M["id"]),
-            "max_xp": db.MAX_XP[M["id"]], "attempts": n}
+            "max_xp": db.MAX_XP[M["id"]], "attempts": n, **gate(c, email, M["id"])}
 
 
 def maybe_complete(c, email, M):
     p = progress(c, email, M)
-    if p["lesson_completed"] and p["quiz_scored"]:
+    if p["lesson_completed"] and p["solved"]:
         c.execute("UPDATE m_progress SET completed_at=COALESCE(completed_at, ?) WHERE email=? AND mission=?", (iso(now()), email, M["id"]))
 
 
@@ -292,6 +324,7 @@ def build(slug):
         @r.post("/lesson/complete")
         def lesson_complete(email: str = Depends(user)):
             with db.tx() as c:
+                require_open(c, email, mid)
                 c.execute("INSERT OR IGNORE INTO m_progress(email,mission) VALUES(?,?)", (email, mid))
                 c.execute("UPDATE m_progress SET lesson_done_at=COALESCE(lesson_done_at, ?) WHERE email=? AND mission=?", (iso(now()), email, mid))
                 awarded = db.ledger_award(c, email, mid, "lesson", M["lesson_xp"])
@@ -305,6 +338,7 @@ def build(slug):
                 raise HTTPException(422, f"Send exactly {n} answers, each an option from 0 to 3.")
             correct, review = quiz.grade(b.answers, mid)
             with db.tx() as c:
+                require_open(c, email, mid)
                 c.execute("INSERT OR IGNORE INTO m_progress(email,mission) VALUES(?,?)", (email, mid))
                 # the first attempt is the scored one; the unique reward key makes concurrent replays safe
                 first = c.execute("SELECT 1 FROM m_attempts WHERE email=? AND mission=? AND scored=1", (email, mid)).fetchone() is None
@@ -361,6 +395,7 @@ def build(slug):
                     raise HTTPException(422, str(e))
             with db.tx() as c:
                 row = owned(c, b.session_id, email)  # also proves the session is this user's and this mission's
+                require_open(c, email, mid)
                 if row["status"] == "expired" or (row["status"] == "active" and row["expires"] < iso(now())):
                     raise HTTPException(410, "Your lab session expired. Start a new lab session, your progress and earned XP are kept.")
                 if row["status"] != "active":
@@ -421,8 +456,21 @@ def build(slug):
                     return _view(live)
                 else:
                     raise HTTPException(409, "A session is already changing state. Try again in a moment.")
+            require_open(c, email, mid)
+            # one running lab per student: starting this one closes the student's other labs, which frees their places
+            others = [x["id"] for x in c.execute("SELECT id FROM m_sessions WHERE email=? AND mission<>? AND status='active'", (email, mid))]
+            running = c.execute("SELECT COUNT(*) FROM m_sessions WHERE status IN ('starting','active','stopping')").fetchone()[0]
+            if running - len(others) >= MAX_ACTIVE:
+                raise HTTPException(503, "All lab places are in use right now. Please try again in a few minutes.")
+            for x in others:
+                c.execute("UPDATE m_sessions SET status='stopped', stopped=? WHERE id=?", (iso(now()), x))
             c.execute("INSERT INTO m_sessions(id,email,mission,status,created,expires,last_seen) VALUES(?,?,?,'starting',?,?,?)",
                       (sid, email, mid, iso(now()), iso(now() + dt.timedelta(minutes=IDLE_MINUTES)), iso(now())))
+        for x in others:
+            try:
+                docker_lab.stop(x)
+            except Exception:
+                log.exception("could not remove lab %s; the reaper removes it", x)
         ehash = hashlib.sha256(email.encode()).hexdigest()[:16]
         host = new_lab_host(M["labslug"], sid)
         code = make_flag(M.get("flagprefix", "YOJO_information_disclose_")) if M.get("check") == "flag" else secrets.token_hex(6)  # per-session secret, placed inside the container only
@@ -462,7 +510,7 @@ def build(slug):
     @r.get("/session/current")
     def session_current(email: str = Depends(user)):
         with db.tx() as c:
-            row = c.execute("SELECT * FROM m_sessions WHERE email=? AND mission=? ORDER BY created DESC LIMIT 1", (email, mid)).fetchone()
+            row = c.execute("SELECT * FROM m_sessions WHERE email=? AND mission=? ORDER BY created DESC, rowid DESC LIMIT 1", (email, mid)).fetchone()
             if row and row["status"] == "active":
                 c.execute("UPDATE m_sessions SET last_seen=?, expires=? WHERE id=?", (iso(now()), iso(now() + dt.timedelta(minutes=IDLE_MINUTES)), row["id"]))
             return _view(row) if row else {"status": "none"}

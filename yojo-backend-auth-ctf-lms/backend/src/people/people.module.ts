@@ -18,7 +18,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiConsumes, ApiTags } from '@nestjs/swagger';
-import { IsIn, IsOptional, IsString, IsUUID, Length, Matches, MaxLength } from 'class-validator';
+import { IsEmail, IsIn, IsOptional, IsString, IsUUID, Length, Matches, MaxLength } from 'class-validator';
 import type { Response } from 'express';
 import { AuditService } from '../audit/audit.service';
 import { CurrentSession, RequirePermission, Roles, EverydayStepUp } from '../common/decorators/auth.decorators';
@@ -35,11 +35,11 @@ import { StorageService } from '../storage/storage.service';
 /*
  * Admin-managed students and trainers (owner, 20 Nov 2026).
  * - Edit details of a student or trainer.
- * - "Delete" = ARCHIVE: needs a reason and a supporting document (required). Sign-in stops at once, sessions end, the
+ * - "Delete" = ARCHIVE: needs a reason from the list; the description and the supporting document are optional. Sign-in stops at once, sessions end, the
  *   person leaves active lists; history (attendance, grades, certificates, payments, batches taught) stays.
  * - RESTORE brings an archived person back as they were (reason required).
- * - ERASE permanently removes personal data (name, email, phone, profile) and cannot be undone (reason, document and
- *   the typed word ERASE required). Records needed for accounts and audit stay, de-identified.
+ * - ERASE permanently removes personal data (name, email, phone, profile) and cannot be undone (a reason from the
+ *   list and the typed word ERASE required). Records needed for accounts and audit stay, de-identified.
  * Every action is kept in person_removals (with the document) and in the hash-chained audit log.
  */
 
@@ -51,15 +51,19 @@ const REASONS = ['resigned', 'contract_ended', 'terminated', 'transferred', 'wit
 
 class EditPersonDto {
   @IsOptional() @IsString() @Length(2, 100) name?: string;
-  @IsOptional() @Matches(/^[0-9+ -]{8,16}$/) phone?: string;
-  @IsOptional() @IsString() @MaxLength(80) city?: string;
-  @IsOptional() @IsUUID() institutionId?: string;
+  // Students only: the address they sign in with (owner, 1 Jan 2027).
+  @IsOptional() @IsEmail() @MaxLength(254) email?: string;
+  // null clears the value
+  @IsOptional() @Matches(/^[0-9+ -]{8,16}$/) phone?: string | null;
+  @IsOptional() @IsString() @MaxLength(80) city?: string | null;
+  @IsOptional() @IsUUID() institutionId?: string | null;
   @IsOptional() @IsString() @MaxLength(80) designation?: string;
   @IsOptional() @IsString() @MaxLength(120) speciality?: string;
 }
 class RemoveDto {
   @IsIn(REASONS) reasonCode!: string;
-  @IsString() @Length(5, 1000) note!: string;
+  // The description is optional, like the document (owner, 1 Jan 2027).
+  @IsOptional() @IsString() @MaxLength(1000) note?: string;
   @IsOptional() @IsString() confirm?: string;
 }
 class RestoreDto {
@@ -69,6 +73,7 @@ class ListQuery {
   @IsOptional() @IsIn(['student', 'trainer']) role?: 'student' | 'trainer';
   @IsOptional() @IsIn(['active', 'archived']) state?: 'active' | 'archived';
   @IsOptional() @IsString() @MaxLength(100) q?: string;
+  @IsOptional() @IsUUID() id?: string;
 }
 
 @Injectable()
@@ -105,6 +110,7 @@ export class PeopleService {
     const users = await this.prisma.user.findMany({
       where: {
         role,
+        ...(q.id ? { id: q.id } : {}),
         status: archived ? 'archived' : { notIn: ['archived', 'deleted'] },
         ...(q.q ? { OR: [{ email: { contains: q.q, mode: 'insensitive' } }, { code: { contains: q.q, mode: 'insensitive' } }, { displayName: { contains: q.q, mode: 'insensitive' } }, { studentProfile: { name: { contains: q.q, mode: 'insensitive' } } }] } : {}),
       },
@@ -121,7 +127,7 @@ export class PeopleService {
     });
     const last = archived ? await this.prisma.personRemoval.findMany({ where: { userId: { in: users.map((u) => u.id) }, action: 'archived' }, orderBy: { createdAt: 'desc' } }) : [];
     // Trainers the admin created who have not accepted the invitation yet (shown so the admin can see they exist).
-    const invites = role === 'trainer' && !archived
+    const invites = role === 'trainer' && !archived && !q.id
       ? await this.prisma.staffInvite.findMany({
           where: {
             role: 'trainer', acceptedAt: null, revokedAt: null, expiresAt: { gt: new Date() },
@@ -156,20 +162,30 @@ export class PeopleService {
   async edit(actor: Session, req: AppRequest, id: string, dto: EditPersonDto) {
     const u = await this.person(id);
     if (u.status === 'deleted') throw new AppError(409, 'ERASED', 'This person was erased and cannot be edited.');
-    let institutionName: string | undefined;
+    const email = dto.email?.trim().toLowerCase();
+    const newEmail = email && email !== u.email.toLowerCase() ? email : undefined;
+    if (newEmail) {
+      if (u.role !== 'student') throw new AppError(400, 'VALIDATION', 'A trainer\'s sign-in email cannot be changed here.', { field: 'email' });
+      if (await this.prisma.user.findUnique({ where: { email: newEmail }, select: { id: true } })) throw new AppError(409, 'EMAIL_TAKEN', 'Another account already uses this email.', { field: 'email' });
+    }
+    let institutionName: string | null | undefined = dto.institutionId === null ? null : undefined;
     if (dto.institutionId) {
       const i = await this.prisma.institution.findUnique({ where: { id: dto.institutionId } });
       if (!i) throw new AppError(400, 'VALIDATION', 'Choose a college from the list.', { field: 'institutionId' });
       institutionName = i.name;
     }
     await this.prisma.$transaction(async (tx) => {
-      await tx.user.update({ where: { id }, data: { phone: dto.phone ?? undefined, displayName: dto.name ?? undefined } });
+      // A linked Google account belongs to the old address, so it must not open this account any more.
+      if (newEmail) await tx.authIdentity.deleteMany({ where: { userId: id, provider: 'google' } });
+      await tx.user.update({ where: { id }, data: { phone: dto.phone, displayName: dto.name ?? undefined, email: newEmail } });
       if (u.role === 'student')
-        await tx.studentProfile.update({ where: { userId: id }, data: { name: dto.name ?? undefined, city: dto.city ?? undefined, institutionId: dto.institutionId ?? undefined, institutionName } });
+        await tx.studentProfile.update({ where: { userId: id }, data: { name: dto.name ?? undefined, city: dto.city, institutionId: dto.institutionId, institutionName } });
       else
         await tx.staffProfile.upsert({ where: { userId: id }, create: { userId: id, displayName: dto.name, title: dto.designation, speciality: dto.speciality }, update: { displayName: dto.name ?? undefined, title: dto.designation ?? undefined, speciality: dto.speciality ?? undefined } });
     });
-    await this.log(actor, req, `${u.role}.edited`, id, undefined, { fields: Object.keys(dto) });
+    // The old address must stop working at once; the student signs in again with the new one.
+    if (newEmail) await this.sessions.revokeAll(id, 'admin_email_changed');
+    await this.log(actor, req, `${u.role}.edited`, id, undefined, { fields: Object.keys(dto), ...(newEmail ? { previousEmail: u.email, newEmail } : {}) });
     return { ok: true };
   }
 
@@ -182,12 +198,15 @@ export class PeopleService {
       if (led) throw new AppError(409, 'TRAINER_HAS_BATCHES', `This trainer still leads ${led} active batch${led > 1 ? 'es' : ''}. Move them to another trainer first (Batches).`);
     }
     const doc = await this.saveDoc(file);
+    // A deleted student also leaves the class lists; restore puts them back into the same batches.
+    const batchIds = (await this.prisma.enrolment.findMany({ where: { studentId: id, status: 'active' }, select: { batchId: true } })).map((e) => e.batchId);
     await this.prisma.$transaction(async (tx) => {
       await tx.user.update({ where: { id }, data: { status: 'archived' } });
-      await tx.personRemoval.create({ data: { userId: id, action: 'archived', reasonCode: dto.reasonCode, note: dto.note, actorId: actor.userId, ...doc } });
+      await tx.enrolment.updateMany({ where: { studentId: id, batchId: { in: batchIds } }, data: { status: 'withdrawn' } });
+      await tx.personRemoval.create({ data: { userId: id, action: 'archived', reasonCode: dto.reasonCode, note: dto.note?.trim() ?? '', actorId: actor.userId, ...doc } });
     });
     const ended = await this.sessions.revokeAll(id, 'admin_archived');
-    await this.log(actor, req, `${u.role}.archived`, id, dto.note, { reasonCode: dto.reasonCode, previousStatus: u.status, document: doc.docName, sessionsEnded: ended });
+    await this.log(actor, req, `${u.role}.archived`, id, dto.note?.trim() || dto.reasonCode, { reasonCode: dto.reasonCode, previousStatus: u.status, document: doc.docName, sessionsEnded: ended, batchIds });
     return { ok: true };
   }
 
@@ -195,7 +214,10 @@ export class PeopleService {
     const u = await this.person(id);
     if (u.status !== 'archived') throw new AppError(409, 'NOT_ARCHIVED', 'Only archived people can be restored.');
     const status = u.lastLoginAt || u.passwordHash ? 'active' : u.role === 'student' ? 'pending_verification' : 'invited';
+    const was = await this.prisma.auditLog.findFirst({ where: { action: `${u.role}.archived`, targetId: id }, orderBy: { at: 'desc' }, select: { detail: true } });
+    const batchIds = (was?.detail as { batchIds?: string[] } | null)?.batchIds ?? [];
     await this.prisma.$transaction(async (tx) => {
+      await tx.enrolment.updateMany({ where: { studentId: id, status: 'withdrawn', batchId: { in: batchIds } }, data: { status: 'active' } });
       await tx.user.update({ where: { id }, data: { status } });
       await tx.personRemoval.create({ data: { userId: id, action: 'restored', reasonCode: 'restored', note: dto.note, actorId: actor.userId } });
     });
@@ -212,14 +234,15 @@ export class PeopleService {
     const doc = await this.saveDoc(file);
     await this.sessions.revokeAll(id, 'admin_erased');
     await this.prisma.$transaction(async (tx) => {
+      await tx.enrolment.updateMany({ where: { studentId: id, status: 'active' }, data: { status: 'withdrawn' } });
       await tx.user.update({ where: { id }, data: { status: 'deleted', email: `erased-${id}@erased.invalid`, phone: null, displayName: 'Erased user', passwordHash: null, passwordHistory: [] } });
       if (u.role === 'student')
         await tx.studentProfile.updateMany({ where: { userId: id }, data: { name: 'Erased user', city: null, studentNumber: null } });
       else
         await tx.staffProfile.updateMany({ where: { userId: id }, data: { displayName: 'Erased user', bio: null, linkedinUrl: null, certifications: [], languages: [] } });
-      await tx.personRemoval.create({ data: { userId: id, action: 'erased', reasonCode: dto.reasonCode, note: dto.note, actorId: actor.userId, ...doc } });
+      await tx.personRemoval.create({ data: { userId: id, action: 'erased', reasonCode: dto.reasonCode, note: dto.note?.trim() ?? '', actorId: actor.userId, ...doc } });
     });
-    await this.log(actor, req, `${u.role}.erased`, id, dto.note, { reasonCode: dto.reasonCode, document: doc.docName });
+    await this.log(actor, req, `${u.role}.erased`, id, dto.note?.trim() || dto.reasonCode, { reasonCode: dto.reasonCode, document: doc.docName });
     return { ok: true };
   }
 

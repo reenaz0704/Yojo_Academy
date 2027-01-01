@@ -139,7 +139,7 @@ export class AuthController {
     const r = await this.staff.passwordStep(dto.email, dto.password, metaOf(req));
     if (r.next === 'totp') return r;
     return {
-      next: 'onboarding',
+      next: r.next,
       ...sendSession(res, this.cfg, r.session),
       onboarding: await this.staff.onboardingState(r.session.data.userId),
     };

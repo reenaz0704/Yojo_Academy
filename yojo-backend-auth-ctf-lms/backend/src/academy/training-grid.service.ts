@@ -97,7 +97,7 @@ export class TrainingGridService {
 
   async attendance(userId: string, from?: string, to?: string) {
     const batches = await this.studentBatches(userId);
-    const r = this.range(from ?? addDays(istDay(), -90), to ?? istDay(), 0, 366); // attendance reports cover up to a year
+    const r = this.range(from ?? addDays(istDay(), -365), to ?? istDay(), 0, 366); // attendance reports cover up to a year
     const now = new Date();
     const sessions = await this.prisma.classSession.findMany({
       where: {
@@ -520,6 +520,23 @@ export class TrainingGridService {
     });
     const now = Date.now();
     return rows.map(({ _count, ...s }) => ({ ...s, state: this.state(s, now), marked: _count.attendance }));
+  }
+
+  /** Every class of one batch, newest first (admin register: open a class to mark or correct attendance). */
+  async batchSessions(batchId: string) {
+    const rows = await this.prisma.classSession.findMany({
+      where: { batchId },
+      orderBy: { startsAt: 'desc' },
+      take: 500,
+      include: { attendance: { select: { mark: true } } },
+    });
+    const now = Date.now();
+    return rows.map(({ attendance, ...s }) => ({
+      ...s,
+      state: this.state(s, now),
+      marked: attendance.length,
+      attended: attendance.filter((a) => a.mark === 'present' || a.mark === 'late').length,
+    }));
   }
 
   async createSession(

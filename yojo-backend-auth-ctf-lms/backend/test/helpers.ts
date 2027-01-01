@@ -148,6 +148,7 @@ export async function staffLogin(
   password = STAFF_PASSWORD,
 ): Promise<Response> {
   const step1 = await client.post('/auth/staff/login', { email, password });
+  if (step1.status === 200 && step1.body.next === 'done') return step1; // login codes switched off
   if (step1.status !== 200 || step1.body.next !== 'totp')
     throw new Error(`login step 1 failed: ${step1.status} ${JSON.stringify(step1.body)}`);
   const step2 = await client.post('/auth/staff/totp', {

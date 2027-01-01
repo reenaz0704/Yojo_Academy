@@ -234,6 +234,12 @@ export class TrainerGridController {
 export class AdminGridController {
   constructor(private readonly grid: TrainingGridService) {}
 
+  @Get('batches/:id/sessions')
+  @RequirePermission('attendance.view')
+  sessions(@Param('id', new ParseUUIDPipe()) id: string) {
+    return this.grid.batchSessions(id);
+  }
+
   @Post('sessions')
   @RequirePermission('batches', 'Y')
   create(@Body() dto: SessionDto, @CurrentSession() s: Session, @Req() req: AppRequest) {

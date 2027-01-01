@@ -321,7 +321,7 @@
     } else {
       var ov2 = overlay('cy-lose', '<div class="cy-card">' + vid('orbi-think') + '<span class="cy-eyebrow warn">NOT CLEARED YET</span>' +
         '<h2>Don’t give up, Agent!</h2><p>' + h(r.msg || 'That was not quite right.') + '</p>' +
-        '<p>The people of <b>' + h(city.c.name) + '</b> are still waiting to be saved. Check your steps, use what you learned and try again. Every expert failed before they succeeded.</p>' +
+        '<p>The people of <b>' + h(city.c.name) + '</b> are still waiting to be saved. ' + 'Check your steps, use what you learned and try again.' + ' Every expert failed before they succeeded.</p>' +
         '<div class="cy-meter"><span>' + h(city.c.emoji + ' ' + city.c.name) + '</span><div class="bar blade-red"><i style="width:' + city.pct + '%"></i></div></div>' +
         '<div class="cy-acts"><button class="btn btn-primary" id="cyRetry">↻ Try again</button></div></div>');
       ov2.querySelector('#cyRetry').onclick = ov2.close; ov2.querySelector('#cyRetry').focus();

@@ -37,6 +37,7 @@ x-backend-env: &backend-env
   PAYMENT_SUPPORT_EMAIL: ${PAYMENT_SUPPORT_EMAIL:-}
   LAB_PROVIDER_URL: https://labs.yojoacademy.com
   MISSION_SERVICE_SECRET: ${MISSION_SERVICE_SECRET:?}
+  STAFF_LOGIN_CODES: ${STAFF_LOGIN_CODES:-false}
   ADMIN_ACTION_CODES: ${ADMIN_ACTION_CODES:-false}
   CTF_API_URL: https://ctf.yojoacademy.com
   CTF_SYNC_SECRET: ${CTF_SYNC_SECRET:-}

@@ -31,7 +31,7 @@ export default function Home() {
   const days = [
     ["Day 01", "Intelligent Threat Detection", "AI-assisted SOC investigation, IOCs, log & network forensics."],
     ["Day 02", "Cryptography Challenge", "Encoding, hash cracking, broken crypto, steganography of secrets."],
-    ["Day 03", "Capture The Flag", "The live Crypto AI Wars arena — 10 challenges, one scoreboard."],
+    ["Day 03", "Capture The Flag", "The live Crypto AI Wars arena — 20 challenges, one scoreboard."],
   ];
 
   return (
@@ -107,8 +107,8 @@ export default function Home() {
         <section style={{ marginTop: 40 }} data-sr>
           <h2>How it works</h2>
           <div className="grid grid-3">
-            <div className="card card-hover"><div className="row"><Flag color="var(--accent)" size={20} /><strong>10 challenges</strong></div>
-              <p className="hint">3 easy · 3 medium · 3 hard · 1 near-impossible — 3500 points on the board.</p></div>
+            <div className="card card-hover"><div className="row"><Flag color="var(--accent)" size={20} /><strong>20 challenges</strong></div>
+              <p className="hint">6 easy · 13 medium · 1 hard — 13,500 points on the board.</p></div>
             <div className="card card-hover"><div className="row"><Search color="var(--accent)" size={20} /><strong>Investigate</strong></div>
               <p className="hint">Download the evidence for each challenge and work it in your own tools — CyberChef, Wireshark, hashcat — then recover the flag.</p></div>
             <div className="card card-hover"><div className="row"><Trophy color="var(--accent)" size={20} /><strong>Climb the board</strong></div>

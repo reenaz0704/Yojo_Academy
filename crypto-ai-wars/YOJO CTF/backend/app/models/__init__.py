@@ -99,6 +99,8 @@ class User(Base):
     department: Mapped[str | None] = mapped_column(String(120), nullable=True)
     year_of_study: Mapped[str | None] = mapped_column(String(40), nullable=True)
     registration_number: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    # {"career_cyber", "career_path", "workshop_rating", "workshop_topic", "quiz", "ended_at", "feedback"}; empty for accounts made before 28 Dec.
+    survey: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
     team_id: Mapped[int | None] = mapped_column(ForeignKey("teams.id", ondelete="SET NULL"), nullable=True)
     created_at: Mapped[dt.datetime] = _ts()
@@ -130,7 +132,7 @@ class Team(Base):
     captain_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     locked: Mapped[bool] = mapped_column(Boolean, default=False)  # set at competition start
     # The other members, as the leader typed them: they have no accounts, the team shares the leader's login.
-    # [{"full_name", "registration_number", "email", "mobile", "department", "year_of_study"}]; the college is the leader's.
+    # [{"full_name", "registration_number", "email", "mobile", "department", "year_of_study", "career_cyber", "career_path"}]; the college is the leader's.
     roster: Mapped[list[dict] | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[dt.datetime] = _ts()
 
@@ -214,7 +216,11 @@ class Challenge(Base):
     release_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     order: Mapped[int] = mapped_column(Integer, default=100)
     flag_format: Mapped[str] = mapped_column(String(80), default="CAW{...}")
-    workspace: Mapped[str] = mapped_column(String(40), default="generic")  # threat | crypto | generic
+    workspace: Mapped[str] = mapped_column(String(40), default="generic")  # threat | crypto | generic | phish-inbox
+    # NULL = unlimited retries (normal). A positive value is the maximum number
+    # of format-valid guesses; exhausting them without a correct flag forfeits
+    # the challenge (recorded as a 0-point completion that still unlocks the next).
+    max_attempts: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     category: Mapped[Category] = relationship(foreign_keys=[category_id])
     secondary_category: Mapped[Category | None] = relationship(foreign_keys=[secondary_category_id])
@@ -313,6 +319,10 @@ class ChallengeSolve(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     challenge_id: Mapped[int] = mapped_column(ForeignKey("challenges.id", ondelete="CASCADE"), index=True)
     solved_at: Mapped[dt.datetime] = _ts()
+    # True = the challenge was CLOSED without a correct flag (a single/limited
+    # attempt lab that was exhausted). It completes the challenge for progression
+    # but awards no ScoreEvent, so it never contributes points or first blood.
+    forfeit: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
 class FirstBlood(Base):

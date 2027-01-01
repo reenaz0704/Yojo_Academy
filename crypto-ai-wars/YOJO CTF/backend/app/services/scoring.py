@@ -106,6 +106,28 @@ def record_solve(
     return SolveResult(solved=True, already=False, points=challenge.points, first_blood=first_blood)
 
 
+def record_forfeit(
+    db: Session, *, competitor_key: str, user_id: int, challenge: Challenge
+) -> bool:
+    """Close a limited-attempt challenge WITHOUT awarding points.
+
+    Writes a ChallengeSolve row flagged forfeit=True — so progression treats the
+    challenge as completed and unlocks the next one — but adds NO ScoreEvent and
+    never claims first blood. Idempotent per (competitor, challenge): the uq_solve
+    constraint makes a duplicate a no-op. Returns True if newly recorded.
+    """
+    db.add(ChallengeSolve(
+        competitor_key=competitor_key, user_id=user_id, challenge_id=challenge.id,
+        solved_at=utcnow(), forfeit=True,
+    ))
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()  # already completed (solved or forfeited) — leave it as is
+        return False
+    return True
+
+
 def unlock_hint(db: Session, *, competitor_key: str, user_id: int, hint: Hint) -> int:
     """Charge a hint once. Returns the cost actually charged (0 if already owned).
     The cumulative hint penalty for a challenge is capped at the challenge's

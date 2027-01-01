@@ -135,7 +135,7 @@ export class InstitutionService {
   async students(s: Session, req: AppRequest, silent = false) {
     const me = await this.me(s.userId);
     const users = await this.prisma.user.findMany({
-      where: { role: 'student', status: { not: 'deleted' }, studentProfile: { institutionId: me.institutionId } },
+      where: { role: 'student', status: { notIn: ['archived', 'deleted'] }, studentProfile: { institutionId: me.institutionId } },
       orderBy: { createdAt: 'asc' },
       take: 2000,
       select: {
@@ -145,11 +145,16 @@ export class InstitutionService {
       },
     });
     const ids = users.map((u) => u.id);
+    // Attendance follows the student page's rule: marked classes that count and have ended, excused left out.
     const [xp, att, labs, ctf, certs, career] = await Promise.all([
       this.prisma.xpLedger.groupBy({ by: ['userId'], where: { userId: { in: ids } }, _sum: { delta: true } }),
       this.prisma.$queryRaw<{ student_id: string; total: bigint; ok: bigint }[]>`
-        SELECT student_id::text AS student_id, COUNT(*) AS total, COUNT(*) FILTER (WHERE mark IN ('present','late')) AS ok
-        FROM attendance WHERE student_id = ANY(${ids}::uuid[]) GROUP BY student_id`.catch(() => []),
+        SELECT a.student_id::text AS student_id, COUNT(*) AS total, COUNT(*) FILTER (WHERE a.mark IN ('present','late')) AS ok
+        FROM attendance a
+        JOIN class_sessions s ON s.id = a.session_id AND s.counts_for_attendance AND s.status = 'scheduled'
+          AND s.ends_at <= now() AND s.starts_at >= now() - interval '365 days'
+        JOIN enrolments e ON e.batch_id = s.batch_id AND e.student_id = a.student_id AND e.status = 'active'
+        WHERE a.student_id = ANY(${ids}::uuid[]) AND a.mark <> 'excused' GROUP BY a.student_id`.catch(() => []),
       this.prisma.$queryRaw<{ userId: string; n: bigint }[]>`
         SELECT user_id::text AS "userId", COUNT(DISTINCT ref_id) AS n FROM student_activity WHERE user_id = ANY(${ids}::uuid[]) AND kind = 'lab_completed' GROUP BY user_id`.catch(() => []),
       this.prisma.ctfRegistration.groupBy({ by: ['userId'], where: { userId: { in: ids } }, _count: { _all: true } }),
@@ -173,6 +178,8 @@ export class InstitutionService {
         batches: u.enrolments.map((e) => e.batch.code),
         track: pathM.get(u.id) ?? null,
         xp: xpM.get(u.id)?._sum.delta ?? 0,
+        classesAttended: a ? Number(a.ok) : 0,
+        classesMarked: a ? Number(a.total) : 0,
         attendancePct: a && Number(a.total) ? Math.round((100 * Number(a.ok)) / Number(a.total)) : null,
         labsCleared: labsM.get(u.id) ?? 0,
         ctfEvents: ctfM.get(u.id)?._count._all ?? 0,
